@@ -118,7 +118,7 @@ class MusicRepository(
         }
     }
 
-    suspend fun resolveStreamUrl(track: Track): Track = withContext(Dispatchers.IO) {
+    suspend fun resolveStreamUrl(track: Track, forceRefresh: Boolean = false): Track = withContext(Dispatchers.IO) {
         // If track has a local file that exists, use it directly!
         if (track.isDownloaded && !track.localFilePath.isNullOrBlank()) {
             val localFile = java.io.File(track.localFilePath)
@@ -127,8 +127,9 @@ class MusicRepository(
             }
         }
 
-        // If track already has a fresh direct stream URL in-memory (not expired fallback)
-        if (!track.streamUrl.isNullOrBlank() && 
+        // If not force refreshing and track already has a fresh direct stream URL in-memory (not expired fallback)
+        if (!forceRefresh &&
+            !track.streamUrl.isNullOrBlank() && 
             track.streamUrl.contains("googlevideo.com") &&
             !track.streamUrl.contains("codeskulptor")) {
             return@withContext track

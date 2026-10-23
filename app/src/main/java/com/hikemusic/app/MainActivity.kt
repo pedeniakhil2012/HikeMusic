@@ -343,12 +343,12 @@ fun FloatingIslandBottomNavigation(
     onScreenSelected: (Screen) -> Unit,
     onCreateClick: () -> Unit
 ) {
-    val items = listOf(Screen.Home, Screen.Create, Screen.Library)
+    val items = listOf(Screen.Home, Screen.Create, Screen.Library, Screen.Settings)
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = 16.dp)
             .padding(bottom = 16.dp)
             .clip(RoundedCornerShape(32.dp))
             .border(
@@ -364,7 +364,7 @@ fun FloatingIslandBottomNavigation(
                     )
                 )
             )
-            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .padding(horizontal = 6.dp, vertical = 6.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -391,7 +391,7 @@ fun FloatingIslandBottomNavigation(
                                 onScreenSelected(screen)
                             }
                         }
-                        .padding(horizontal = if (isSelected) 18.dp else 14.dp, vertical = 9.dp),
+                        .padding(horizontal = if (isSelected) 14.dp else 10.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Row(
@@ -405,10 +405,10 @@ fun FloatingIslandBottomNavigation(
                             modifier = Modifier.size(20.dp)
                         )
                         if (isSelected) {
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = screen.title,
-                                fontSize = 12.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = FrostWhite
                             )

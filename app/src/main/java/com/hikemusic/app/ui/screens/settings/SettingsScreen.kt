@@ -82,6 +82,7 @@ import com.hikemusic.app.model.SpatialPreset
 import com.hikemusic.app.model.UserSession
 import com.hikemusic.app.ui.components.AccountProfileBottomSheet
 import com.hikemusic.app.ui.components.AudioQualityBottomSheet
+import com.hikemusic.app.ui.components.DeveloperCreditsSection
 import com.hikemusic.app.ui.components.GlassmorphicCard
 import com.hikemusic.app.ui.components.SpatialAudioVisualizer
 import com.hikemusic.app.ui.components.SpatialSettingsSheet
@@ -794,70 +795,8 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Section 1: Developer Credits & Social Support Module ("About Developer")
-        Text(
-            text = "ABOUT DEVELOPER",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.2.sp,
-            color = LiquidDurationText,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
-        )
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(Color(0x1AFFFFFF))
-                .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(24.dp))
-                .padding(20.dp)
-        ) {
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Created by Pedeni Akhil",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Icon(
-                        imageVector = Icons.Rounded.Favorite,
-                        contentDescription = "Love",
-                        tint = Color(0xFFEF4444),
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Follow & Support Ongoing Development",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF8E8E93)
-                )
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                // Card 1: @pedeniakhil
-                DeveloperSocialCard(
-                    username = "pedeniakhil",
-                    subtitle = "Personal & Developer Updates",
-                    onClick = {
-                        SocialIntentHelper.openInstagramProfile(context, "pedeniakhil")
-                    }
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Card 2: @pslakhil
-                DeveloperSocialCard(
-                    username = "pslakhil",
-                    subtitle = "Creative & Official Support",
-                    onClick = {
-                        SocialIntentHelper.openInstagramProfile(context, "pslakhil")
-                    }
-                )
-            }
-        }
+        // Developer Credits & Social Support Module
+        DeveloperCreditsSection()
     }
 
     if (showQualitySheet) {
@@ -909,71 +848,6 @@ fun SettingsScreen(
             containerColor = LiquidCanvas,
             shape = RoundedCornerShape(20.dp)
         )
-    }
-}
-
-@Composable
-fun DeveloperSocialCard(
-    username: String,
-    subtitle: String,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0x1F222B).copy(alpha = 0.65f))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
-            .clickable { onClick() }
-            .padding(14.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(LiquidPillBackground)
-                        .border(1.dp, LiquidBorderCrisp, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Share,
-                        contentDescription = "Instagram",
-                        tint = LiquidAccentCyan,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
-                    Text(
-                        text = "@$username",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                    Text(
-                        text = subtitle,
-                        fontSize = 11.sp,
-                        color = Color(0xFF8E8E93)
-                    )
-                }
-            }
-
-            Icon(
-                imageVector = Icons.Rounded.OpenInNew,
-                contentDescription = "Open profile",
-                tint = FrostSilver,
-                modifier = Modifier.size(18.dp)
-            )
-        }
     }
 }
 

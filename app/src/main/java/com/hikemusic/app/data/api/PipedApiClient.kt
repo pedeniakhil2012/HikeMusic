@@ -530,6 +530,7 @@ class PipedApiClient(
      */
     private suspend fun extractInnerTubeAudioStream(videoId: String): AudioStreamResult? = withContext(Dispatchers.IO) {
         val clientConfigs = listOf(
+            Triple("WEB_REMIX", "1.20240401.01.00", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"),
             Triple("ANDROID", "20.10.38", "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip"),
             Triple("ANDROID_MUSIC", "6.42.52", "com.google.android.apps.youtube.music/6.42.52 (Linux; U; Android 14) gzip"),
             Triple("IOS", "19.29.1", "com.google.ios.youtube/19.29.1 (iPhone14,5; U; CPU iOS 17_5_1 like Mac OS X)")
@@ -537,7 +538,22 @@ class PipedApiClient(
 
         for ((clientName, clientVersion, userAgent) in clientConfigs) {
             try {
-                val payload = """
+                val payload = if (clientName == "WEB_REMIX") {
+                    """
+                    {
+                        "context": {
+                            "client": {
+                                "clientName": "WEB_REMIX",
+                                "clientVersion": "$clientVersion",
+                                "hl": "en",
+                                "gl": "US"
+                            }
+                        },
+                        "videoId": "$videoId"
+                    }
+                    """.trimIndent()
+                } else {
+                    """
                     {
                         "context": {
                             "client": {
@@ -550,14 +566,21 @@ class PipedApiClient(
                         },
                         "videoId": "$videoId"
                     }
-                """.trimIndent()
+                    """.trimIndent()
+                }
 
-                val request = Request.Builder()
+                val reqBuilder = Request.Builder()
                     .url("https://www.youtube.com/youtubei/v1/player")
                     .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
                     .header("User-Agent", userAgent)
                     .header("Content-Type", "application/json")
-                    .build()
+
+                if (clientName == "WEB_REMIX") {
+                    reqBuilder.header("Origin", "https://music.youtube.com")
+                    reqBuilder.header("Referer", "https://music.youtube.com/")
+                }
+
+                val request = reqBuilder.build()
 
                 client.newCall(request).execute().use { response ->
                     if (response.isSuccessful) {

@@ -61,16 +61,17 @@ class HikeAudioService : MediaSessionService() {
             .build()
 
         val httpDataSourceFactory = DefaultHttpDataSource.Factory()
-            .setUserAgent("com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip")
+            .setUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
             .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(20000)
-            .setReadTimeoutMs(30000)
+            .setConnectTimeoutMs(15000)
+            .setReadTimeoutMs(20000)
             .setKeepPostFor302Redirects(true)
             .setDefaultRequestProperties(
                 mapOf(
+                    "Origin" to "https://www.youtube.com",
+                    "Referer" to "https://www.youtube.com/",
                     "Accept" to "*/*",
-                    "Accept-Encoding" to "identity",
-                    "Connection" to "keep-alive"
+                    "Sec-Fetch-Mode" to "navigate"
                 )
             )
 
@@ -79,13 +80,13 @@ class HikeAudioService : MediaSessionService() {
 
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                /* minBufferMs = */ 15_000,
-                /* maxBufferMs = */ 50_000,
-                /* bufferForPlaybackMs = */ 1_000,
-                /* bufferForPlaybackAfterRebufferMs = */ 2_000
+                /* minBufferMs = */ 30_000,
+                /* maxBufferMs = */ 120_000,
+                /* bufferForPlaybackMs = */ 1_500,
+                /* bufferForPlaybackAfterRebufferMs = */ 3_000
             )
             .setPrioritizeTimeOverSizeThresholds(true)
-            .setBackBuffer(20_000, true)
+            .setBackBuffer(30_000, true)
             .build()
 
         val exoPlayer = ExoPlayer.Builder(this)
@@ -166,7 +167,6 @@ class HikeAudioService : MediaSessionService() {
 
             override fun onPlayerError(error: PlaybackException) {
                 Log.e("HikeAudioService", "ExoPlayer playback error: ${error.errorCodeName} (${error.errorCode})", error)
-                exoPlayer.pause()
             }
         })
     }

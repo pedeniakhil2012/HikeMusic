@@ -408,6 +408,53 @@ class AudioPlayerManager(private val context: Context) {
 
         override fun onPlayerError(error: PlaybackException) {
             Log.e(TAG, "MediaController playback error: ${error.errorCodeName} (${error.errorCode})", error)
+
+            // Detect HTTP 403 Forbidden or IO network errors caused by YouTube chunk throttling
+            var isHttp403 = false
+            var cause: Throwable? = error
+            while (cause != null) {
+                if (cause is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException && cause.responseCode == 403) {
+                    isHttp403 = true
+                    break
+                }
+                if (cause.message?.contains("403") == true) {
+                    isHttp403 = true
+                    break
+                }
+                cause = cause.cause
+            }
+
+            if (isHttp403 || error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS) {
+                val current = _currentTrack.value
+                val resumePositionMs = _playbackPosition.value
+                if (current != null && !current.isDownloaded) {
+                    Log.i(TAG, "Attempting automatic stream refresh recovery for ${current.id} at ${resumePositionMs}ms")
+                    _isBuffering.value = true
+                    scope.launch {
+                        try {
+                            val refreshed = com.hikemusic.app.data.repository.MusicRepository.getInstance(context)
+                                .resolveStreamUrl(current, forceRefresh = true)
+                            if (refreshed.playbackUri.isNotBlank()) {
+                                val ctrl = getController() ?: return@launch
+                                _currentTrack.value = refreshed
+                                val mediaItem = buildMediaItem(refreshed)
+                                ctrl.setMediaItem(mediaItem, resumePositionMs)
+                                ctrl.prepare()
+                                ctrl.play()
+                                Log.i(TAG, "Successfully refreshed YouTube stream after 403 at ${resumePositionMs}ms")
+                                return@launch
+                            }
+                        } catch (e: Exception) {
+                            Log.e(TAG, "403 stream recovery failed: ${e.message}", e)
+                        }
+                        _isPlaying.value = false
+                        _isBuffering.value = false
+                        stopProgressTracker()
+                    }
+                    return
+                }
+            }
+
             _isPlaying.value = false
             _isBuffering.value = false
             stopProgressTracker()

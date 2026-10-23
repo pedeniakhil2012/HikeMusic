@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AccountCircle
@@ -137,6 +139,7 @@ fun AccountProfileBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 22.dp, vertical = 8.dp)
                 .padding(bottom = 32.dp)
         ) {
@@ -444,6 +447,11 @@ fun AccountProfileBottomSheet(
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Developer Credits & Social Support
+            DeveloperCreditsSection()
         }
     }
 }
