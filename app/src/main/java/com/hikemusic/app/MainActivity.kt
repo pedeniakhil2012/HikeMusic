@@ -54,11 +54,17 @@ import com.hikemusic.app.ui.screens.home.HomeScreen
 import com.hikemusic.app.ui.screens.player.NowPlayingScreen
 import com.hikemusic.app.ui.screens.settings.SettingsScreen
 import com.hikemusic.app.ui.screens.vault.VaultScreen
+import com.hikemusic.app.ui.theme.FrostSilver
+import com.hikemusic.app.ui.theme.FrostWhite
+import com.hikemusic.app.ui.theme.GlassBorder
+import com.hikemusic.app.ui.theme.GlassBorderSubtle
+import com.hikemusic.app.ui.theme.GlassSurface
+import com.hikemusic.app.ui.theme.GlassSurfaceElevated
 import com.hikemusic.app.ui.theme.HikeMusicTheme
-import com.hikemusic.app.ui.theme.NeonCyan
-import com.hikemusic.app.ui.theme.OledBlack
-import com.hikemusic.app.ui.theme.TextPrimary
-import com.hikemusic.app.ui.theme.TextTertiary
+import com.hikemusic.app.ui.theme.ObsidianBase
+import com.hikemusic.app.ui.theme.ObsidianCard
+import com.hikemusic.app.ui.theme.TextMuted
+import com.hikemusic.app.ui.theme.TextPureWhite
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -84,7 +90,7 @@ class MainActivity : ComponentActivity() {
             val repository = app.repository
             val downloadManager = app.downloadManager
 
-            var themeMode by remember { mutableStateOf(AppThemeMode.OLED_TRUE_BLACK) }
+            var themeMode by remember { mutableStateOf(AppThemeMode.FROSTED_GLASSMORPHISM) }
             var currentScreen by remember { mutableStateOf<Screen>(Screen.Home) }
             var isPlayerExpanded by remember { mutableStateOf(false) }
             var showSpatialConfigSheet by remember { mutableStateOf(false) }
@@ -119,12 +125,12 @@ class MainActivity : ComponentActivity() {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(OledBlack)
+                        .background(ObsidianBase)
                 ) {
                     Scaffold(
                         bottomBar = {
                             Column(modifier = Modifier.navigationBarsPadding()) {
-                                // Mini Player docked directly above bottom bar
+                                // Floating Glass Mini Player docked directly above bottom bar
                                 MiniPlayerBar(
                                     track = currentTrack,
                                     isPlaying = isPlaying,
@@ -137,14 +143,14 @@ class MainActivity : ComponentActivity() {
                                     onExpandClick = { isPlayerExpanded = true }
                                 )
 
-                                // Floating Bottom Navigation Bar
+                                // Floating Bottom Navigation Bar (LastWave style)
                                 HikeBottomNavigation(
                                     currentScreen = currentScreen,
                                     onScreenSelected = { currentScreen = it }
                                 )
                             }
                         },
-                        containerColor = OledBlack
+                        containerColor = ObsidianBase
                     ) { innerPadding ->
                         Box(
                             modifier = Modifier
@@ -264,18 +270,22 @@ fun HikeBottomNavigation(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(24.dp))
+            .padding(horizontal = 24.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(26.dp))
+            .border(
+                1.dp,
+                Brush.verticalGradient(listOf(GlassBorder, GlassBorderSubtle)),
+                RoundedCornerShape(26.dp)
+            )
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xE6141822),
-                        Color(0xF20B0E14)
+                        Color(0x38182030),
+                        ObsidianCard.copy(alpha = 0.96f)
                     )
                 )
             )
-            .padding(vertical = 8.dp, horizontal = 12.dp)
+            .padding(vertical = 6.dp, horizontal = 10.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -286,8 +296,13 @@ fun HikeBottomNavigation(
                 val isSelected = currentScreen == screen
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(if (isSelected) Color(0x2400E5FF) else Color.Transparent)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(if (isSelected) GlassSurfaceElevated else Color.Transparent)
+                        .border(
+                            1.dp,
+                            if (isSelected) GlassBorderSubtle else Color.Transparent,
+                            RoundedCornerShape(18.dp)
+                        )
                         .clickable { onScreenSelected(screen) }
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -295,8 +310,8 @@ fun HikeBottomNavigation(
                     Icon(
                         imageVector = screen.icon,
                         contentDescription = screen.title,
-                        tint = if (isSelected) NeonCyan else TextTertiary,
-                        modifier = Modifier.size(20.dp)
+                        tint = if (isSelected) FrostWhite else TextMuted,
+                        modifier = Modifier.size(19.dp)
                     )
                     if (isSelected) {
                         Spacer(modifier = Modifier.width(8.dp))
@@ -304,7 +319,7 @@ fun HikeBottomNavigation(
                             text = screen.title,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = TextPrimary
+                            color = FrostWhite
                         )
                     }
                 }

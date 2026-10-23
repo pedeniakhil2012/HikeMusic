@@ -8,7 +8,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,10 +37,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hikemusic.app.model.SpatialAudioSettings
-import com.hikemusic.app.ui.theme.NeonCyan
-import com.hikemusic.app.ui.theme.NeonPurple
-import com.hikemusic.app.ui.theme.TextPrimary
-import com.hikemusic.app.ui.theme.TextSecondary
+import com.hikemusic.app.ui.theme.FrostSilver
+import com.hikemusic.app.ui.theme.FrostWhite
+import com.hikemusic.app.ui.theme.GlassBorder
+import com.hikemusic.app.ui.theme.GlassBorderSubtle
+import com.hikemusic.app.ui.theme.GlassSurface
+import com.hikemusic.app.ui.theme.GlassSurfaceElevated
+import com.hikemusic.app.ui.theme.TextMuted
+import com.hikemusic.app.ui.theme.TextPureWhite
 
 @Composable
 fun SpatialAudioBadge(
@@ -54,81 +57,66 @@ fun SpatialAudioBadge(
     val isEnabled = settings.isEnabled
 
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-    val pulseScale by infiniteTransition.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.04f,
+    val pulseAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.4f,
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = FastOutSlowInEasing),
+            animation = tween(1400, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "pulseScale"
+        label = "pulseAlpha"
     )
 
-    val currentScale = if (isEnabled) pulseScale else 1f
+    val currentAlpha = if (isEnabled) pulseAlpha else 0.3f
 
-    val borderColor by animateColorAsState(
-        targetValue = if (isEnabled) NeonCyan else Color(0x337C4DFF),
-        label = "badgeBorder"
-    )
-
-    val glowBrush = if (isEnabled) {
-        Brush.horizontalGradient(
-            colors = listOf(
-                Color(0x3300E5FF),
-                Color(0x337C4DFF)
-            )
-        )
-    } else {
-        Brush.horizontalGradient(
-            colors = listOf(
-                Color(0x15FFFFFF),
-                Color(0x08FFFFFF)
-            )
-        )
-    }
+    val badgeBg = if (isEnabled) GlassSurfaceElevated else GlassSurface
+    val badgeBorder = if (isEnabled) GlassBorder else GlassBorderSubtle
+    val textColor = if (isEnabled) TextPureWhite else TextMuted
+    val iconColor = if (isEnabled) FrostWhite else TextMuted
 
     Box(
         modifier = modifier
-            .scale(currentScale)
             .clip(RoundedCornerShape(20.dp))
-            .border(BorderStroke(1.5.dp, borderColor), RoundedCornerShape(20.dp))
-            .background(glowBrush)
+            .border(1.dp, badgeBorder, RoundedCornerShape(20.dp))
+            .background(badgeBg)
             .clickable {
                 view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                 onToggle()
             }
-            .padding(horizontal = 14.dp, vertical = 7.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
-            // Little pulsing dot indicator
+            // Indicator Dot
             Box(
                 modifier = Modifier
-                    .size(7.dp)
+                    .size(6.dp)
                     .clip(CircleShape)
-                    .background(if (isEnabled) NeonCyan else Color(0x55FFFFFF))
+                    .background(
+                        if (isEnabled) FrostWhite.copy(alpha = currentAlpha) else TextMuted.copy(alpha = 0.4f)
+                    )
             )
 
-            Spacer(modifier = Modifier.width(7.dp))
+            Spacer(modifier = Modifier.width(6.dp))
 
             Icon(
                 imageVector = Icons.Default.SurroundSound,
                 contentDescription = "Spatial Audio",
-                tint = if (isEnabled) NeonCyan else TextSecondary,
+                tint = iconColor,
                 modifier = Modifier.size(16.dp)
             )
 
             Spacer(modifier = Modifier.width(6.dp))
 
             Text(
-                text = if (isEnabled) "3D SPATIAL • ATMOS FX" else "3D SPATIAL OFF",
+                text = if (isEnabled) "3D SPATIAL" else "STEREO",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 0.8.sp,
-                color = if (isEnabled) TextPrimary else TextSecondary
+                color = textColor,
+                letterSpacing = 0.8.sp
             )
         }
     }

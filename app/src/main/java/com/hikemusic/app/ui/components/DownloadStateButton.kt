@@ -5,15 +5,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -28,10 +27,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hikemusic.app.model.DownloadItem
 import com.hikemusic.app.model.DownloadState
-import com.hikemusic.app.ui.theme.EmeraldGreen
-import com.hikemusic.app.ui.theme.NeonCyan
-import com.hikemusic.app.ui.theme.TextPrimary
-import com.hikemusic.app.ui.theme.TextSecondary
+import com.hikemusic.app.ui.theme.ErrorGlass
+import com.hikemusic.app.ui.theme.FrostSilver
+import com.hikemusic.app.ui.theme.FrostWhite
+import com.hikemusic.app.ui.theme.GlassBorderSubtle
+import com.hikemusic.app.ui.theme.GlassSurface
+import com.hikemusic.app.ui.theme.SuccessGlass
+import com.hikemusic.app.ui.theme.TextMuted
 
 @Composable
 fun DownloadStateButton(
@@ -44,6 +46,7 @@ fun DownloadStateButton(
     val state = when {
         isTrackDownloaded || downloadItem?.state == DownloadState.COMPLETED -> DownloadState.COMPLETED
         downloadItem?.state == DownloadState.DOWNLOADING -> DownloadState.DOWNLOADING
+        downloadItem?.state == DownloadState.QUEUED -> DownloadState.QUEUED
         downloadItem?.state == DownloadState.FAILED -> DownloadState.FAILED
         else -> DownloadState.IDLE
     }
@@ -52,7 +55,8 @@ fun DownloadStateButton(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(Color(0x1AFFFFFF))
+            .background(GlassSurface)
+            .border(1.dp, GlassBorderSubtle, CircleShape)
             .clickable(enabled = state == DownloadState.IDLE || state == DownloadState.FAILED) {
                 onStartDownload()
             },
@@ -68,24 +72,25 @@ fun DownloadStateButton(
                     Icon(
                         imageVector = Icons.Default.Download,
                         contentDescription = "Download Track",
-                        tint = TextPrimary,
-                        modifier = Modifier.size(size * 0.55f)
+                        tint = FrostSilver,
+                        modifier = Modifier.size(size * 0.52f)
                     )
                 }
+                DownloadState.QUEUED,
                 DownloadState.DOWNLOADING -> {
                     val progress = downloadItem?.progress ?: 0f
                     Box(contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(
-                            progress = progress,
-                            modifier = Modifier.size(size * 0.75f),
-                            color = NeonCyan,
-                            strokeWidth = 2.5.dp,
-                            trackColor = Color(0x33FFFFFF)
+                            progress = if (progress > 0f) progress else 0.2f,
+                            modifier = Modifier.size(size * 0.72f),
+                            color = FrostWhite,
+                            strokeWidth = 2.dp,
+                            trackColor = Color(0x22FFFFFF)
                         )
                         Text(
-                            text = "${(progress * 100).toInt()}%",
+                            text = if (targetState == DownloadState.QUEUED) "..." else "${(progress * 100).toInt()}%",
                             fontSize = 8.sp,
-                            color = NeonCyan
+                            color = FrostWhite
                         )
                     }
                 }
@@ -93,23 +98,15 @@ fun DownloadStateButton(
                     Icon(
                         imageVector = Icons.Default.Check,
                         contentDescription = "Downloaded",
-                        tint = EmeraldGreen,
-                        modifier = Modifier.size(size * 0.6f)
+                        tint = SuccessGlass,
+                        modifier = Modifier.size(size * 0.55f)
                     )
                 }
                 DownloadState.FAILED -> {
                     Icon(
                         imageVector = Icons.Default.ErrorOutline,
-                        contentDescription = "Download Retry",
-                        tint = Color(0xFFFF5252),
-                        modifier = Modifier.size(size * 0.55f)
-                    )
-                }
-                else -> {
-                    Icon(
-                        imageVector = Icons.Default.Download,
-                        contentDescription = "Download",
-                        tint = TextSecondary,
+                        contentDescription = "Download Failed - Tap to retry",
+                        tint = ErrorGlass,
                         modifier = Modifier.size(size * 0.55f)
                     )
                 }

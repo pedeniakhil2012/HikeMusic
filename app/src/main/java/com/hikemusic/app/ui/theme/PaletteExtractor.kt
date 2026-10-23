@@ -1,7 +1,5 @@
 package com.hikemusic.app.ui.theme
 
-import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,10 +15,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 data class ExtractedColors(
-    val dominant: Color = NeonCyan,
-    val vibrant: Color = NeonPurple,
-    val darkMuted: Color = OledCardSurface,
-    val accentGlow: Color = NeonCyan.copy(alpha = 0.35f)
+    val dominant: Color = FrostWhite,
+    val vibrant: Color = FrostSilver,
+    val darkMuted: Color = ObsidianSurface,
+    val accentGlow: Color = Color(0x18FFFFFF)
 )
 
 @Composable
@@ -49,26 +47,26 @@ fun rememberArtworkColors(imageUrl: String?): ExtractedColors {
                     val bitmap = (result.drawable as? BitmapDrawable)?.bitmap
                     if (bitmap != null) {
                         val palette = Palette.from(bitmap).generate()
-                        val dominantRgb = palette.getDominantColor(android.graphics.Color.parseColor("#00E5FF"))
-                        val vibrantRgb = palette.getVibrantColor(android.graphics.Color.parseColor("#7C4DFF"))
-                        val darkMutedRgb = palette.getDarkMutedColor(android.graphics.Color.parseColor("#121620"))
+                        val dominantRgb = palette.getDominantColor(android.graphics.Color.WHITE)
+                        val vibrantRgb = palette.getVibrantColor(android.graphics.Color.LTGRAY)
+                        val darkMutedRgb = palette.getDarkMutedColor(android.graphics.Color.DKGRAY)
 
-                        val dominantColor = Color(dominantRgb)
-                        val vibrantColor = Color(vibrantRgb)
-                        val darkMutedColor = Color(darkMutedRgb)
+                        val dom = Color(dominantRgb)
+                        val vib = Color(vibrantRgb)
+                        val dark = Color(darkMutedRgb)
 
                         withContext(Dispatchers.Main) {
                             colorsState.value = ExtractedColors(
-                                dominant = dominantColor,
-                                vibrant = vibrantColor,
-                                darkMuted = darkMutedColor,
-                                accentGlow = dominantColor.copy(alpha = 0.4f)
+                                dominant = dom,
+                                vibrant = vib,
+                                darkMuted = dark,
+                                accentGlow = dom.copy(alpha = 0.22f)
                             )
                         }
                     }
                 }
             } catch (e: Exception) {
-                // Keep default neon accents on error
+                // Fallback to elegant frosted silver
             }
         }
     }

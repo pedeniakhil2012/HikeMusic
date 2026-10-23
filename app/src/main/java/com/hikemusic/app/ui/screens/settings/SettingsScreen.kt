@@ -47,14 +47,15 @@ import com.hikemusic.app.model.AppThemeMode
 import com.hikemusic.app.model.SpatialAudioSettings
 import com.hikemusic.app.model.SpatialPreset
 import com.hikemusic.app.ui.components.GlassmorphicCard
-import com.hikemusic.app.ui.theme.NeonCyan
-import com.hikemusic.app.ui.theme.NeonPurple
-import com.hikemusic.app.ui.theme.OledBlack
-import com.hikemusic.app.ui.theme.OledCardBorder
-import com.hikemusic.app.ui.theme.OledCardSurface
-import com.hikemusic.app.ui.theme.TextPrimary
-import com.hikemusic.app.ui.theme.TextSecondary
-import com.hikemusic.app.ui.theme.TextTertiary
+import com.hikemusic.app.ui.theme.FrostIce
+import com.hikemusic.app.ui.theme.FrostSilver
+import com.hikemusic.app.ui.theme.FrostWhite
+import com.hikemusic.app.ui.theme.GlassBorderSubtle
+import com.hikemusic.app.ui.theme.GlassSurface
+import com.hikemusic.app.ui.theme.ObsidianBase
+import com.hikemusic.app.ui.theme.ObsidianElevated
+import com.hikemusic.app.ui.theme.TextMuted
+import com.hikemusic.app.ui.theme.TextPureWhite
 
 @Composable
 fun SettingsScreen(
@@ -71,10 +72,10 @@ fun SettingsScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(OledBlack)
+            .background(ObsidianBase)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 14.dp)
-            .padding(bottom = 80.dp)
+            .padding(bottom = 100.dp)
     ) {
         // Title
         Row(
@@ -84,7 +85,7 @@ fun SettingsScreen(
             Icon(
                 imageVector = Icons.Default.Tune,
                 contentDescription = null,
-                tint = NeonCyan,
+                tint = FrostWhite,
                 modifier = Modifier.size(24.dp)
             )
             Spacer(modifier = Modifier.width(10.dp))
@@ -92,51 +93,39 @@ fun SettingsScreen(
                 text = "Settings",
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
-                color = TextPrimary
+                color = TextPureWhite
             )
         }
 
-        // Section: Visual Hierarchy & Themes
-        SectionTitle(title = "APPEARANCE & THEME")
+        // Section: Appearance
+        SectionTitle(title = "LIQUID GLASS THEME")
         GlassmorphicCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = RoundedCornerShape(18.dp)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 ThemeOptionRow(
-                    title = "OLED True Black",
-                    description = "Pitch-black #000000 background, vibrant album art palette, high battery efficiency.",
-                    isSelected = currentTheme == AppThemeMode.OLED_TRUE_BLACK,
-                    onClick = { onThemeChanged(AppThemeMode.OLED_TRUE_BLACK) }
-                )
-
-                Divider(
-                    color = Color(0x18FFFFFF),
-                    modifier = Modifier.padding(vertical = 12.dp)
-                )
-
-                ThemeOptionRow(
-                    title = "Frosted Glassmorphism",
-                    description = "Translucent blurry panels, subtle border highlights, glowing radial gradients.",
-                    isSelected = currentTheme == AppThemeMode.FROSTED_GLASSMORPHISM,
+                    title = "Liquid Glass & Obsidian (LastWave)",
+                    description = "Ultra-dark obsidian backdrop (#08090C), translucent frosted glass surfaces, and monochromatic silver typography.",
+                    isSelected = true,
                     onClick = { onThemeChanged(AppThemeMode.FROSTED_GLASSMORPHISM) }
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
-        // Section: Audio Quality & Ingestion
-        SectionTitle(title = "AUDIO & INGESTION ENGINE")
+        // Section: Audio Quality & Bitrate
+        SectionTitle(title = "AUDIO BITRATE & STREAMING")
         GlassmorphicCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = RoundedCornerShape(18.dp)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 val qualities = listOf(
-                    "OPUS 160 kbps (High Fidelity)" to "Near-lossless stereo field, ideal for 3D Spatial processing.",
-                    "AAC 256 kbps (Maximum Bitrate)" to "Studio master compression curve for expansive acoustics.",
-                    "Auto (Adaptive)" to "Dynamically selects best bitrate based on network speed."
+                    "OPUS 160 kbps (High Fidelity)" to "Near-lossless stereo field, optimal for real-time 3D Spatial processing.",
+                    "AAC 256 kbps (Maximum Bitrate)" to "Clean studio sound reproduction with high acoustic dynamic range.",
+                    "Adaptive Stream" to "Dynamically selects best bitrate based on connection."
                 )
 
                 qualities.forEachIndexed { idx, (title, desc) ->
@@ -150,18 +139,18 @@ fun SettingsScreen(
                         RadioButton(
                             selected = selectedAudioQuality == title,
                             onClick = { selectedAudioQuality = title },
-                            colors = RadioButtonDefaults.colors(selectedColor = NeonCyan)
+                            colors = RadioButtonDefaults.colors(selectedColor = FrostWhite)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
-                            Text(text = title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = TextPrimary)
-                            Text(text = desc, fontSize = 11.sp, color = TextSecondary)
+                            Text(text = title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = TextPureWhite)
+                            Text(text = desc, fontSize = 11.sp, color = TextMuted)
                         }
                     }
 
                     if (idx < qualities.size - 1) {
                         Divider(
-                            color = Color(0x14FFFFFF),
+                            color = GlassBorderSubtle,
                             modifier = Modifier.padding(vertical = 6.dp)
                         )
                     }
@@ -169,13 +158,13 @@ fun SettingsScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
-        // Section: Default 3D Spatial Preset
-        SectionTitle(title = "3D SPATIAL & DOLBY VIRTUALIZER")
+        // Section: Spatial Presets
+        SectionTitle(title = "3D SPATIAL PRESET")
         GlassmorphicCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = RoundedCornerShape(18.dp)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 SpatialPreset.values().forEachIndexed { idx, preset ->
@@ -194,18 +183,18 @@ fun SettingsScreen(
                             onClick = {
                                 onUpdateSpatialSettings(spatialSettings.copy(preset = preset, isEnabled = true))
                             },
-                            colors = RadioButtonDefaults.colors(selectedColor = NeonPurple)
+                            colors = RadioButtonDefaults.colors(selectedColor = FrostWhite)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
-                            Text(text = preset.label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = TextPrimary)
-                            Text(text = preset.description, fontSize = 11.sp, color = TextSecondary)
+                            Text(text = preset.label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = TextPureWhite)
+                            Text(text = preset.description, fontSize = 11.sp, color = TextMuted)
                         }
                     }
 
                     if (idx < SpatialPreset.values().size - 1) {
                         Divider(
-                            color = Color(0x14FFFFFF),
+                            color = GlassBorderSubtle,
                             modifier = Modifier.padding(vertical = 6.dp)
                         )
                     }
@@ -213,32 +202,32 @@ fun SettingsScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
-        // Section: About & System Info
+        // Section: About
         SectionTitle(title = "ABOUT HIKEMUSIC")
         GlassmorphicCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
+            shape = RoundedCornerShape(18.dp)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
-                    text = "HikeMusic v1.0.0 (Open Source)",
+                    text = "HikeMusic v1.0.0",
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
-                    color = TextPrimary
+                    color = TextPureWhite
                 )
                 Text(
-                    text = "Engineered with 100% Kotlin & Jetpack Compose, Media3 ExoPlayer, and native AudioEffect 3D Spatial Soundstage Virtualizer.",
+                    text = "High-performance, open-source Android music streaming and offline player app featuring real-time 3D Spatial Audio and YouTube Music integration.",
                     fontSize = 12.sp,
-                    color = TextSecondary,
+                    color = TextMuted,
                     modifier = Modifier.padding(top = 4.dp)
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Zero Laptop Dependency • Scoped Offline Storage • Dolby Atmos Acoustic Emulation",
+                    text = "Pure Liquid Glassmorphism • Zero Laptop Dependency • YouTube Music Sync",
                     fontSize = 11.sp,
-                    color = NeonCyan
+                    color = FrostSilver
                 )
             }
         }
@@ -252,7 +241,7 @@ fun SectionTitle(title: String) {
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = 1.sp,
-        color = TextTertiary,
+        color = TextMuted,
         modifier = Modifier.padding(bottom = 8.dp, start = 4.dp)
     )
 }
@@ -273,7 +262,7 @@ fun ThemeOptionRow(
         RadioButton(
             selected = isSelected,
             onClick = onClick,
-            colors = RadioButtonDefaults.colors(selectedColor = NeonCyan)
+            colors = RadioButtonDefaults.colors(selectedColor = FrostWhite)
         )
         Spacer(modifier = Modifier.width(8.dp))
         Column {
@@ -281,12 +270,12 @@ fun ThemeOptionRow(
                 text = title,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp,
-                color = if (isSelected) NeonCyan else TextPrimary
+                color = if (isSelected) FrostWhite else TextPureWhite
             )
             Text(
                 text = description,
                 fontSize = 12.sp,
-                color = TextSecondary
+                color = TextMuted
             )
         }
     }

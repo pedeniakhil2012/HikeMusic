@@ -134,6 +134,67 @@ class PipedApiClient(
         emptyList()
     }
 
+    suspend fun getPlaylist(playlistId: String): com.hikemusic.app.model.Playlist? = withContext(Dispatchers.IO) {
+        val cleanId = playlistId.substringAfter("list=").substringBefore("&").trim()
+        if (cleanId.isBlank()) return@withContext null
+
+        for (attempt in PIPED_INSTANCES.indices) {
+            val url = "$currentBaseUrl/playlists/$cleanId"
+            try {
+                val request = Request.Builder()
+                    .url(url)
+                    .header("User-Agent", "HikeMusic/1.0 (Android)")
+                    .build()
+
+                client.newCall(request).execute().use { response ->
+                    if (response.isSuccessful) {
+                        val body = response.body?.string() ?: return@withContext null
+                        val root = gson.fromJson(body, JsonObject::class.java)
+                        val name = root.get("name")?.asString ?: "YouTube Playlist"
+                        val thumbnail = root.get("thumbnailUrl")?.asString ?: ""
+                        val items = root.getAsJsonArray("relatedStreams") ?: JsonArray()
+
+                        val tracks = mutableListOf<Track>()
+                        for (i in 0 until items.size()) {
+                            val item = items.get(i).asJsonObject
+                            val rawUrl = item.get("url")?.asString ?: ""
+                            val videoId = rawUrl.substringAfter("watch?v=", "").takeIf { it.isNotBlank() } ?: continue
+                            val title = item.get("title")?.asString ?: "Unknown Track"
+                            val uploader = item.get("uploaderName")?.asString ?: "Unknown Artist"
+                            val thumb = item.get("thumbnail")?.asString ?: thumbnail
+                            val durationSec = item.get("duration")?.asLong ?: 0L
+
+                            tracks.add(
+                                Track(
+                                    id = videoId,
+                                    title = title,
+                                    artist = uploader,
+                                    durationMs = durationSec * 1000L,
+                                    artworkUrl = thumb,
+                                    audioFormat = "OPUS 160k",
+                                    bitRate = 160000
+                                )
+                            )
+                        }
+
+                        return@withContext com.hikemusic.app.model.Playlist(
+                            id = cleanId,
+                            title = name,
+                            description = "Imported from YouTube Music",
+                            coverUrl = thumbnail,
+                            trackCount = tracks.size,
+                            tracks = tracks
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Playlist fetch failed on $currentBaseUrl: ${e.message}")
+                rotateInstance()
+            }
+        }
+        null
+    }
+
     suspend fun getTrending(): List<Track> = withContext(Dispatchers.IO) {
         for (attempt in PIPED_INSTANCES.indices) {
             val url = "$currentBaseUrl/trending?region=US"
@@ -207,7 +268,6 @@ class PipedApiClient(
                             val format = stream.get("format")?.asString ?: ""
 
                             val isOpus = mimeType.contains("opus", ignoreCase = true) || format.contains("opus", ignoreCase = true)
-                            val isAac = mimeType.contains("mp4a", ignoreCase = true) || format.contains("m4a", ignoreCase = true)
 
                             // Prefer OPUS or highest bitrate
                             val score = bitrate + if (isOpus) 20000 else 0

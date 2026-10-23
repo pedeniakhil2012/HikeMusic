@@ -27,7 +27,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
@@ -65,11 +64,18 @@ import com.hikemusic.app.ui.components.DownloadStateButton
 import com.hikemusic.app.ui.components.SpatialAudioBadge
 import com.hikemusic.app.ui.components.SpatialAudioVisualizer
 import com.hikemusic.app.ui.components.SpatialSettingsSheet
-import com.hikemusic.app.ui.theme.NeonCyan
-import com.hikemusic.app.ui.theme.OledBlack
-import com.hikemusic.app.ui.theme.TextPrimary
-import com.hikemusic.app.ui.theme.TextSecondary
-import com.hikemusic.app.ui.theme.TextTertiary
+import com.hikemusic.app.ui.theme.FrostIce
+import com.hikemusic.app.ui.theme.FrostSilver
+import com.hikemusic.app.ui.theme.FrostWhite
+import com.hikemusic.app.ui.theme.GlassBorder
+import com.hikemusic.app.ui.theme.GlassBorderSubtle
+import com.hikemusic.app.ui.theme.GlassSurface
+import com.hikemusic.app.ui.theme.GlassSurfaceElevated
+import com.hikemusic.app.ui.theme.ObsidianBase
+import com.hikemusic.app.ui.theme.ObsidianCard
+import com.hikemusic.app.ui.theme.ObsidianElevated
+import com.hikemusic.app.ui.theme.TextMuted
+import com.hikemusic.app.ui.theme.TextPureWhite
 import com.hikemusic.app.ui.theme.rememberArtworkColors
 
 @Composable
@@ -99,13 +105,13 @@ fun NowPlayingScreen(
     val colors = rememberArtworkColors(track.artworkUrl)
     var showSpatialSheet by remember { mutableStateOf(false) }
 
-    // Subtle breath/glow animation synced to playback
+    // Subtle breathing animation synced to playback
     val infiniteTransition = rememberInfiniteTransition(label = "artworkBreathing")
     val breathScale by infiniteTransition.animateFloat(
-        initialValue = 0.97f,
-        targetValue = 1.03f,
+        initialValue = 0.98f,
+        targetValue = 1.02f,
         animationSpec = infiniteRepeatable(
-            animation = tween(2400, easing = FastOutSlowInEasing),
+            animation = tween(2600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "breathScale"
@@ -120,21 +126,21 @@ fun NowPlayingScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(OledBlack)
+            .background(ObsidianBase)
     ) {
-        // Glowing radial backdrop gradient behind album artwork extracted via Palette API
+        // Diffused ambient aura behind artwork (subtle low opacity - LastWave aesthetic)
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.radialGradient(
                         colors = listOf(
-                            colors.dominant.copy(alpha = if (spatialSettings.isEnabled) 0.35f else 0.18f),
-                            colors.vibrant.copy(alpha = 0.15f),
-                            OledBlack,
-                            OledBlack
+                            colors.dominant.copy(alpha = if (spatialSettings.isEnabled) 0.22f else 0.12f),
+                            colors.vibrant.copy(alpha = 0.08f),
+                            ObsidianBase,
+                            ObsidianBase
                         ),
-                        radius = 1200f
+                        radius = 1100f
                     )
                 )
         )
@@ -153,28 +159,34 @@ fun NowPlayingScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onDismiss) {
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(GlassSurface)
+                ) {
                     Icon(
                         imageVector = Icons.Default.KeyboardArrowDown,
                         contentDescription = "Collapse Player",
-                        tint = TextPrimary,
-                        modifier = Modifier.size(32.dp)
+                        tint = FrostWhite,
+                        modifier = Modifier.size(24.dp)
                     )
                 }
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "PLAYING FROM HIKE STREAM",
+                        text = "NOW PLAYING",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.2.sp,
-                        color = TextTertiary
+                        letterSpacing = 1.4.sp,
+                        color = TextMuted
                     )
                     Text(
                         text = if (track.isDownloaded) "Offline Vault Master" else track.audioFormat,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = NeonCyan
+                        color = FrostSilver
                     )
                 }
 
@@ -182,32 +194,32 @@ fun NowPlayingScreen(
                     downloadItem = downloadItem,
                     isTrackDownloaded = track.isDownloaded,
                     onStartDownload = onStartDownload,
-                    size = 40.dp
+                    size = 38.dp
                 )
             }
 
-            // High-Resolution Album Cover with Breathing Glow Halo
+            // High-Resolution Artwork with Specular Glass Stroke & Halo
             Box(
                 modifier = Modifier
                     .size(280.dp)
                     .scale(currentScale),
                 contentAlignment = Alignment.Center
             ) {
-                // Outer Glow ring
+                // Subtle diffuse aura
                 Box(
                     modifier = Modifier
-                        .size(280.dp)
-                        .clip(RoundedCornerShape(32.dp))
-                        .background(colors.accentGlow)
+                        .size(276.dp)
+                        .clip(RoundedCornerShape(30.dp))
+                        .background(Color(0x18FFFFFF))
                 )
 
-                // Artwork image
+                // Main Cover
                 Box(
                     modifier = Modifier
-                        .size(270.dp)
-                        .clip(RoundedCornerShape(28.dp))
-                        .border(1.5.dp, colors.dominant.copy(alpha = 0.5f), RoundedCornerShape(28.dp))
-                        .background(Color(0xFF141822))
+                        .size(266.dp)
+                        .clip(RoundedCornerShape(26.dp))
+                        .border(1.dp, GlassBorder, RoundedCornerShape(26.dp))
+                        .background(ObsidianElevated)
                 ) {
                     AsyncImage(
                         model = track.artworkUrl,
@@ -218,7 +230,7 @@ fun NowPlayingScreen(
                 }
             }
 
-            // One-Tap 3D Spatial Audio / Dolby Atmos Button
+            // One-Tap 3D Spatial Audio Button
             SpatialAudioBadge(
                 settings = spatialSettings,
                 onToggle = {
@@ -234,10 +246,10 @@ fun NowPlayingScreen(
                 isPlaying = isPlaying,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(65.dp)
+                    .height(60.dp)
             )
 
-            // Track Metadata (Title, Artist, Album)
+            // Track Title & Artist
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -246,7 +258,7 @@ fun NowPlayingScreen(
                     text = track.title,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    color = TextPrimary,
+                    color = TextPureWhite,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center
@@ -255,14 +267,14 @@ fun NowPlayingScreen(
                 Text(
                     text = track.artist,
                     fontSize = 14.sp,
-                    color = TextSecondary,
+                    color = TextMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center
                 )
             }
 
-            // Scrub Bar with Elapsed & Remaining Timestamps
+            // Scrub Bar with Timestamps
             Column(modifier = Modifier.fillMaxWidth()) {
                 Slider(
                     value = effectivePosition.toFloat(),
@@ -276,9 +288,9 @@ fun NowPlayingScreen(
                     },
                     valueRange = 0f..(durationMs.toFloat().coerceAtLeast(1f)),
                     colors = SliderDefaults.colors(
-                        thumbColor = colors.dominant,
-                        activeTrackColor = colors.dominant,
-                        inactiveTrackColor = Color(0x33FFFFFF)
+                        thumbColor = FrostWhite,
+                        activeTrackColor = FrostWhite,
+                        inactiveTrackColor = Color(0x28FFFFFF)
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -292,17 +304,17 @@ fun NowPlayingScreen(
                     Text(
                         text = formatMs(effectivePosition),
                         fontSize = 11.sp,
-                        color = TextSecondary
+                        color = FrostSilver
                     )
                     Text(
                         text = "-${formatMs((durationMs - effectivePosition).coerceAtLeast(0L))}",
                         fontSize = 11.sp,
-                        color = TextSecondary
+                        color = FrostSilver
                     )
                 }
             }
 
-            // Playback Controls (Shuffle, Previous, Play/Pause, Next, Repeat)
+            // Audiophile Playback Controls (Shuffle, Prev, Play/Pause, Next, Repeat)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
@@ -312,7 +324,7 @@ fun NowPlayingScreen(
                     Icon(
                         imageVector = Icons.Default.Shuffle,
                         contentDescription = "Shuffle",
-                        tint = if (shuffleEnabled) NeonCyan else TextTertiary,
+                        tint = if (shuffleEnabled) FrostWhite else TextMuted,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -326,17 +338,25 @@ fun NowPlayingScreen(
                     Icon(
                         imageVector = Icons.Default.SkipPrevious,
                         contentDescription = "Previous",
-                        tint = TextPrimary,
-                        modifier = Modifier.size(34.dp)
+                        tint = FrostWhite,
+                        modifier = Modifier.size(32.dp)
                     )
                 }
 
-                // Center Play/Pause button
+                // Center Play/Pause Capsule
                 Box(
                     modifier = Modifier
-                        .size(68.dp)
+                        .size(66.dp)
                         .clip(CircleShape)
-                        .background(colors.dominant)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0x38FFFFFF),
+                                    Color(0x1AFFFFFF)
+                                )
+                            )
+                        )
+                        .border(1.5.dp, GlassBorder, CircleShape)
                         .clickable {
                             view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                             onPlayPauseClick()
@@ -345,16 +365,16 @@ fun NowPlayingScreen(
                 ) {
                     if (isBuffering) {
                         CircularProgressIndicator(
-                            color = Color.Black,
-                            strokeWidth = 3.dp,
-                            modifier = Modifier.size(30.dp)
+                            color = FrostWhite,
+                            strokeWidth = 2.5.dp,
+                            modifier = Modifier.size(28.dp)
                         )
                     } else {
                         Icon(
                             imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                             contentDescription = if (isPlaying) "Pause" else "Play",
-                            tint = Color.Black,
-                            modifier = Modifier.size(38.dp)
+                            tint = FrostWhite,
+                            modifier = Modifier.size(34.dp)
                         )
                     }
                 }
@@ -368,8 +388,8 @@ fun NowPlayingScreen(
                     Icon(
                         imageVector = Icons.Default.SkipNext,
                         contentDescription = "Next",
-                        tint = TextPrimary,
-                        modifier = Modifier.size(34.dp)
+                        tint = FrostWhite,
+                        modifier = Modifier.size(32.dp)
                     )
                 }
 
@@ -377,7 +397,7 @@ fun NowPlayingScreen(
                     Icon(
                         imageVector = if (repeatMode == 1) Icons.Default.RepeatOne else Icons.Default.Repeat,
                         contentDescription = "Repeat",
-                        tint = if (repeatMode > 0) NeonCyan else TextTertiary,
+                        tint = if (repeatMode > 0) FrostWhite else TextMuted,
                         modifier = Modifier.size(22.dp)
                     )
                 }

@@ -18,8 +18,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.hikemusic.app.model.SpatialAudioSettings
-import com.hikemusic.app.ui.theme.NeonCyan
-import com.hikemusic.app.ui.theme.NeonPurple
+import com.hikemusic.app.ui.theme.FrostSilver
+import com.hikemusic.app.ui.theme.FrostWhite
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -48,55 +48,50 @@ fun SpatialAudioVisualizer(
 
         // Center Listener Head
         drawCircle(
-            color = if (settings.isEnabled) NeonCyan else Color(0x44FFFFFF),
+            color = if (settings.isEnabled) FrostWhite else Color(0x44FFFFFF),
             radius = 12.dp.toPx(),
             center = Offset(centerX, centerY),
-            style = Stroke(width = 3.dp.toPx())
+            style = Stroke(width = 2.5.dp.toPx())
         )
         drawCircle(
-            color = if (settings.isEnabled) NeonCyan.copy(alpha = 0.3f) else Color(0x18FFFFFF),
+            color = if (settings.isEnabled) FrostWhite.copy(alpha = 0.25f) else Color(0x18FFFFFF),
             radius = 6.dp.toPx(),
             center = Offset(centerX, centerY)
         )
 
         if (settings.isEnabled) {
-            // Expand 3 concentric soundstage wave rings
-            for (i in 1..3) {
-                val waveProgress = (phase + i * 0.33f) % 1f
-                val maxRadius = 55.dp.toPx() * (0.6f + widthFactor * 0.6f)
-                val currentRadius = 16.dp.toPx() + waveProgress * maxRadius
-                val alpha = (1f - waveProgress).coerceIn(0f, 0.8f)
+            val ringCount = 3
+            val maxRadius = (size.width / 2.3f) * (0.6f + (widthFactor * 0.4f))
+
+            for (i in 0 until ringCount) {
+                val progress = ((phase + (i.toFloat() / ringCount)) % 1f)
+                val currentRadius = 24.dp.toPx() + (progress * (maxRadius - 24.dp.toPx()))
+                val alpha = (1f - progress) * 0.5f
 
                 drawCircle(
-                    color = if (i % 2 == 0) NeonPurple.copy(alpha = alpha) else NeonCyan.copy(alpha = alpha),
+                    color = FrostWhite.copy(alpha = alpha),
                     radius = currentRadius,
                     center = Offset(centerX, centerY),
-                    style = Stroke(width = 1.5.dp.toPx())
+                    style = Stroke(
+                        width = (2.5f * (1f - progress)).coerceAtLeast(0.8f).dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
                 )
             }
 
-            // Virtual Surround Speakers positions (Left, Right, Rear-Left, Rear-Right, Center)
-            val angles = listOf(-135f, -90f, -45f, 45f, 90f, 135f)
-            val speakerDist = 44.dp.toPx() * (0.8f + widthFactor * 0.4f)
+            // Virtual Speaker Orbit Nodes
+            val angles = listOf(-60f, -25f, 25f, 60f, -120f, 120f)
+            val orbitRadius = maxRadius * 0.85f
 
-            for (angle in angles) {
-                val rad = Math.toRadians(angle.toDouble())
-                val px = centerX + (sin(rad) * speakerDist).toFloat()
-                val py = centerY - (cos(rad) * speakerDist).toFloat()
+            angles.forEach { deg ->
+                val rad = Math.toRadians(deg.toDouble())
+                val x = centerX + (orbitRadius * sin(rad)).toFloat()
+                val y = centerY - (orbitRadius * cos(rad) * 0.65f).toFloat()
 
                 drawCircle(
-                    color = NeonCyan,
+                    color = FrostSilver.copy(alpha = 0.85f),
                     radius = 3.5.dp.toPx(),
-                    center = Offset(px, py)
-                )
-
-                // Sub-arc connecting to center
-                drawLine(
-                    color = NeonCyan.copy(alpha = 0.2f),
-                    start = Offset(centerX, centerY),
-                    end = Offset(px, py),
-                    strokeWidth = 1.dp.toPx(),
-                    cap = StrokeCap.Round
+                    center = Offset(x, y)
                 )
             }
         }

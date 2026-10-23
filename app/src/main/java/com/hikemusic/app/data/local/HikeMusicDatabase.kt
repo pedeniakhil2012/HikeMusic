@@ -20,7 +20,7 @@ import com.hikemusic.app.data.local.entities.TrackEntity
         DownloadEntity::class,
         PlaybackStateEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class HikeMusicDatabase : RoomDatabase() {

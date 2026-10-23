@@ -72,6 +72,57 @@ class MusicRepository(
         return CuratedCatalog.SPATIAL_EXPERIENCE_TRACKS
     }
 
+    /**
+     * Import a YouTube / YouTube Music playlist from a URL or raw ID.
+     */
+    suspend fun importYouTubePlaylist(urlOrId: String): Result<Playlist> = withContext(Dispatchers.IO) {
+        try {
+            val cleanId = when {
+                urlOrId.contains("list=") -> urlOrId.substringAfter("list=").substringBefore("&").trim()
+                urlOrId.contains("youtu.be/") -> urlOrId.substringAfter("youtu.be/").substringBefore("?").trim()
+                else -> urlOrId.trim()
+            }
+
+            if (cleanId.isBlank()) {
+                return@withContext Result.failure(IllegalArgumentException("Invalid YouTube playlist link or ID"))
+            }
+
+            val remotePlaylist = apiClient.getPlaylist(cleanId)
+            if (remotePlaylist != null && remotePlaylist.tracks.isNotEmpty()) {
+                // Save playlist entity
+                val entity = PlaylistEntity.fromPlaylist(remotePlaylist, gson)
+                database.playlistDao().insertPlaylist(entity)
+
+                // Cache tracks into track table
+                database.trackDao().insertTracks(remotePlaylist.tracks.map { TrackEntity.fromTrack(it) })
+
+                Result.success(remotePlaylist)
+            } else {
+                Result.failure(Exception("Could not fetch playlist. Please verify the URL or try another playlist."))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    fun getSavedPlaylistsFlow(): Flow<List<Playlist>> {
+        return database.playlistDao().getAllPlaylists().map { list ->
+            list.map { it.toPlaylist(gson) }
+        }
+    }
+
+    suspend fun deleteSavedPlaylist(playlistId: String) = withContext(Dispatchers.IO) {
+        database.playlistDao().deletePlaylist(playlistId)
+    }
+
+    suspend fun savePlaylist(playlist: Playlist) = withContext(Dispatchers.IO) {
+        val entity = PlaylistEntity.fromPlaylist(playlist, gson)
+        database.playlistDao().insertPlaylist(entity)
+        if (playlist.tracks.isNotEmpty()) {
+            database.trackDao().insertTracks(playlist.tracks.map { TrackEntity.fromTrack(it) })
+        }
+    }
+
     suspend fun resolveStreamUrl(track: Track): Track = withContext(Dispatchers.IO) {
         // If track has a local file that exists, use it directly!
         if (track.isDownloaded && !track.localFilePath.isNullOrBlank()) {

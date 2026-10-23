@@ -1,7 +1,6 @@
 package com.hikemusic.app.ui.theme
 
 import android.app.Activity
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -14,46 +13,30 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.hikemusic.app.model.AppThemeMode
 
-val LocalAppThemeMode = compositionLocalOf { AppThemeMode.OLED_TRUE_BLACK }
+val LocalAppThemeMode = compositionLocalOf { AppThemeMode.FROSTED_GLASSMORPHISM }
 
-private val OledDarkColorScheme = darkColorScheme(
-    primary = NeonCyan,
-    secondary = NeonPurple,
-    background = OledBlack,
-    surface = OledDarkSurface,
-    onPrimary = OledBlack,
-    onSecondary = TextPrimary,
-    onBackground = TextPrimary,
-    onSurface = TextPrimary
-)
-
-private val GlassmorphicColorScheme = darkColorScheme(
-    primary = NeonCyan,
-    secondary = NeonPink,
-    background = Color(0xFF070A10),
-    surface = Color(0x33101826),
-    onPrimary = OledBlack,
-    onSecondary = TextPrimary,
-    onBackground = TextPrimary,
-    onSurface = TextPrimary
+private val LiquidGlassColorScheme = darkColorScheme(
+    primary = FrostWhite,
+    secondary = FrostSilver,
+    background = ObsidianBase,
+    surface = ObsidianSurface,
+    onPrimary = ObsidianBase,
+    onSecondary = TextPureWhite,
+    onBackground = TextPureWhite,
+    onSurface = TextPureWhite
 )
 
 @Composable
 fun HikeMusicTheme(
-    themeMode: AppThemeMode = AppThemeMode.OLED_TRUE_BLACK,
+    themeMode: AppThemeMode = AppThemeMode.FROSTED_GLASSMORPHISM,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when (themeMode) {
-        AppThemeMode.OLED_TRUE_BLACK -> OledDarkColorScheme
-        AppThemeMode.FROSTED_GLASSMORPHISM -> GlassmorphicColorScheme
-    }
-
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            window.statusBarColor = OledBlack.toArgb()
-            window.navigationBarColor = OledBlack.toArgb()
+            window.statusBarColor = ObsidianBase.toArgb()
+            window.navigationBarColor = ObsidianBase.toArgb()
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
             WindowCompat.getInsetsController(window, view).isAppearanceLightNavigationBars = false
         }
@@ -61,7 +44,7 @@ fun HikeMusicTheme(
 
     CompositionLocalProvider(LocalAppThemeMode provides themeMode) {
         MaterialTheme(
-            colorScheme = colorScheme,
+            colorScheme = LiquidGlassColorScheme,
             typography = Typography,
             content = content
         )

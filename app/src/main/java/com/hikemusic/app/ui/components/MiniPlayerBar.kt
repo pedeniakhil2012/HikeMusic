@@ -41,12 +41,16 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.hikemusic.app.model.SpatialAudioSettings
 import com.hikemusic.app.model.Track
-import com.hikemusic.app.ui.theme.NeonCyan
-import com.hikemusic.app.ui.theme.NeonPurple
-import com.hikemusic.app.ui.theme.OledCardBorder
-import com.hikemusic.app.ui.theme.TextPrimary
-import com.hikemusic.app.ui.theme.TextSecondary
-import com.hikemusic.app.ui.theme.rememberArtworkColors
+import com.hikemusic.app.ui.theme.FrostSilver
+import com.hikemusic.app.ui.theme.FrostWhite
+import com.hikemusic.app.ui.theme.GlassBorder
+import com.hikemusic.app.ui.theme.GlassBorderSubtle
+import com.hikemusic.app.ui.theme.GlassSurface
+import com.hikemusic.app.ui.theme.GlassSurfaceElevated
+import com.hikemusic.app.ui.theme.ObsidianCard
+import com.hikemusic.app.ui.theme.ObsidianElevated
+import com.hikemusic.app.ui.theme.TextMuted
+import com.hikemusic.app.ui.theme.TextPureWhite
 
 @Composable
 fun MiniPlayerBar(
@@ -69,65 +73,47 @@ fun MiniPlayerBar(
     ) {
         if (track == null) return@AnimatedVisibility
 
-        val colors = rememberArtworkColors(track.artworkUrl)
         val progress = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 6.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .padding(horizontal = 14.dp, vertical = 6.dp)
+                .clip(RoundedCornerShape(20.dp))
                 .border(
                     width = 1.dp,
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(
-                            colors.dominant.copy(alpha = 0.45f),
-                            Color(0x22FFFFFF)
-                        )
+                    brush = Brush.verticalGradient(
+                        listOf(GlassBorder, GlassBorderSubtle)
                     ),
-                    shape = RoundedCornerShape(16.dp)
+                    shape = RoundedCornerShape(20.dp)
                 )
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xE610141E),
-                            Color(0xF00A0C12)
+                        listOf(
+                            Color(0x38222838),
+                            ObsidianCard.copy(alpha = 0.95f)
                         )
                     )
                 )
                 .clickable { onExpandClick() }
         ) {
             Column {
-                // Top Progress line
-                LinearProgressIndicator(
-                    progress = progress,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(2.dp),
-                    color = colors.dominant,
-                    trackColor = Color(0x1AFFFFFF)
-                )
-
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Artwork
-                    Box(
+                    // Artwork Thumbnail
+                    AsyncImage(
+                        model = track.artworkUrl,
+                        contentDescription = track.title,
                         modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFF141822))
-                    ) {
-                        AsyncImage(
-                            model = track.artworkUrl,
-                            contentDescription = track.title,
-                            modifier = Modifier.size(44.dp),
-                            contentScale = ContentScale.Crop
-                        )
-                    }
+                            .size(46.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(ObsidianElevated),
+                        contentScale = ContentScale.Crop
+                    )
 
                     Spacer(modifier = Modifier.width(12.dp))
 
@@ -135,83 +121,89 @@ fun MiniPlayerBar(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = track.title,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = TextPrimary,
+                            color = TextPureWhite,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = track.artist,
-                                fontSize = 11.sp,
-                                color = TextSecondary,
+                                fontSize = 12.sp,
+                                color = TextMuted,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false)
+                                overflow = TextOverflow.Ellipsis
                             )
-
                             if (spatialSettings.isEnabled) {
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(4.dp))
-                                        .background(Color(0x3300E5FF))
+                                        .background(GlassSurfaceElevated)
                                         .padding(horizontal = 4.dp, vertical = 1.dp)
                                 ) {
                                     Text(
-                                        text = "3D ATMOS",
-                                        fontSize = 8.sp,
+                                        text = "3D",
+                                        fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = NeonCyan
+                                        color = FrostWhite
                                     )
                                 }
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.width(6.dp))
-
-                    // Play/Pause Button
-                    Box(
+                    // Play/Pause Action Pill
+                    IconButton(
+                        onClick = onPlayPauseClick,
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(38.dp)
                             .clip(CircleShape)
-                            .background(colors.dominant)
-                            .clickable { onPlayPauseClick() },
-                        contentAlignment = Alignment.Center
+                            .background(GlassSurfaceElevated)
+                            .border(1.dp, GlassBorderSubtle, CircleShape)
                     ) {
                         if (isBuffering) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = Color.Black,
+                                modifier = Modifier.size(18.dp),
+                                color = FrostWhite,
                                 strokeWidth = 2.dp
                             )
                         } else {
                             Icon(
                                 imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                                 contentDescription = if (isPlaying) "Pause" else "Play",
-                                tint = Color.Black,
-                                modifier = Modifier.size(22.dp)
+                                tint = FrostWhite,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
 
                     Spacer(modifier = Modifier.width(4.dp))
 
-                    // Next Button
+                    // Next Action
                     IconButton(
                         onClick = onNextClick,
                         modifier = Modifier.size(36.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.SkipNext,
-                            contentDescription = "Next",
-                            tint = TextPrimary,
+                            contentDescription = "Next Track",
+                            tint = FrostSilver,
                             modifier = Modifier.size(22.dp)
                         )
                     }
                 }
+
+                // Progress Indicator
+                LinearProgressIndicator(
+                    progress = progress,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.dp),
+                    color = FrostWhite,
+                    trackColor = Color(0x18FFFFFF)
+                )
             }
         }
     }
