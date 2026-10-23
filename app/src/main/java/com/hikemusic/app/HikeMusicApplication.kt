@@ -30,6 +30,9 @@ class HikeMusicApplication : Application() {
     lateinit var authRepository: com.hikemusic.app.data.repository.AuthRepository
         private set
 
+    lateinit var networkMonitor: com.hikemusic.app.util.NetworkMonitor
+        private set
+
     override fun onCreate() {
         super.onCreate()
         instance = this
@@ -37,6 +40,7 @@ class HikeMusicApplication : Application() {
         database = HikeMusicDatabase.getDatabase(this)
         repository = MusicRepository.getInstance(this)
         authRepository = com.hikemusic.app.data.repository.AuthRepository.getInstance(this)
+        networkMonitor = com.hikemusic.app.util.NetworkMonitor.getInstance(this)
         downloadManager = TrackDownloadManager.getInstance(this)
         playerManager = AudioPlayerManager.getInstance(this)
 

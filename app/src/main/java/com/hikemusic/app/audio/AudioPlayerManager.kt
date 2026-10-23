@@ -153,19 +153,27 @@ class AudioPlayerManager(private val context: Context) {
 
     fun togglePlayPause() {
         val ctrl = controller ?: return
-        if (ctrl.isPlaying) {
-            ctrl.pause()
-            _isPlaying.value = false
-            stopProgressTracker()
-        } else {
-            ctrl.play()
-            _isPlaying.value = true
-            startProgressTracker()
+        try {
+            if (ctrl.isPlaying) {
+                ctrl.pause()
+                _isPlaying.value = false
+                stopProgressTracker()
+            } else {
+                ctrl.play()
+                _isPlaying.value = true
+                startProgressTracker()
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "MediaController togglePlayPause failed gracefully during reconnection", e)
         }
     }
 
     fun seekTo(positionMs: Long) {
-        controller?.seekTo(positionMs)
+        try {
+            controller?.seekTo(positionMs)
+        } catch (e: Exception) {
+            Log.w(TAG, "MediaController seekTo failed gracefully", e)
+        }
         _playbackPosition.value = positionMs
     }
 
@@ -233,15 +241,19 @@ class AudioPlayerManager(private val context: Context) {
     }
 
     private fun dispatchSpatialSettingsToService(settings: SpatialAudioSettings) {
-        controller?.let { c ->
-            val command = SessionCommand(HikeAudioService.ACTION_TOGGLE_SPATIAL, Bundle.EMPTY)
-            val args = Bundle().apply {
-                putBoolean(HikeAudioService.KEY_SPATIAL_ENABLED, settings.isEnabled)
-                putFloat(HikeAudioService.KEY_SPATIAL_WIDTH, settings.soundstageWidth)
-                putString(HikeAudioService.KEY_SPATIAL_PRESET, settings.preset.name)
-                putInt(HikeAudioService.KEY_BASS_STRENGTH, settings.bassBoostStrength)
+        try {
+            controller?.let { c ->
+                val command = SessionCommand(HikeAudioService.ACTION_TOGGLE_SPATIAL, Bundle.EMPTY)
+                val args = Bundle().apply {
+                    putBoolean(HikeAudioService.KEY_SPATIAL_ENABLED, settings.isEnabled)
+                    putFloat(HikeAudioService.KEY_SPATIAL_WIDTH, settings.soundstageWidth)
+                    putString(HikeAudioService.KEY_SPATIAL_PRESET, settings.preset.name)
+                    putInt(HikeAudioService.KEY_BASS_STRENGTH, settings.bassBoostStrength)
+                }
+                c.sendCustomCommand(command, args)
             }
-            c.sendCustomCommand(command, args)
+        } catch (e: Exception) {
+            Log.w(TAG, "dispatchSpatialSettingsToService failed gracefully", e)
         }
     }
 

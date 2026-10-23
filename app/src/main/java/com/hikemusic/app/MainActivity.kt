@@ -78,6 +78,7 @@ import com.hikemusic.app.ui.theme.LiquidDurationText
 import com.hikemusic.app.ui.theme.LiquidSurfaceDark
 import com.hikemusic.app.ui.theme.TextMuted
 import com.hikemusic.app.ui.theme.TextPureWhite
+import com.hikemusic.app.util.debouncedClickable
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -103,6 +104,7 @@ class MainActivity : ComponentActivity() {
             val repository = app.repository
             val authRepository = app.authRepository
             val downloadManager = app.downloadManager
+            val networkMonitor = app.networkMonitor
 
             var themeMode by remember { mutableStateOf(AppThemeMode.FROSTED_GLASSMORPHISM) }
             var currentScreen by remember { mutableStateOf<Screen>(Screen.Home) }
@@ -130,6 +132,7 @@ class MainActivity : ComponentActivity() {
                 scope.launch {
                     val resolved = repository.resolveStreamUrl(track)
                     playerManager.playTrack(resolved, newQueue)
+                    repository.recordTrackPlayed(resolved)
                     repository.savePlaybackState(
                         currentTrack = resolved,
                         positionMs = 0L,
@@ -186,6 +189,7 @@ class MainActivity : ComponentActivity() {
                                         isPlaying = isPlaying,
                                         spatialSettings = spatialSettings,
                                         downloadStates = downloadStates,
+                                        networkMonitor = networkMonitor,
                                         onTrackSelect = { trk, q -> handleTrackSelection(trk, q) },
                                         onOpenAccount = { showAccountSheet = true },
                                         onOpenSpatialSheet = { showSpatialConfigSheet = true }
@@ -197,6 +201,7 @@ class MainActivity : ComponentActivity() {
                                         downloadManager = downloadManager,
                                         currentTrack = currentTrack,
                                         isPlaying = isPlaying,
+                                        networkMonitor = networkMonitor,
                                         onTrackSelect = { trk, q -> handleTrackSelection(trk, q) }
                                     )
                                 }
@@ -214,7 +219,8 @@ class MainActivity : ComponentActivity() {
                                         onQualitySelected = { selectedAudioQuality = it },
                                         totalStorageMb = storageMb,
                                         onClearStorage = { downloadManager.clearAllOfflineStorage() },
-                                        onOpenConnectYouTube = { showAccountSheet = true }
+                                        onOpenConnectYouTube = { showAccountSheet = true },
+                                        networkMonitor = networkMonitor
                                     )
                                 }
                                 else -> {
@@ -226,6 +232,7 @@ class MainActivity : ComponentActivity() {
                                         isPlaying = isPlaying,
                                         spatialSettings = spatialSettings,
                                         downloadStates = downloadStates,
+                                        networkMonitor = networkMonitor,
                                         onTrackSelect = { trk, q -> handleTrackSelection(trk, q) },
                                         onOpenAccount = { showAccountSheet = true },
                                         onOpenSpatialSheet = { showSpatialConfigSheet = true }
@@ -371,7 +378,7 @@ fun FloatingIslandBottomNavigation(
                             if (isSelected) LiquidAccentCyan.copy(alpha = 0.45f) else Color.Transparent,
                             RoundedCornerShape(24.dp)
                         )
-                        .clickable {
+                        .debouncedClickable(intervalMs = 300L) {
                             if (isCreate) {
                                 onCreateClick()
                             } else {

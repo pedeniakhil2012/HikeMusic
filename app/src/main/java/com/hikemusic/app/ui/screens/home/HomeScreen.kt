@@ -27,16 +27,22 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -48,6 +54,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
@@ -72,11 +80,14 @@ import com.hikemusic.app.ui.theme.LiquidAccentGlow
 import com.hikemusic.app.ui.theme.LiquidBorderCrisp
 import com.hikemusic.app.ui.theme.LiquidBorderSubtle
 import com.hikemusic.app.ui.theme.LiquidCanvas
+import com.hikemusic.app.ui.theme.LiquidControlPlay
 import com.hikemusic.app.ui.theme.LiquidDurationText
 import com.hikemusic.app.ui.theme.LiquidPillBackground
 import com.hikemusic.app.ui.theme.LiquidSurfaceDark
 import com.hikemusic.app.ui.theme.LiquidSurfaceLight
+import com.hikemusic.app.ui.theme.TextMuted
 import com.hikemusic.app.ui.theme.TextPureWhite
+import com.hikemusic.app.util.NetworkMonitor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -89,6 +100,7 @@ fun HomeScreen(
     isPlaying: Boolean,
     spatialSettings: SpatialAudioSettings,
     downloadStates: Map<String, DownloadItem>,
+    networkMonitor: NetworkMonitor,
     onTrackSelect: (Track, List<Track>) -> Unit,
     onOpenAccount: () -> Unit,
     onOpenSpatialSheet: () -> Unit,
@@ -97,40 +109,54 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
 
+    val isNetworkOnline by networkMonitor.isOnline.collectAsState(initial = networkMonitor.isCurrentlyOnline())
+    val isManualOffline by networkMonitor.isManualOffline.collectAsState()
+    val isEffectivelyOffline = !isNetworkOnline || isManualOffline
+
     var searchQuery by remember { mutableStateOf("") }
     var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
     var searchResults by remember { mutableStateOf<List<Track>>(emptyList()) }
     var isSearching by remember { mutableStateOf(false) }
-    var isSearchActive by remember { mutableStateOf(false) }
+    var isSearchFocused by remember { mutableStateOf(false) }
+    var hasPerformedSearch by remember { mutableStateOf(false) }
 
-    val savedPlaylists by repository.getSavedPlaylistsFlow().collectAsState(initial = emptyList())
+    val recentSearches by repository.getRecentSearchesFlow().collectAsState(initial = emptyList())
+    val downloadedTracks by repository.getDownloadedTracksFlow().collectAsState(initial = emptyList())
+    val recentlyPlayedTracks by repository.getRecentlyPlayedTracksFlow().collectAsState(initial = emptyList())
+
     var trendingTracks by remember { mutableStateOf<List<Track>>(emptyList()) }
     var curatedPlaylists by remember { mutableStateOf<List<Playlist>>(emptyList()) }
     var spatialTracks by remember { mutableStateOf<List<Track>>(emptyList()) }
 
-    LaunchedEffect(Unit) {
-        trendingTracks = repository.getTrendingTracks()
-        curatedPlaylists = repository.getCuratedPlaylists()
-        spatialTracks = repository.getSpatialExperienceTracks()
+    LaunchedEffect(isEffectivelyOffline) {
+        if (!isEffectivelyOffline) {
+            trendingTracks = repository.getTrendingTracks()
+            curatedPlaylists = repository.getCuratedPlaylists()
+            spatialTracks = repository.getSpatialExperienceTracks()
+        }
     }
 
-    LaunchedEffect(searchQuery) {
-        if (searchQuery.length >= 2 && isSearchActive) {
-            delay(280)
-            suggestions = repository.getQuerySuggestions(searchQuery)
+    // Debounced search autocomplete
+    LaunchedEffect(searchQuery, isSearchFocused) {
+        if (searchQuery.trim().length >= 2 && !isEffectivelyOffline) {
+            delay(250)
+            suggestions = repository.getQuerySuggestions(searchQuery.trim())
         } else {
             suggestions = emptyList()
         }
     }
 
     fun executeSearch(query: String) {
-        if (query.isBlank()) return
+        val trimmed = query.trim()
+        if (trimmed.isBlank()) return
         focusManager.clearFocus()
+        isSearchFocused = false
+        hasPerformedSearch = true
         isSearching = true
-        isSearchActive = true
         suggestions = emptyList()
         scope.launch {
-            searchResults = repository.searchTracks(query)
+            repository.saveSearchQuery(trimmed)
+            searchResults = repository.searchTracks(trimmed)
             isSearching = false
         }
     }
@@ -166,10 +192,10 @@ fun HomeScreen(
                     )
                 }
                 Text(
-                    text = "LIQUID GLASS AUDIO",
+                    text = if (isEffectivelyOffline) "OFFLINE VAULT" else "LIQUID GLASS AUDIO",
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    color = LiquidDurationText,
+                    color = if (isEffectivelyOffline) Color(0xFFFFA726) else LiquidDurationText,
                     letterSpacing = 1.2.sp
                 )
             }
@@ -213,7 +239,56 @@ fun HomeScreen(
             }
         }
 
-        // Search Bar (Liquid Glass Translucent Pill)
+        // Section 1.A: Offline Mode Indicator Banner (When Offline)
+        AnimatedVisibility(visible = isEffectivelyOffline) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 6.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0x2EFA8C16))
+                    .border(1.dp, Color(0x66FA8C16), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CloudOff,
+                            contentDescription = null,
+                            tint = Color(0xFFFFA726),
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "Offline Mode • Showing Downloaded Vault",
+                            color = FrostWhite,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    if (isManualOffline) {
+                        Text(
+                            text = "Disable",
+                            color = LiquidAccentCyan,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clickable { networkMonitor.setManualOffline(false) }
+                                .padding(4.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Section 2: Smart Search Bar (Liquid Glass Translucent Pill)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -223,14 +298,20 @@ fun HomeScreen(
                 value = searchQuery,
                 onValueChange = {
                     searchQuery = it
-                    if (it.isNotBlank()) isSearchActive = true
+                    if (it.isBlank()) {
+                        hasPerformedSearch = false
+                        searchResults = emptyList()
+                    }
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp)),
+                    .clip(RoundedCornerShape(24.dp))
+                    .onFocusChanged { focusState ->
+                        isSearchFocused = focusState.isFocused
+                    },
                 placeholder = {
                     Text(
-                        text = "Search songs, artists, Dolby 3D tracks...",
+                        text = if (isEffectivelyOffline) "Search downloaded vault..." else "Search songs, artists, Dolby 3D tracks...",
                         color = LiquidDurationText,
                         fontSize = 13.sp
                     )
@@ -249,8 +330,9 @@ fun HomeScreen(
                             searchQuery = ""
                             searchResults = emptyList()
                             suggestions = emptyList()
-                            isSearchActive = false
+                            hasPerformedSearch = false
                             focusManager.clearFocus()
+                            isSearchFocused = false
                         }) {
                             Icon(
                                 imageVector = Icons.Rounded.Clear,
@@ -275,8 +357,98 @@ fun HomeScreen(
             )
         }
 
-        // Autocomplete Suggestions Dropdown
-        if (suggestions.isNotEmpty()) {
+        // Section 2.A: Recent Searches List (When search is focused and query is blank)
+        if (isSearchFocused && searchQuery.isBlank() && recentSearches.isNotEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 6.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(LiquidSurfaceDark)
+                    .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(18.dp))
+                    .padding(vertical = 8.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "RECENT SEARCHES",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.1.sp,
+                        color = LiquidDurationText
+                    )
+                    TextButton(
+                        onClick = {
+                            scope.launch { repository.clearAllSearchQueries() }
+                        }
+                    ) {
+                        Text(
+                            text = "Clear All",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = LiquidAccentCyan
+                        )
+                    }
+                }
+
+                recentSearches.take(6).forEach { historyQuery ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                searchQuery = historyQuery
+                                executeSearch(historyQuery)
+                            }
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.History,
+                                contentDescription = null,
+                                tint = LiquidDurationText,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = historyQuery,
+                                color = FrostWhite,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        // Cancel / Delete Action per Item (Icons.Rounded.Close)
+                        IconButton(
+                            onClick = {
+                                scope.launch { repository.deleteSearchQuery(historyQuery) }
+                            },
+                            modifier = Modifier.size(24.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Remove",
+                                tint = FrostSilver,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Section 2.B: Live Autocomplete Suggestions (Debounced as user types)
+        if (suggestions.isNotEmpty() && !isEffectivelyOffline) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -313,9 +485,9 @@ fun HomeScreen(
             }
         }
 
-        // Main Content Area
-        if (isSearchActive && (isSearching || searchResults.isNotEmpty())) {
-            // SEARCH RESULTS
+        // MAIN CONTENT AREA
+        if (hasPerformedSearch && (isSearching || searchResults.isNotEmpty() || searchQuery.isNotBlank())) {
+            // SEARCH RESULTS VIEW
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -350,39 +522,198 @@ fun HomeScreen(
                     }
                 }
 
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    contentPadding = PaddingValues(bottom = 120.dp)
-                ) {
-                    itemsIndexed(searchResults) { index, track ->
-                        TrackListItem(
-                            track = track,
-                            index = index + 1,
-                            isCurrentTrack = currentTrack?.id == track.id,
-                            isPlaying = isPlaying,
-                            downloadItem = downloadStates[track.id],
-                            onTrackClick = { onTrackSelect(track, searchResults) },
-                            onDownloadClick = { downloadManager.startDownload(track) }
+                if (!isSearching && searchResults.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 40.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "No matching tracks found",
+                            color = FrostSilver,
+                            fontSize = 13.sp
                         )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        contentPadding = PaddingValues(bottom = 120.dp)
+                    ) {
+                        itemsIndexed(searchResults) { index, track ->
+                            TrackListItem(
+                                track = track,
+                                index = index + 1,
+                                isCurrentTrack = currentTrack?.id == track.id,
+                                isPlaying = isPlaying,
+                                downloadItem = downloadStates[track.id],
+                                onTrackClick = { onTrackSelect(track, searchResults) },
+                                onDownloadClick = { downloadManager.startDownload(track) }
+                            )
+                        }
                     }
                 }
             }
-        } else {
-            // DISCOVERY HOME FEED
+        } else if (isEffectivelyOffline) {
+            // STRICT OFFLINE VIEW (Downloaded Only)
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 120.dp)
             ) {
-                // 1. Curated Playlists Carousel
-                if (curatedPlaylists.isNotEmpty()) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.DownloadDone,
+                                contentDescription = null,
+                                tint = LiquidAccentCyan,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "LOCAL DOWNLOADED VAULT",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.2.sp,
+                                color = LiquidDurationText
+                            )
+                        }
+                        Text(
+                            text = "${downloadedTracks.size} saved",
+                            fontSize = 11.sp,
+                            color = LiquidDurationText
+                        )
+                    }
+                }
+
+                if (downloadedTracks.isEmpty()) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(LiquidSurfaceDark)
+                                .border(1.dp, LiquidBorderSubtle, RoundedCornerShape(20.dp))
+                                .padding(32.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CloudOff,
+                                    contentDescription = null,
+                                    tint = FrostSilver,
+                                    modifier = Modifier.size(48.dp)
+                                )
+                                Spacer(modifier = Modifier.height(14.dp))
+                                Text(
+                                    text = "Your Downloaded Vault is Empty",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = FrostWhite
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "Connect to Wi-Fi or Mobile Data to stream and download tracks for offline playback.",
+                                    fontSize = 12.sp,
+                                    color = LiquidDurationText,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(16.dp))
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = {
+                                        searchQuery = ""
+                                        isSearchFocused = true
+                                    },
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, LiquidAccentCyan),
+                                    colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                                        contentColor = LiquidAccentCyan
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Search,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Go to Search when connected",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    itemsIndexed(downloadedTracks) { index, track ->
+                        Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 3.dp)) {
+                            TrackListItem(
+                                track = track,
+                                index = index + 1,
+                                isCurrentTrack = currentTrack?.id == track.id,
+                                isPlaying = isPlaying,
+                                downloadItem = downloadStates[track.id],
+                                onTrackClick = { onTrackSelect(track, downloadedTracks) },
+                                onDownloadClick = { /* already downloaded */ }
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            // ONLINE HOME EXPERIENCE (When Connected)
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 120.dp)
+            ) {
+                // 1. Top Trending Carousel (Horizontal Banner showcasing trending songs with glassmorphic glow)
+                if (trendingTracks.isNotEmpty()) {
                     item {
                         Column(modifier = Modifier.padding(top = 10.dp)) {
                             Text(
-                                text = "CURATED AUDIO EXPERIENCES",
+                                text = "GLOBAL TRENDING HITS",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.4.sp,
+                                letterSpacing = 1.3.sp,
+                                color = LiquidDurationText,
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                            )
+
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                items(trendingTracks.take(8)) { track ->
+                                    TrendingHeroCard(
+                                        track = track,
+                                        isCurrentTrack = currentTrack?.id == track.id,
+                                        isPlaying = isPlaying,
+                                        onPlay = { onTrackSelect(track, trendingTracks) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 2. Jump Back In / Recently Played Section
+                if (recentlyPlayedTracks.isNotEmpty()) {
+                    item {
+                        Column(modifier = Modifier.padding(top = 22.dp)) {
+                            Text(
+                                text = "JUMP BACK IN • RECENTLY PLAYED",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.2.sp,
                                 color = LiquidDurationText,
                                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
                             )
@@ -391,14 +722,12 @@ fun HomeScreen(
                                 contentPadding = PaddingValues(horizontal = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                items(curatedPlaylists) { playlist ->
-                                    PlaylistCard(
-                                        playlist = playlist,
-                                        onPlay = {
-                                            if (playlist.tracks.isNotEmpty()) {
-                                                onTrackSelect(playlist.tracks.first(), playlist.tracks)
-                                            }
-                                        }
+                                items(recentlyPlayedTracks.take(8)) { track ->
+                                    RecentlyPlayedCard(
+                                        track = track,
+                                        isCurrentTrack = currentTrack?.id == track.id,
+                                        isPlaying = isPlaying,
+                                        onPlay = { onTrackSelect(track, recentlyPlayedTracks) }
                                     )
                                 }
                             }
@@ -406,10 +735,10 @@ fun HomeScreen(
                     }
                 }
 
-                // 2. Spatial 3D Masterpieces
+                // 3. 3D Spatial Mastered Tracks
                 if (spatialTracks.isNotEmpty()) {
                     item {
-                        Column(modifier = Modifier.padding(top = 20.dp)) {
+                        Column(modifier = Modifier.padding(top = 22.dp)) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -455,12 +784,12 @@ fun HomeScreen(
                     }
                 }
 
-                // 3. Trending YouTube Hits
-                if (trendingTracks.isNotEmpty()) {
+                // 4. Quick Picks & Curated Playlists
+                if (curatedPlaylists.isNotEmpty()) {
                     item {
                         Column(modifier = Modifier.padding(top = 22.dp)) {
                             Text(
-                                text = "GLOBAL TRENDING HITS",
+                                text = "QUICK PICKS & CURATED EXPERIENCES",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.2.sp,
@@ -468,27 +797,246 @@ fun HomeScreen(
                                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
                             )
 
-                            Column(
-                                modifier = Modifier.padding(horizontal = 14.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                trendingTracks.take(10).forEachIndexed { idx, track ->
-                                    TrackListItem(
-                                        track = track,
-                                        index = idx + 1,
-                                        isCurrentTrack = currentTrack?.id == track.id,
-                                        isPlaying = isPlaying,
-                                        downloadItem = downloadStates[track.id],
-                                        onTrackClick = { onTrackSelect(track, trendingTracks) },
-                                        onDownloadClick = { downloadManager.startDownload(track) }
+                                items(curatedPlaylists) { playlist ->
+                                    PlaylistCard(
+                                        playlist = playlist,
+                                        onPlay = {
+                                            if (playlist.tracks.isNotEmpty()) {
+                                                onTrackSelect(playlist.tracks.first(), playlist.tracks)
+                                            }
+                                        }
                                     )
                                 }
                             }
                         }
                     }
                 }
+
+                // 5. Recommended Artists Section
+                item {
+                    val recommendedArtists = listOf(
+                        "The Weeknd", "Dua Lipa", "Hans Zimmer", "Billie Eilish",
+                        "Post Malone", "Taylor Swift", "Coldplay", "Drake"
+                    )
+                    Column(modifier = Modifier.padding(top = 22.dp)) {
+                        Text(
+                            text = "RECOMMENDED ARTISTS",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.2.sp,
+                            color = LiquidDurationText,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                        )
+
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            items(recommendedArtists) { artist ->
+                                ArtistAvatarCard(
+                                    artistName = artist,
+                                    onClick = {
+                                        searchQuery = artist
+                                        executeSearch(artist)
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+fun TrendingHeroCard(
+    track: Track,
+    isCurrentTrack: Boolean,
+    isPlaying: Boolean,
+    onPlay: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .width(260.dp)
+            .height(140.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(LiquidSurfaceDark)
+            .border(1.dp, if (isCurrentTrack) LiquidAccentCyan else LiquidBorderCrisp, RoundedCornerShape(20.dp))
+            .clickable { onPlay() }
+    ) {
+        // High-res Background Artwork with dark gradient overlay
+        AsyncImage(
+            model = track.artworkUrl,
+            contentDescription = track.title,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop
+        )
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0x26000000),
+                            Color(0xD90A0A0C),
+                            Color(0xFA0A0A0C)
+                        )
+                    )
+                )
+        )
+
+        // Metadata & Play Action
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(LiquidPillBackground)
+                        .border(1.dp, LiquidBorderSubtle, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = "TRENDING",
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = LiquidAccentCyan,
+                        letterSpacing = 0.8.sp
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = track.title,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = FrostWhite,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = track.artist,
+                    fontSize = 12.sp,
+                    color = FrostSilver,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(if (isCurrentTrack && isPlaying) LiquidControlPlay else FrostWhite)
+                    .clickable { onPlay() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (isCurrentTrack && isPlaying) Icons.Rounded.GraphicEq else Icons.Rounded.PlayArrow,
+                    contentDescription = "Play",
+                    tint = LiquidCanvas,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun RecentlyPlayedCard(
+    track: Track,
+    isCurrentTrack: Boolean,
+    isPlaying: Boolean,
+    onPlay: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .width(136.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(LiquidSurfaceDark)
+            .border(1.dp, if (isCurrentTrack) LiquidAccentCyan else LiquidBorderSubtle, RoundedCornerShape(16.dp))
+            .clickable { onPlay() }
+            .padding(8.dp)
+    ) {
+        Column {
+            Box(
+                modifier = Modifier
+                    .size(120.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(LiquidSurfaceLight)
+            ) {
+                AsyncImage(
+                    model = track.artworkUrl,
+                    contentDescription = track.title,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = track.title,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = FrostWhite,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = track.artist,
+                fontSize = 10.sp,
+                color = LiquidDurationText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+fun ArtistAvatarCard(
+    artistName: String,
+    onClick: () -> Unit
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clickable { onClick() }
+            .padding(4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(LiquidSurfaceDark)
+                .border(1.5.dp, LiquidBorderCrisp, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.AccountCircle,
+                contentDescription = artistName,
+                tint = LiquidAccentCyan,
+                modifier = Modifier.size(36.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = artistName,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            color = FrostWhite,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

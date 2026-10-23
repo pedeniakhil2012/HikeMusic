@@ -8,6 +8,8 @@ import com.hikemusic.app.data.api.PipedApiClient
 import com.hikemusic.app.data.local.HikeMusicDatabase
 import com.hikemusic.app.data.local.entities.PlaybackStateEntity
 import com.hikemusic.app.data.local.entities.PlaylistEntity
+import com.hikemusic.app.data.local.entities.RecentlyPlayedEntity
+import com.hikemusic.app.data.local.entities.SearchHistoryEntity
 import com.hikemusic.app.data.local.entities.TrackEntity
 import com.hikemusic.app.model.Playlist
 import com.hikemusic.app.model.SpatialAudioSettings
@@ -222,6 +224,46 @@ class MusicRepository(
                 bassBoostStrength = entity.bassBoost
             )
         )
+    }
+
+    // --- Search History ---
+    fun getRecentSearchesFlow(): Flow<List<String>> {
+        return database.searchHistoryDao().getRecentSearches()
+    }
+
+    suspend fun getRecentSearchesSync(): List<String> = withContext(Dispatchers.IO) {
+        database.searchHistoryDao().getRecentSearchesSync()
+    }
+
+    suspend fun saveSearchQuery(query: String) = withContext(Dispatchers.IO) {
+        val trimmed = query.trim()
+        if (trimmed.isNotBlank()) {
+            database.searchHistoryDao().insertSearch(SearchHistoryEntity(query = trimmed, timestamp = System.currentTimeMillis()))
+        }
+    }
+
+    suspend fun deleteSearchQuery(query: String) = withContext(Dispatchers.IO) {
+        database.searchHistoryDao().deleteSearch(query)
+    }
+
+    suspend fun clearAllSearchQueries() = withContext(Dispatchers.IO) {
+        database.searchHistoryDao().clearAll()
+    }
+
+    // --- Recently Played / Jump Back In ---
+    suspend fun recordTrackPlayed(track: Track) = withContext(Dispatchers.IO) {
+        database.trackDao().insertTrack(TrackEntity.fromTrack(track))
+        database.recentlyPlayedDao().recordPlayed(RecentlyPlayedEntity(trackId = track.id, playedAt = System.currentTimeMillis()))
+    }
+
+    fun getRecentlyPlayedTracksFlow(): Flow<List<Track>> {
+        return database.recentlyPlayedDao().getRecentlyPlayedTracks().map { list ->
+            list.map { it.toTrack() }
+        }
+    }
+
+    suspend fun getRecentlyPlayedTracksSync(): List<Track> = withContext(Dispatchers.IO) {
+        database.recentlyPlayedDao().getRecentlyPlayedTracksSync().map { it.toTrack() }
     }
 
     data class RestoredState(

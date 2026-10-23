@@ -7,10 +7,14 @@ import androidx.room.RoomDatabase
 import com.hikemusic.app.data.local.dao.DownloadDao
 import com.hikemusic.app.data.local.dao.PlaybackStateDao
 import com.hikemusic.app.data.local.dao.PlaylistDao
+import com.hikemusic.app.data.local.dao.RecentlyPlayedDao
+import com.hikemusic.app.data.local.dao.SearchHistoryDao
 import com.hikemusic.app.data.local.dao.TrackDao
 import com.hikemusic.app.data.local.entities.DownloadEntity
 import com.hikemusic.app.data.local.entities.PlaybackStateEntity
 import com.hikemusic.app.data.local.entities.PlaylistEntity
+import com.hikemusic.app.data.local.entities.RecentlyPlayedEntity
+import com.hikemusic.app.data.local.entities.SearchHistoryEntity
 import com.hikemusic.app.data.local.entities.TrackEntity
 
 @Database(
@@ -18,9 +22,11 @@ import com.hikemusic.app.data.local.entities.TrackEntity
         TrackEntity::class,
         PlaylistEntity::class,
         DownloadEntity::class,
-        PlaybackStateEntity::class
+        PlaybackStateEntity::class,
+        SearchHistoryEntity::class,
+        RecentlyPlayedEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class HikeMusicDatabase : RoomDatabase() {
@@ -29,6 +35,8 @@ abstract class HikeMusicDatabase : RoomDatabase() {
     abstract fun playlistDao(): PlaylistDao
     abstract fun downloadDao(): DownloadDao
     abstract fun playbackStateDao(): PlaybackStateDao
+    abstract fun searchHistoryDao(): SearchHistoryDao
+    abstract fun recentlyPlayedDao(): RecentlyPlayedDao
 
     companion object {
         @Volatile

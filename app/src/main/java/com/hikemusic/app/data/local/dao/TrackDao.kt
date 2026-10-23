@@ -16,6 +16,12 @@ interface TrackDao {
     @Query("SELECT * FROM tracks WHERE isDownloaded = 1 ORDER BY addedAt DESC")
     fun getDownloadedTracks(): Flow<List<TrackEntity>>
 
+    @Query("SELECT * FROM tracks WHERE isDownloaded = 1 ORDER BY addedAt DESC")
+    fun getAllDownloadedTracks(): Flow<List<TrackEntity>>
+
+    @Query("SELECT * FROM tracks WHERE isDownloaded = 1 ORDER BY addedAt DESC")
+    suspend fun getAllDownloadedTracksSync(): List<TrackEntity>
+
     @Query("SELECT * FROM tracks WHERE id = :id LIMIT 1")
     suspend fun getTrackById(id: String): TrackEntity?
 

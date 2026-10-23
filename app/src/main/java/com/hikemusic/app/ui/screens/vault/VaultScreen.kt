@@ -24,6 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -79,6 +81,7 @@ import com.hikemusic.app.ui.theme.LiquidPillBackground
 import com.hikemusic.app.ui.theme.LiquidSurfaceDark
 import com.hikemusic.app.ui.theme.LiquidSurfaceLight
 import com.hikemusic.app.ui.theme.TextPureWhite
+import com.hikemusic.app.util.NetworkMonitor
 import kotlinx.coroutines.launch
 
 @Composable
@@ -87,15 +90,20 @@ fun VaultScreen(
     downloadManager: TrackDownloadManager,
     currentTrack: Track?,
     isPlaying: Boolean,
+    networkMonitor: NetworkMonitor,
     onTrackSelect: (Track, List<Track>) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
+    val isNetworkOnline by networkMonitor.isOnline.collectAsState(initial = networkMonitor.isCurrentlyOnline())
+    val isManualOffline by networkMonitor.isManualOffline.collectAsState()
+    val isEffectivelyOffline = !isNetworkOnline || isManualOffline
+
     val downloadedTracks by repository.getDownloadedTracksFlow().collectAsState(initial = emptyList())
     val savedPlaylists by repository.getSavedPlaylistsFlow().collectAsState(initial = emptyList())
 
     var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Downloaded Vault", "Library Playlists")
+    val tabs = if (isEffectivelyOffline) listOf("Downloaded Vault") else listOf("Downloaded Vault", "Library Playlists")
     var showClearDialog by remember { mutableStateOf(false) }
     var showCreateSheet by remember { mutableStateOf(false) }
     var selectedPlaylistDetail by remember { mutableStateOf<Playlist?>(null) }
@@ -400,6 +408,44 @@ fun VaultScreen(
                         tint = FrostWhite,
                         modifier = Modifier.size(20.dp)
                     )
+                }
+            }
+
+            // Section 1.A: Offline Mode Indicator Banner
+            AnimatedVisibility(visible = isEffectivelyOffline) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 6.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0x2EFA8C16))
+                        .border(1.dp, Color(0x66FA8C16), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CloudOff,
+                                contentDescription = null,
+                                tint = Color(0xFFFFA726),
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = "Offline Mode • Showing Downloaded Vault",
+                                color = FrostWhite,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
                 }
             }
 

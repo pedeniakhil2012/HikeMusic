@@ -24,13 +24,16 @@ import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Logout
+import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.SurroundSound
 import androidx.compose.material.icons.rounded.Tune
@@ -39,6 +42,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
@@ -49,6 +53,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -86,6 +92,8 @@ import com.hikemusic.app.ui.theme.LiquidPillBackground
 import com.hikemusic.app.ui.theme.LiquidPillElevated
 import com.hikemusic.app.ui.theme.LiquidSurfaceDark
 import com.hikemusic.app.ui.theme.TextPureWhite
+import com.hikemusic.app.util.NetworkMonitor
+import com.hikemusic.app.util.SocialIntentHelper
 import kotlinx.coroutines.launch
 
 @Composable
@@ -101,12 +109,16 @@ fun SettingsScreen(
     totalStorageMb: String,
     onClearStorage: () -> Unit,
     onOpenConnectYouTube: () -> Unit,
+    networkMonitor: NetworkMonitor,
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var showQualitySheet by remember { mutableStateOf(false) }
     var showAccountSheet by remember { mutableStateOf(false) }
     var showClearConfirmDialog by remember { mutableStateOf(false) }
+
+    val isManualOffline by networkMonitor.isManualOffline.collectAsState()
 
     // Experimental Liquid Glass Toggle Switch
     var liquidGlassEnabled by remember { mutableStateOf(true) }
@@ -476,6 +488,64 @@ fun SettingsScreen(
                         )
                     )
                 }
+
+                HorizontalDivider(
+                    color = LiquidBorderSubtle,
+                    thickness = 1.dp,
+                    modifier = Modifier.padding(vertical = 12.dp)
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(LiquidPillBackground)
+                                .border(1.dp, LiquidBorderSubtle, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CloudOff,
+                                contentDescription = null,
+                                tint = if (isManualOffline) Color(0xFFFFA726) else FrostWhite,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = "Offline Mode (Strict Vault)",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = FrostWhite
+                            )
+                            Text(
+                                text = "Force app into offline-only mode with downloaded songs",
+                                fontSize = 11.sp,
+                                color = LiquidDurationText
+                            )
+                        }
+                    }
+
+                    Switch(
+                        checked = isManualOffline,
+                        onCheckedChange = { networkMonitor.setManualOffline(it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = FrostWhite,
+                            checkedTrackColor = Color(0xFFFFA726),
+                            uncheckedThumbColor = FrostSilver,
+                            uncheckedTrackColor = LiquidPillBackground
+                        )
+                    )
+                }
             }
         }
 
@@ -630,6 +700,64 @@ fun SettingsScreen(
                 }
             }
         }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Section 1: Developer Credits & Social Support Module ("About Developer")
+        Text(
+            text = "ABOUT DEVELOPER",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.2.sp,
+            color = LiquidDurationText,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+        )
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color(0x1AFFFFFF))
+                .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(24.dp))
+                .padding(20.dp)
+        ) {
+            Column {
+                Text(
+                    text = "Created with ❤️ by Pedeni Akhil",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Follow & Support Ongoing Development",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF8E8E93)
+                )
+
+                Spacer(modifier = Modifier.height(18.dp))
+
+                // Card 1: @pedeniakhil
+                DeveloperSocialCard(
+                    username = "pedeniakhil",
+                    subtitle = "Personal & Developer Updates",
+                    onClick = {
+                        SocialIntentHelper.openInstagramProfile(context, "pedeniakhil")
+                    }
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Card 2: @pslakhil
+                DeveloperSocialCard(
+                    username = "pslakhil",
+                    subtitle = "Creative & Official Support",
+                    onClick = {
+                        SocialIntentHelper.openInstagramProfile(context, "pslakhil")
+                    }
+                )
+            }
+        }
     }
 
     if (showQualitySheet) {
@@ -675,3 +803,69 @@ fun SettingsScreen(
         )
     }
 }
+
+@Composable
+fun DeveloperSocialCard(
+    username: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0x1F222B).copy(alpha = 0.65f))
+            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+            .clickable { onClick() }
+            .padding(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(LiquidPillBackground)
+                        .border(1.dp, LiquidBorderCrisp, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = "Instagram",
+                        tint = LiquidAccentCyan,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = "@$username",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Text(
+                        text = subtitle,
+                        fontSize = 11.sp,
+                        color = Color(0xFF8E8E93)
+                    )
+                }
+            }
+
+            Icon(
+                imageVector = Icons.Rounded.OpenInNew,
+                contentDescription = "Open profile",
+                tint = FrostSilver,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
