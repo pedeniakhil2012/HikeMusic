@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.VerifiedUser
@@ -151,14 +152,14 @@ fun AccountProfileBottomSheet(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // Profile Card (Displays avatar & account name OR Guest badge)
+            // Profile Header Card (Liquid Glass Style: 64.dp x 64.dp Google DP, Bold White Name, Muted Slate Email, Synced Status Chip)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(22.dp))
                     .background(LiquidSurfaceDark)
-                    .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(20.dp))
-                    .padding(16.dp)
+                    .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(22.dp))
+                    .padding(18.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (session.isLoggedIn && !session.avatarUrl.isNullOrBlank()) {
@@ -166,15 +167,15 @@ fun AccountProfileBottomSheet(
                             model = session.avatarUrl,
                             contentDescription = session.displayName,
                             modifier = Modifier
-                                .size(56.dp)
+                                .size(64.dp)
                                 .clip(CircleShape)
-                                .border(1.5.dp, LiquidAccentCyan, CircleShape),
+                                .border(1.5.dp, Color.White.copy(alpha = 0.2f), CircleShape),
                             contentScale = ContentScale.Crop
                         )
                     } else {
                         Box(
                             modifier = Modifier
-                                .size(56.dp)
+                                .size(64.dp)
                                 .clip(CircleShape)
                                 .background(LiquidAccentGlow)
                                 .border(1.dp, LiquidBorderCrisp, CircleShape),
@@ -184,7 +185,7 @@ fun AccountProfileBottomSheet(
                                 imageVector = Icons.Rounded.AccountCircle,
                                 contentDescription = "Guest",
                                 tint = LiquidAccentCyan,
-                                modifier = Modifier.size(36.dp)
+                                modifier = Modifier.size(42.dp)
                             )
                         }
                     }
@@ -192,36 +193,63 @@ fun AccountProfileBottomSheet(
                     Spacer(modifier = Modifier.width(16.dp))
 
                     Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = if (session.isLoggedIn) session.displayName else "Guest User",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = FrostWhite
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(if (session.isLoggedIn) Color(0x3334A853) else LiquidPillBackground)
-                                    .padding(horizontal = 7.dp, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    text = if (session.isLoggedIn) "SYNCED" else "GUEST",
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = if (session.isLoggedIn) Color(0xFF34A853) else LiquidDurationText
-                                )
-                            }
-                        }
+                        Text(
+                            text = if (session.isLoggedIn) session.displayName else "Guest User",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = FrostWhite
+                        )
 
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(2.dp))
 
                         Text(
                             text = if (session.isLoggedIn) (session.email ?: "Google Account Connected") else "Zero sign-in required • Unlimited access",
                             fontSize = 12.sp,
-                            color = LiquidDurationText
+                            color = Color(0xFF8E8E93)
                         )
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        // Sync Status Chip
+                        if (session.isLoggedIn) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color(0x2E34A853))
+                                    .border(1.dp, Color(0x6634A853), RoundedCornerShape(12.dp))
+                                    .padding(horizontal = 9.dp, vertical = 3.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CloudDone,
+                                        contentDescription = "Synced",
+                                        tint = Color(0xFF34A853),
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text(
+                                        text = "Synced with Google Cloud",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF34A853)
+                                    )
+                                }
+                            }
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(LiquidPillBackground)
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "Guest Mode • Local Storage Only",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = LiquidDurationText
+                                )
+                            }
+                        }
                     }
                 }
             }

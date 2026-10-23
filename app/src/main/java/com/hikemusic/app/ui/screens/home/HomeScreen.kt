@@ -207,28 +207,30 @@ fun HomeScreen(
                     .background(LiquidPillBackground)
                     .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(22.dp))
                     .clickable { onOpenAccount() }
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (userSession.isLoggedIn && !userSession.avatarUrl.isNullOrBlank()) {
+                        // Section 3: Top App Bar Avatar (36.dp x 36.dp, border 1.dp solid Color.White.copy(alpha = 0.15f))
                         AsyncImage(
                             model = userSession.avatarUrl,
                             contentDescription = userSession.displayName,
                             modifier = Modifier
-                                .size(24.dp)
+                                .size(36.dp)
                                 .clip(CircleShape)
-                                .border(1.dp, LiquidAccentCyan, CircleShape),
+                                .border(1.dp, Color.White.copy(alpha = 0.15f), CircleShape),
                             contentScale = ContentScale.Crop
                         )
                     } else {
+                        // Guest Mode Fallback
                         Icon(
                             imageVector = Icons.Rounded.AccountCircle,
                             contentDescription = "Guest",
                             tint = LiquidAccentCyan,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(26.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.width(7.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = if (userSession.isLoggedIn) userSession.shortName else "Guest",
                         fontSize = 12.sp,

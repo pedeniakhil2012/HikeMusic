@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -177,15 +178,15 @@ fun SettingsScreen(
                                 model = userSession.avatarUrl,
                                 contentDescription = userSession.displayName,
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(64.dp)
                                     .clip(CircleShape)
-                                    .border(1.dp, LiquidAccentCyan, CircleShape),
+                                    .border(1.5.dp, Color.White.copy(alpha = 0.2f), CircleShape),
                                 contentScale = ContentScale.Crop
                             )
                         } else {
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(64.dp)
                                     .clip(CircleShape)
                                     .background(LiquidAccentGlow)
                                     .border(1.dp, LiquidBorderCrisp, CircleShape),
@@ -195,42 +196,70 @@ fun SettingsScreen(
                                     imageVector = Icons.Rounded.AccountCircle,
                                     contentDescription = "Guest",
                                     tint = LiquidAccentCyan,
-                                    modifier = Modifier.size(26.dp)
+                                    modifier = Modifier.size(42.dp)
                                 )
                             }
                         }
 
-                        Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.width(14.dp))
 
                         Column {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = if (userSession.isLoggedIn) userSession.displayName else "Guest Mode",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = FrostWhite
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(if (userSession.isLoggedIn) Color(0x3334A853) else LiquidPillBackground)
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                ) {
-                                    Text(
-                                        text = if (userSession.isLoggedIn) "SYNCED" else "GUEST",
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = if (userSession.isLoggedIn) Color(0xFF34A853) else LiquidDurationText
-                                    )
-                                }
-                            }
+                            Text(
+                                text = if (userSession.isLoggedIn) userSession.displayName else "Guest User",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = FrostWhite
+                            )
+
+                            Spacer(modifier = Modifier.height(2.dp))
 
                             Text(
                                 text = if (userSession.isLoggedIn) (userSession.email ?: "Google Account Connected") else "Unlimited streaming & downloads (No login required)",
                                 fontSize = 11.sp,
-                                color = LiquidDurationText
+                                color = Color(0xFF8E8E93)
                             )
+
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            if (userSession.isLoggedIn) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(Color(0x2E34A853))
+                                        .border(1.dp, Color(0x6634A853), RoundedCornerShape(10.dp))
+                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CloudDone,
+                                            contentDescription = "Synced",
+                                            tint = Color(0xFF34A853),
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "Synced with Google Cloud",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF34A853)
+                                        )
+                                    }
+                                }
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(LiquidPillBackground)
+                                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        text = "Guest Mode • Local Storage Only",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = LiquidDurationText
+                                    )
+                                }
+                            }
                         }
                     }
                 }

@@ -227,6 +227,9 @@ class MusicRepository(
     }
 
     // --- Search History ---
+    var syncRepository: com.hikemusic.app.data.sync.SyncRepository? = null
+    var activeUserId: String? = null
+
     fun getRecentSearchesFlow(): Flow<List<String>> {
         return database.searchHistoryDao().getRecentSearches()
     }
@@ -235,25 +238,29 @@ class MusicRepository(
         database.searchHistoryDao().getRecentSearchesSync()
     }
 
-    suspend fun saveSearchQuery(query: String) = withContext(Dispatchers.IO) {
+    suspend fun saveSearchQuery(query: String, userId: String? = activeUserId) = withContext(Dispatchers.IO) {
         val trimmed = query.trim()
         if (trimmed.isNotBlank()) {
             database.searchHistoryDao().insertSearch(SearchHistoryEntity(query = trimmed, timestamp = System.currentTimeMillis()))
+            syncRepository?.syncSearchQuery(userId, trimmed)
         }
     }
 
-    suspend fun deleteSearchQuery(query: String) = withContext(Dispatchers.IO) {
+    suspend fun deleteSearchQuery(query: String, userId: String? = activeUserId) = withContext(Dispatchers.IO) {
         database.searchHistoryDao().deleteSearch(query)
+        syncRepository?.deleteSearchQuery(userId, query)
     }
 
-    suspend fun clearAllSearchQueries() = withContext(Dispatchers.IO) {
+    suspend fun clearAllSearchQueries(userId: String? = activeUserId) = withContext(Dispatchers.IO) {
         database.searchHistoryDao().clearAll()
+        syncRepository?.clearSearchHistory(userId)
     }
 
     // --- Recently Played / Jump Back In ---
-    suspend fun recordTrackPlayed(track: Track) = withContext(Dispatchers.IO) {
+    suspend fun recordTrackPlayed(track: Track, userId: String? = activeUserId) = withContext(Dispatchers.IO) {
         database.trackDao().insertTrack(TrackEntity.fromTrack(track))
         database.recentlyPlayedDao().recordPlayed(RecentlyPlayedEntity(trackId = track.id, playedAt = System.currentTimeMillis()))
+        syncRepository?.syncPlaybackEvent(userId, track)
     }
 
     fun getRecentlyPlayedTracksFlow(): Flow<List<Track>> {
