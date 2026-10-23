@@ -8,6 +8,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -15,6 +18,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -217,6 +222,7 @@ class MainActivity : ComponentActivity() {
                                 downloadItem = downloadStates[trk.id],
                                 shuffleEnabled = shuffleMode,
                                 repeatMode = repeatMode,
+                                queue = queue,
                                 onPlayPauseClick = { playerManager.togglePlayPause() },
                                 onNextClick = { playerManager.next() },
                                 onPreviousClick = { playerManager.previous() },
@@ -226,6 +232,7 @@ class MainActivity : ComponentActivity() {
                                 onStartDownload = { downloadManager.startDownload(trk) },
                                 onToggleShuffle = { playerManager.toggleShuffle() },
                                 onToggleRepeat = { playerManager.toggleRepeat() },
+                                onSelectQueueTrack = { nextTrk -> handleTrackSelection(nextTrk, queue) },
                                 onDismiss = { isPlayerExpanded = false }
                             )
                         }
@@ -282,61 +289,96 @@ fun HikeBottomNavigation(
     onScreenSelected: (Screen) -> Unit
 ) {
     val items = listOf(Screen.Home, Screen.Vault, Screen.Settings)
+    val selectedIndex = items.indexOf(currentScreen).coerceAtLeast(0)
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(26.dp))
+            .clip(RoundedCornerShape(30.dp))
             .border(
                 1.dp,
                 Brush.verticalGradient(listOf(GlassBorder, GlassBorderSubtle)),
-                RoundedCornerShape(26.dp)
+                RoundedCornerShape(30.dp)
             )
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
                         Color(0x38182030),
-                        ObsidianCard.copy(alpha = 0.96f)
+                        ObsidianCard.copy(alpha = 0.98f)
                     )
                 )
             )
-            .padding(vertical = 6.dp, horizontal = 10.dp)
+            .padding(4.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            items.forEach { screen ->
-                val isSelected = currentScreen == screen
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(if (isSelected) GlassSurfaceElevated else Color.Transparent)
-                        .border(
-                            1.dp,
-                            if (isSelected) GlassBorderSubtle else Color.Transparent,
-                            RoundedCornerShape(18.dp)
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val totalWidth = maxWidth
+            val tabWidth = totalWidth / items.size
+
+            val indicatorOffset by animateDpAsState(
+                targetValue = tabWidth * selectedIndex,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessLow
+                ),
+                label = "indicatorOffset"
+            )
+
+            // Animated Sliding Liquid Glass Pill Indicator
+            Box(
+                modifier = Modifier
+                    .offset(x = indicatorOffset)
+                    .width(tabWidth)
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0x38FFFFFF),
+                                Color(0x1AFFFFFF)
+                            )
                         )
-                        .clickable { onScreenSelected(screen) }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = screen.icon,
-                        contentDescription = screen.title,
-                        tint = if (isSelected) FrostWhite else TextMuted,
-                        modifier = Modifier.size(19.dp)
                     )
-                    if (isSelected) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = screen.title,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = FrostWhite
-                        )
+                    .border(1.dp, GlassBorder, RoundedCornerShape(26.dp))
+            )
+
+            // Navigation Tabs Row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items.forEach { screen ->
+                    val isSelected = currentScreen == screen
+                    Box(
+                        modifier = Modifier
+                            .width(tabWidth)
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(26.dp))
+                            .clickable { onScreenSelected(screen) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = screen.icon,
+                                contentDescription = screen.title,
+                                tint = if (isSelected) FrostWhite else TextMuted,
+                                modifier = Modifier.size(19.dp)
+                            )
+                            if (isSelected) {
+                                Spacer(modifier = Modifier.width(7.dp))
+                                Text(
+                                    text = screen.title,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = FrostWhite
+                                )
+                            }
+                        }
                     }
                 }
             }

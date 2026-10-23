@@ -194,39 +194,32 @@ fun HomeScreen(
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // Connect YouTube Pill
+                // Connect Google Account Pill (100% Optional - Guest Mode supported)
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(20.dp))
                         .background(GlassSurface)
                         .border(1.dp, GlassBorderSubtle, RoundedCornerShape(20.dp))
                         .clickable { showConnectYouTube = true }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .padding(horizontal = 12.dp, vertical = 7.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        // Google Brand Multi-Color dot
                         Box(
                             modifier = Modifier
-                                .size(8.dp)
+                                .size(9.dp)
                                 .clip(CircleShape)
-                                .background(YouTubeRed)
+                                .background(Color(0xFF4285F4))
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(7.dp))
                         Text(
-                            text = "Connect YouTube",
+                            text = "Connect Google",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = FrostWhite
                         )
                     }
                 }
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                // Spatial Audio Pill Button
-                SpatialAudioBadge(
-                    settings = spatialSettings,
-                    onToggle = onSpatialToggle
-                )
             }
         }
 

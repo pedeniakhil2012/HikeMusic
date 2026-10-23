@@ -4,13 +4,17 @@ import android.util.Log
 import com.google.gson.Gson
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import com.hikemusic.app.model.Playlist
 import com.hikemusic.app.model.Track
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
+import java.util.regex.Pattern
 
 data class AudioStreamResult(
     val url: String,
@@ -21,8 +25,8 @@ data class AudioStreamResult(
 
 class PipedApiClient(
     private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
+        .connectTimeout(6, TimeUnit.SECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
         .build(),
     private val gson: Gson = Gson()
 ) {
@@ -31,11 +35,23 @@ class PipedApiClient(
         private const val TAG = "PipedApiClient"
 
         private val PIPED_INSTANCES = listOf(
-            "https://pipedapi.kavin.rocks",
-            "https://api.piped.privacydev.net",
             "https://pipedapi.leptons.xyz",
-            "https://piped-api.lunar.icu",
-            "https://api.piped.projectsegfau.lt"
+            "https://pipedapi.nosebs.ru",
+            "https://pipedapi.adminforge.de",
+            "https://api.piped.yt",
+            "https://piped-api.privacy.com.de",
+            "https://api.piped.private.coffee",
+            "https://pipedapi.ducks.party",
+            "https://pipedapi.owo.si",
+            "https://cf.pipedapi.leptons.xyz",
+            "https://pipedapi-libre.kavin.rocks"
+        )
+
+        private val INVIDIOUS_INSTANCES = listOf(
+            "https://inv.nadeko.net",
+            "https://yt.artemislena.eu",
+            "https://invidious.asir.dev",
+            "https://invidious.projectsegfau.lt"
         )
     }
 
@@ -49,10 +65,50 @@ class PipedApiClient(
         Log.i(TAG, "Rotated Piped API to: $currentBaseUrl")
     }
 
+    /**
+     * Get search autocomplete suggestions directly from YouTube Suggest API (0ms latency, always active)
+     */
     suspend fun getSuggestions(query: String): List<String> = withContext(Dispatchers.IO) {
         if (query.isBlank()) return@withContext emptyList()
         val encoded = URLEncoder.encode(query.trim(), "UTF-8")
 
+        // 1. Primary: Direct YouTube Suggest Endpoint
+        try {
+            val suggestUrl = "https://suggestqueries-clients6.youtube.com/complete/search?client=youtube&ds=yt&q=$encoded"
+            val request = Request.Builder()
+                .url(suggestUrl)
+                .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (response.isSuccessful) {
+                    val body = response.body?.string().orEmpty()
+                    val pattern = Pattern.compile("window\\.google\\.ac\\.h\\((.*)\\)")
+                    val matcher = pattern.matcher(body)
+                    if (matcher.find()) {
+                        val jsonStr = matcher.group(1)
+                        val array = gson.fromJson(jsonStr, JsonArray::class.java)
+                        if (array != null && array.size() > 1 && array.get(1).isJsonArray) {
+                            val suggestionsArray = array.get(1).asJsonArray
+                            val results = mutableListOf<String>()
+                            for (i in 0 until suggestionsArray.size()) {
+                                val item = suggestionsArray.get(i)
+                                if (item.isJsonArray && item.asJsonArray.size() > 0) {
+                                    results.add(item.asJsonArray.get(0).asString)
+                                }
+                            }
+                            if (results.isNotEmpty()) {
+                                return@withContext results
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Direct YouTube suggest failed: ${e.message}")
+        }
+
+        // 2. Secondary: Fallback to Piped
         for (attempt in PIPED_INSTANCES.indices) {
             val url = "$currentBaseUrl/suggestions?query=$encoded"
             try {
@@ -73,17 +129,58 @@ class PipedApiClient(
                     }
                 }
             } catch (e: Exception) {
-                Log.w(TAG, "Suggestion query failed on $currentBaseUrl: ${e.message}")
                 rotateInstance()
             }
         }
         emptyList()
     }
 
+    /**
+     * Search tracks directly via YouTube InnerTube API (reliable, returns official tracks, zero rate limits)
+     */
     suspend fun search(query: String): List<Track> = withContext(Dispatchers.IO) {
         if (query.isBlank()) return@withContext emptyList()
-        val encoded = URLEncoder.encode(query.trim(), "UTF-8")
 
+        // 1. Primary: Direct YouTube InnerTube Search
+        try {
+            val innerTubeUrl = "https://www.youtube.com/youtubei/v1/search"
+            val payload = JsonObject().apply {
+                val contextObj = JsonObject().apply {
+                    val clientObj = JsonObject().apply {
+                        addProperty("clientName", "WEB")
+                        addProperty("clientVersion", "2.20240101.00.00")
+                        addProperty("hl", "en")
+                    }
+                    add("client", clientObj)
+                }
+                add("context", contextObj)
+                addProperty("query", query.trim())
+            }
+
+            val requestBody = payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+            val request = Request.Builder()
+                .url(innerTubeUrl)
+                .post(requestBody)
+                .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+                .header("Origin", "https://www.youtube.com")
+                .header("Referer", "https://www.youtube.com/")
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (response.isSuccessful) {
+                    val body = response.body?.string().orEmpty()
+                    val tracks = parseInnerTubeSearchResponse(body)
+                    if (tracks.isNotEmpty()) {
+                        return@withContext tracks
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Direct InnerTube search failed: ${e.message}")
+        }
+
+        // 2. Secondary: Fallback to Piped
+        val encoded = URLEncoder.encode(query.trim(), "UTF-8")
         for (attempt in PIPED_INSTANCES.indices) {
             val url = "$currentBaseUrl/search?q=$encoded&filter=music_songs"
             try {
@@ -134,7 +231,90 @@ class PipedApiClient(
         emptyList()
     }
 
-    suspend fun getPlaylist(playlistId: String): com.hikemusic.app.model.Playlist? = withContext(Dispatchers.IO) {
+    private fun parseInnerTubeSearchResponse(json: String): List<Track> {
+        val tracks = mutableListOf<Track>()
+        try {
+            val root = gson.fromJson(json, JsonObject::class.java)
+            val contents = root.getAsJsonObject("contents")
+                ?.getAsJsonObject("twoColumnSearchResultsRenderer")
+                ?.getAsJsonObject("primaryContents")
+                ?.getAsJsonObject("sectionListRenderer")
+                ?.getAsJsonArray("contents") ?: return tracks
+
+            for (section in contents) {
+                val itemSection = section.asJsonObject.getAsJsonObject("itemSectionRenderer") ?: continue
+                val items = itemSection.getAsJsonArray("contents") ?: continue
+
+                for (item in items) {
+                    val vr = item.asJsonObject.getAsJsonObject("videoRenderer") ?: continue
+                    val videoId = vr.get("videoId")?.asString ?: continue
+
+                    // Title
+                    val title = vr.getAsJsonObject("title")
+                        ?.getAsJsonArray("runs")?.get(0)?.asJsonObject
+                        ?.get("text")?.asString ?: "Unknown Title"
+
+                    // Artist / Channel
+                    val artist = vr.getAsJsonObject("ownerText")
+                        ?.getAsJsonArray("runs")?.get(0)?.asJsonObject
+                        ?.get("text")?.asString
+                        ?: vr.getAsJsonObject("shortBylineText")
+                            ?.getAsJsonArray("runs")?.get(0)?.asJsonObject
+                            ?.get("text")?.asString ?: "YouTube Music"
+
+                    // Duration
+                    val durationText = vr.getAsJsonObject("lengthText")?.get("simpleText")?.asString ?: "3:30"
+                    val durationMs = parseDurationTextToMs(durationText)
+
+                    // Thumbnail
+                    val thumbnails = vr.getAsJsonObject("thumbnail")?.getAsJsonArray("thumbnails")
+                    val thumbUrl = if (thumbnails != null && thumbnails.size() > 0) {
+                        thumbnails.get(thumbnails.size() - 1).asJsonObject.get("url")?.asString ?: ""
+                    } else {
+                        "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
+                    }
+
+                    tracks.add(
+                        Track(
+                            id = videoId,
+                            title = title,
+                            artist = artist,
+                            album = "YouTube Single",
+                            durationMs = durationMs,
+                            artworkUrl = thumbUrl,
+                            audioFormat = "OPUS 160k",
+                            bitRate = 160000
+                        )
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error parsing InnerTube response", e)
+        }
+        return tracks
+    }
+
+    private fun parseDurationTextToMs(durationStr: String): Long {
+        return try {
+            val parts = durationStr.split(":")
+            if (parts.size == 2) {
+                val min = parts[0].trim().toLong()
+                val sec = parts[1].trim().toLong()
+                (min * 60 + sec) * 1000L
+            } else if (parts.size == 3) {
+                val hr = parts[0].trim().toLong()
+                val min = parts[1].trim().toLong()
+                val sec = parts[2].trim().toLong()
+                (hr * 3600 + min * 60 + sec) * 1000L
+            } else {
+                180000L
+            }
+        } catch (e: Exception) {
+            180000L
+        }
+    }
+
+    suspend fun getPlaylist(playlistId: String): Playlist? = withContext(Dispatchers.IO) {
         val cleanId = playlistId.substringAfter("list=").substringBefore("&").trim()
         if (cleanId.isBlank()) return@withContext null
 
@@ -169,6 +349,7 @@ class PipedApiClient(
                                     id = videoId,
                                     title = title,
                                     artist = uploader,
+                                    album = name,
                                     durationMs = durationSec * 1000L,
                                     artworkUrl = thumb,
                                     audioFormat = "OPUS 160k",
@@ -177,7 +358,7 @@ class PipedApiClient(
                             )
                         }
 
-                        return@withContext com.hikemusic.app.model.Playlist(
+                        return@withContext Playlist(
                             id = cleanId,
                             title = name,
                             description = "Imported from YouTube Music",
@@ -196,6 +377,12 @@ class PipedApiClient(
     }
 
     suspend fun getTrending(): List<Track> = withContext(Dispatchers.IO) {
+        // Search for hot trending music via direct InnerTube first
+        val searchTrending = search("Top Music Hits 2024")
+        if (searchTrending.isNotEmpty()) {
+            return@withContext searchTrending
+        }
+
         for (attempt in PIPED_INSTANCES.indices) {
             val url = "$currentBaseUrl/trending?region=US"
             try {
@@ -243,56 +430,96 @@ class PipedApiClient(
     }
 
     suspend fun extractAudioStream(videoId: String): AudioStreamResult? = withContext(Dispatchers.IO) {
+        // 1. Try Piped instances
         for (attempt in PIPED_INSTANCES.indices) {
             val url = "$currentBaseUrl/streams/$videoId"
             try {
                 val request = Request.Builder()
                     .url(url)
-                    .header("User-Agent", "HikeMusic/1.0 (Android)")
+                    .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
                     .build()
 
                 client.newCall(request).execute().use { response ->
                     if (response.isSuccessful) {
                         val body = response.body?.string() ?: return@withContext null
                         val root = gson.fromJson(body, JsonObject::class.java)
-                        val audioStreams = root.getAsJsonArray("audioStreams") ?: return@withContext null
+                        val audioStreams = root.getAsJsonArray("audioStreams")
 
-                        var bestStream: AudioStreamResult? = null
-                        var highestBitrate = 0
+                        if (audioStreams != null && audioStreams.size() > 0) {
+                            var bestStream: AudioStreamResult? = null
+                            var highestBitrate = 0
 
-                        for (i in 0 until audioStreams.size()) {
-                            val stream = audioStreams.get(i).asJsonObject
-                            val streamUrl = stream.get("url")?.asString ?: continue
-                            val bitrate = stream.get("bitrate")?.asInt ?: 0
-                            val mimeType = stream.get("mimeType")?.asString ?: ""
-                            val format = stream.get("format")?.asString ?: ""
+                            for (i in 0 until audioStreams.size()) {
+                                val stream = audioStreams.get(i).asJsonObject
+                                val streamUrl = stream.get("url")?.asString ?: continue
+                                val bitrate = stream.get("bitrate")?.asInt ?: 0
+                                val mimeType = stream.get("mimeType")?.asString ?: ""
+                                val format = stream.get("format")?.asString ?: ""
 
-                            val isOpus = mimeType.contains("opus", ignoreCase = true) || format.contains("opus", ignoreCase = true)
-
-                            // Prefer OPUS or highest bitrate
-                            val score = bitrate + if (isOpus) 20000 else 0
-                            if (score > highestBitrate) {
-                                highestBitrate = score
-                                val badge = if (isOpus) "OPUS ${bitrate / 1000}k" else "AAC ${bitrate / 1000}k"
-                                bestStream = AudioStreamResult(
-                                    url = streamUrl,
-                                    format = badge,
-                                    bitrate = bitrate,
-                                    mimeType = mimeType
-                                )
+                                val isOpus = mimeType.contains("opus", ignoreCase = true) || format.contains("opus", ignoreCase = true)
+                                val score = bitrate + if (isOpus) 20000 else 0
+                                if (score > highestBitrate) {
+                                    highestBitrate = score
+                                    val badge = if (isOpus) "OPUS ${bitrate / 1000}k" else "AAC ${bitrate / 1000}k"
+                                    bestStream = AudioStreamResult(
+                                        url = streamUrl,
+                                        format = badge,
+                                        bitrate = bitrate,
+                                        mimeType = mimeType
+                                    )
+                                }
                             }
-                        }
 
-                        if (bestStream != null) {
-                            return@withContext bestStream
+                            if (bestStream != null) {
+                                return@withContext bestStream
+                            }
                         }
                     }
                 }
             } catch (e: Exception) {
-                Log.w(TAG, "Stream extraction failed on $currentBaseUrl: ${e.message}")
                 rotateInstance()
             }
         }
+
+        // 2. Try Invidious instances
+        for (inst in INVIDIOUS_INSTANCES) {
+            try {
+                val url = "$inst/api/v1/videos/$videoId"
+                val request = Request.Builder()
+                    .url(url)
+                    .header("User-Agent", "Mozilla/5.0")
+                    .build()
+
+                client.newCall(request).execute().use { response ->
+                    if (response.isSuccessful) {
+                        val body = response.body?.string().orEmpty()
+                        val root = gson.fromJson(body, JsonObject::class.java)
+                        val adaptiveFormats = root.getAsJsonArray("adaptiveFormats")
+                        if (adaptiveFormats != null) {
+                            for (f in adaptiveFormats) {
+                                val formatObj = f.asJsonObject
+                                val type = formatObj.get("type")?.asString.orEmpty()
+                                if (type.startsWith("audio/")) {
+                                    val streamUrl = formatObj.get("url")?.asString.orEmpty()
+                                    val bitrate = formatObj.get("bitrate")?.asInt ?: 128000
+                                    if (streamUrl.isNotBlank()) {
+                                        return@withContext AudioStreamResult(
+                                            url = streamUrl,
+                                            format = "AAC ${bitrate / 1000}k",
+                                            bitrate = bitrate,
+                                            mimeType = type
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                // Next instance
+            }
+        }
+
         null
     }
 }
