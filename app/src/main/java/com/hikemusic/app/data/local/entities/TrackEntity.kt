@@ -41,7 +41,7 @@ data class TrackEntity(
             album = track.album,
             durationMs = track.durationMs,
             artworkUrl = track.artworkUrl,
-            streamUrl = track.streamUrl,
+            streamUrl = null, // Never persist expiring YouTube streaming URLs in Room DB
             localFilePath = track.localFilePath,
             isDownloaded = track.isDownloaded,
             audioFormat = track.audioFormat,

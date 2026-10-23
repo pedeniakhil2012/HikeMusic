@@ -70,8 +70,9 @@ class TrackDownloadManager(
     }
 
     private fun getStorageDir(): File {
-        val dir = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC)
-            ?: File(context.filesDir, "offline_vault")
+        val base = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC)
+            ?: File(context.filesDir, "Music")
+        val dir = File(base, "HikeDownloads")
         if (!dir.exists()) {
             dir.mkdirs()
         }
@@ -117,12 +118,12 @@ class TrackDownloadManager(
                     }
                 }
 
-                // 2. Prepare Target File in Scoped Storage
-                val safeFilename = "${track.id.replace(Regex("[^a-zA-Z0-9_-]"), "_")}.opus"
-                val targetFile = File(getStorageDir(), safeFilename)
-                val partFile = File(getStorageDir(), "$safeFilename.part")
+                // 2. Prepare Target File in Permanent Scoped Storage (HikeDownloads/)
+                val safeId = track.id.replace(Regex("[^a-zA-Z0-9_-]"), "_")
+                val targetFile = File(getStorageDir(), "$safeId.m4a")
+                val downloadFile = File(getStorageDir(), "$safeId.download")
 
-                val existingBytes = if (partFile.exists()) partFile.length() else 0L
+                val existingBytes = if (downloadFile.exists()) downloadFile.length() else 0L
 
                 val requestBuilder = Request.Builder()
                     .url(streamUrl)
@@ -153,7 +154,7 @@ class TrackDownloadManager(
 
                     var downloaded = existingBytes
                     val inputStream = body.byteStream()
-                    val outputStream = FileOutputStream(partFile, existingBytes > 0 && response.code == 206)
+                    val outputStream = FileOutputStream(downloadFile, existingBytes > 0 && response.code == 206)
 
                     val buffer = ByteArray(8192)
                     var read: Int
@@ -180,18 +181,18 @@ class TrackDownloadManager(
                         }
                     }
 
-                    // Rename part to target
-                    if (partFile.renameTo(targetFile)) {
+                    // 3. Atomic finalize: Rename .download to .m4a and verify existence strictly
+                    if (downloadFile.exists() && downloadFile.renameTo(targetFile) && targetFile.exists() && targetFile.length() > 0) {
                         val completedItem = initialItem.copy(
                             progress = 1.0f,
                             state = DownloadState.COMPLETED,
-                            bytesDownloaded = totalBytes,
-                            totalBytes = totalBytes,
+                            bytesDownloaded = targetFile.length(),
+                            totalBytes = targetFile.length(),
                             localFilePath = targetFile.absolutePath
                         )
                         updateItemState(completedItem)
 
-                        // Persist to Room DB
+                        // Strict verification: Insert into Room DB only after confirming file exists on disk
                         database.downloadDao().insertOrUpdate(DownloadEntity.fromDownloadItem(completedItem))
                         val updatedTrack = track.copy(
                             localFilePath = targetFile.absolutePath,
@@ -199,9 +200,10 @@ class TrackDownloadManager(
                             audioFormat = "$formatBadge (Offline)"
                         )
                         database.trackDao().insertTrack(TrackEntity.fromTrack(updatedTrack))
-                        Log.i(TAG, "Track downloaded successfully: ${targetFile.absolutePath}")
+                        Log.i(TAG, "Track saved to permanent scoped storage: ${targetFile.absolutePath}")
                     } else {
-                        failDownload(track.id, "Failed to finalize downloaded file.")
+                        downloadFile.delete()
+                        failDownload(track.id, "Failed to finalize downloaded file in permanent storage.")
                     }
                 }
             } catch (e: Exception) {
@@ -248,6 +250,11 @@ class TrackDownloadManager(
             item?.localFilePath?.let { path ->
                 val file = File(path)
                 if (file.exists()) file.delete()
+            }
+            val safeBase = trackId.replace(Regex("[^a-zA-Z0-9_-]"), "_")
+            listOf("$safeBase.m4a", "$safeBase.opus", "$safeBase.download", "$safeBase.part", "$safeBase.opus.part").forEach { fname ->
+                val f = File(getStorageDir(), fname)
+                if (f.exists()) f.delete()
             }
             database.downloadDao().deleteDownload(trackId)
             database.trackDao().updateDownloadStatus(trackId, false, null)

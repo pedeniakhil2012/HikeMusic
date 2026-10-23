@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release Tag (leave blank for automatic tag, e.g., v1.0.0-build)'
+        description: 'Release Tag (leave blank for automatic tag, e.g., v1.4.0)'
         required: false
-        default: ''
+        default: 'v1.4.0'
   push:
     tags:
       - 'v*'
@@ -36,18 +36,6 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew assembleDebug --stacktrace
 
-      - name: Prepare APK Asset
-        run: |
-          mkdir -p release-assets
-          cp app/build/outputs/apk/debug/app-debug.apk release-assets/HikeMusic-v1.0.0-debug.apk
-
-      - name: Upload APK as Workflow Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: HikeMusic-debug-apk
-          path: release-assets/HikeMusic-v1.0.0-debug.apk
-          retention-days: 30
-
       - name: Determine Release Tag
         id: release_info
         run: |
@@ -56,9 +44,21 @@ jobs:
           elif [ -n "${{ github.event.inputs.release_tag }}" ]; then
             TAG_NAME="${{ github.event.inputs.release_tag }}"
           else
-            TAG_NAME="v1.0.0-build.${{ github.run_number }}"
+            TAG_NAME="v1.4.0"
           fi
           echo "tag=$TAG_NAME" >> $GITHUB_OUTPUT
+
+      - name: Prepare APK Asset
+        run: |
+          mkdir -p release-assets
+          cp app/build/outputs/apk/debug/app-debug.apk release-assets/HikeMusic-${{ steps.release_info.outputs.tag }}.apk
+
+      - name: Upload APK as Workflow Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HikeMusic-apk
+          path: release-assets/HikeMusic-${{ steps.release_info.outputs.tag }}.apk
+          retention-days: 30
 
       - name: Create GitHub Release & Attach APK
         uses: softprops/action-gh-release@v2
@@ -68,17 +68,20 @@ jobs:
           body: |
             ## 🎧 HikeMusic Android App (${{ steps.release_info.outputs.tag }})
 
-            ### ✨ What's Included:
-            - **Real-time 3D Spatial Audio & Dolby Virtualizer:** Binaural soundstage widening, room/hall reverb acoustic emulation, and deep bass boost.
-            - **High-Bitrate Audio Ingestion:** Multi-instance Piped API client extracting high-bitrate OPUS ~160kbps / AAC 256kbps streams.
-            - **Offline Vault:** Strict manual downloads, resumable streaming storage, zero-network playback, and built-in storage cleaner.
-            - **Dual Visual Themes:** OLED True Black (`#000000`) with dynamic Palette album art extraction and Frosted Glassmorphism with glowing radial gradients.
-            - **Background Audio & Lockscreen:** Media3 MediaSession integration with persistent queue and position restoration.
+            ### ✨ What's New in This Release:
+            - **Google Sign-In & In-App WebView Authentication:** Seamless Google and YouTube Music account login with automatic session cookie capture (`SAPISID`, `SSID`, `LOGIN_INFO`).
+            - **Seamless Guest Mode:** 100% free offline audio streaming, search, and permanent downloads without any mandatory sign-in.
+            - **Universal YouTube Playlist Importer:** Import playlists directly from YouTube Music and YouTube via full URLs or raw playlist IDs (`PlaylistParser`).
+            - **Instant Launch Architecture:** 0ms launch freeze; cached Room state renders immediately with strict 4-second API timeout fallbacks.
+            - **Permanent Scoped Storage Downloads:** Downloads saved permanently to `HikeDownloads/` (`.m4a`) using atomic writing to prevent corruption.
+            - **Pure Liquid Glass UI:** Translucent backdrops, frosted borders, and strict 100% vector iconography (0 emojis).
+            - **3D Spatial Audio & Dolby Virtualizer:** Binaural soundstage widening, room acoustic emulation, and deep bass boost.
+            - **Developer Credits:** Dedicated section for Pedeni Akhil (@pedeniakhil, @pslakhil) with direct Instagram deep-links.
 
             ---
             📲 **Installation:**
-            Download `HikeMusic-v1.0.0-debug.apk` below and install directly on your Android device (Android 8.0+ / API 26+).
-          files: release-assets/HikeMusic-v1.0.0-debug.apk
+            Download `HikeMusic-${{ steps.release_info.outputs.tag }}.apk` below and install directly on your Android device (Android 8.0+ / API 26+).
+          files: release-assets/HikeMusic-${{ steps.release_info.outputs.tag }}.apk
           draft: false
           prerelease: false
         env:

@@ -24,5 +24,13 @@ data class Track(
         }
 
     val playbackUri: String
-        get() = localFilePath ?: streamUrl ?: ""
+        get() {
+            if (!localFilePath.isNullOrBlank()) {
+                val f = java.io.File(localFilePath)
+                if (f.exists()) {
+                    return f.toURI().toString()
+                }
+            }
+            return streamUrl ?: ""
+        }
 }

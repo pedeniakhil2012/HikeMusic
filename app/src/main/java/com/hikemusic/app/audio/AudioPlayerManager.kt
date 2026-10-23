@@ -8,6 +8,7 @@ import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
@@ -17,6 +18,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.hikemusic.app.model.SpatialAudioSettings
 import com.hikemusic.app.model.SpatialPreset
 import com.hikemusic.app.model.Track
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -27,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 @OptIn(UnstableApi::class)
 class AudioPlayerManager(private val context: Context) {
@@ -47,6 +50,14 @@ class AudioPlayerManager(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
+    private val controllerDeferred = CompletableDeferred<MediaController>()
+
+    private suspend fun getController(): MediaController? {
+        controller?.let { return it }
+        return withTimeoutOrNull(4000L) {
+            controllerDeferred.await()
+        }
+    }
 
     private val _currentTrack = MutableStateFlow<Track?>(null)
     val currentTrack: StateFlow<Track?> = _currentTrack.asStateFlow()
@@ -93,6 +104,9 @@ class AudioPlayerManager(private val context: Context) {
                 controller?.let { c ->
                     c.addListener(PlayerEventListener())
                     syncControllerState(c)
+                    if (!controllerDeferred.isCompleted) {
+                        controllerDeferred.complete(c)
+                    }
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to connect to MediaSession", e)
@@ -113,11 +127,6 @@ class AudioPlayerManager(private val context: Context) {
     }
 
     fun playTrack(track: Track, newQueue: List<Track>? = null) {
-        val ctrl = controller ?: run {
-            Log.w(TAG, "Controller not ready yet, queuing track")
-            return
-        }
-
         if (newQueue != null && newQueue.isNotEmpty()) {
             _playbackQueue.value = newQueue
             val index = newQueue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
@@ -132,15 +141,34 @@ class AudioPlayerManager(private val context: Context) {
 
         _currentTrack.value = track
         _duration.value = track.durationMs
+        _isBuffering.value = true
 
-        val mediaItem = buildMediaItem(track)
-        ctrl.setMediaItem(mediaItem)
-        ctrl.prepare()
-        ctrl.play()
+        scope.launch {
+            val ctrl = getController() ?: run {
+                Log.w(TAG, "Controller not ready yet, queuing track")
+                _isBuffering.value = false
+                return@launch
+            }
 
-        // Push current spatial settings to ensure active pipeline
-        dispatchSpatialSettingsToService(_spatialSettings.value)
-        startProgressTracker()
+            // Direct Video ID Resolution & Dynamic Stream URLs:
+            val playableTrack = if (track.isDownloaded && !track.localFilePath.isNullOrBlank() && java.io.File(track.localFilePath).exists()) {
+                track
+            } else if (!track.streamUrl.isNullOrBlank() && track.streamUrl.startsWith("http")) {
+                track
+            } else {
+                com.hikemusic.app.data.repository.MusicRepository.getInstance(context).resolveStreamUrl(track)
+            }
+
+            _currentTrack.value = playableTrack
+            val mediaItem = buildMediaItem(playableTrack)
+            ctrl.setMediaItem(mediaItem)
+            ctrl.prepare()
+            ctrl.play()
+
+            // Push current spatial settings to ensure active pipeline
+            dispatchSpatialSettingsToService(_spatialSettings.value)
+            startProgressTracker()
+        }
     }
 
     fun playQueue(tracks: List<Track>, startIndex: Int = 0) {
@@ -295,9 +323,16 @@ class AudioPlayerManager(private val context: Context) {
             .setArtworkUri(if (track.artworkUrl.isNotBlank()) Uri.parse(track.artworkUrl) else null)
             .build()
 
+        val uri = if (track.isDownloaded && !track.localFilePath.isNullOrBlank()) {
+            val file = java.io.File(track.localFilePath)
+            if (file.exists()) Uri.fromFile(file) else Uri.parse(track.playbackUri)
+        } else {
+            Uri.parse(track.playbackUri)
+        }
+
         return MediaItem.Builder()
             .setMediaId(track.id)
-            .setUri(Uri.parse(track.playbackUri))
+            .setUri(uri)
             .setMediaMetadata(metadata)
             .build()
     }
@@ -338,6 +373,13 @@ class AudioPlayerManager(private val context: Context) {
             if (playbackState == Player.STATE_ENDED) {
                 next()
             }
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            Log.e(TAG, "MediaController playback error: ${error.errorCodeName} (${error.errorCode})", error)
+            _isPlaying.value = false
+            _isBuffering.value = false
+            stopProgressTracker()
         }
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
