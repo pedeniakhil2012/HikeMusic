@@ -29,7 +29,7 @@ class SpatialAudioEngine(private val context: Context) {
             return
         }
 
-        if (currentAudioSessionId == audioSessionId && virtualizer != null) {
+        if (currentAudioSessionId == audioSessionId) {
             return
         }
 
