@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.hikemusic.app.model.AppThemeMode
 import com.hikemusic.app.model.Track
+import com.hikemusic.app.ui.components.ConnectYouTubeSheet
 import com.hikemusic.app.ui.components.MiniPlayerBar
 import com.hikemusic.app.ui.components.SpatialSettingsSheet
 import com.hikemusic.app.ui.navigation.Screen
@@ -94,6 +95,7 @@ class MainActivity : ComponentActivity() {
             var currentScreen by remember { mutableStateOf<Screen>(Screen.Home) }
             var isPlayerExpanded by remember { mutableStateOf(false) }
             var showSpatialConfigSheet by remember { mutableStateOf(false) }
+            var showConnectYouTubeSheet by remember { mutableStateOf(false) }
 
             val currentTrack by playerManager.currentTrack.collectAsState()
             val isPlaying by playerManager.isPlaying.collectAsState()
@@ -189,7 +191,8 @@ class MainActivity : ComponentActivity() {
                                         spatialSettings = spatialSettings,
                                         onUpdateSpatialSettings = { playerManager.updateSpatialSettings(it) },
                                         totalStorageMb = storageMb,
-                                        onClearStorage = { downloadManager.clearAllOfflineStorage() }
+                                        onClearStorage = { downloadManager.clearAllOfflineStorage() },
+                                        onOpenConnectYouTube = { showConnectYouTubeSheet = true }
                                     )
                                 }
                             }
@@ -234,6 +237,19 @@ class MainActivity : ComponentActivity() {
                             settings = spatialSettings,
                             onSettingsChanged = { playerManager.updateSpatialSettings(it) },
                             onDismiss = { showSpatialConfigSheet = false }
+                        )
+                    }
+
+                    // Connect YouTube Modal Sheet (Accessible globally)
+                    if (showConnectYouTubeSheet) {
+                        ConnectYouTubeSheet(
+                            repository = repository,
+                            onPlaylistImported = { playlist ->
+                                if (playlist.tracks.isNotEmpty()) {
+                                    handleTrackSelection(playlist.tracks.first(), playlist.tracks)
+                                }
+                            },
+                            onDismiss = { showConnectYouTubeSheet = false }
                         )
                     }
                 }
