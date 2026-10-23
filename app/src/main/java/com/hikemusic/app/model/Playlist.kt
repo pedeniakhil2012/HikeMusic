@@ -6,5 +6,6 @@ data class Playlist(
     val description: String = "",
     val coverUrl: String = "",
     val trackCount: Int = 0,
-    val tracks: List<Track> = emptyList()
+    val tracks: List<Track> = emptyList(),
+    val artistOrOwner: String = "Hike Collection"
 )

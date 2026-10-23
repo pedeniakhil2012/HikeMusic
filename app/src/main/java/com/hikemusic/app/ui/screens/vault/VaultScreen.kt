@@ -52,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -73,6 +74,8 @@ import com.hikemusic.app.model.Playlist
 import com.hikemusic.app.model.Track
 import com.hikemusic.app.ui.components.CreatePlaylistBottomSheet
 import com.hikemusic.app.ui.components.TrackListItem
+import com.hikemusic.app.ui.theme.EmeraldCanvas
+import com.hikemusic.app.ui.theme.EmeraldCanvasDark
 import com.hikemusic.app.ui.theme.FrostSilver
 import com.hikemusic.app.ui.theme.FrostWhite
 import com.hikemusic.app.ui.theme.LiquidAccentCyan
@@ -114,6 +117,11 @@ fun VaultScreen(
     var showCreateSheet by remember { mutableStateOf(false) }
     var selectedPlaylistDetail by remember { mutableStateOf<Playlist?>(null) }
 
+    // Batch Download Deletion State
+    var isSelectionMode by remember { mutableStateOf(false) }
+    val selectedTrackIds = remember { mutableStateListOf<String>() }
+    var showBatchDeleteConfirm by remember { mutableStateOf(false) }
+
     val totalBytes = remember(downloadedTracks) {
         downloadManager.getTotalOfflineBytes()
     }
@@ -132,7 +140,15 @@ fun VaultScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(LiquidCanvas)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        EmeraldCanvas,
+                        EmeraldCanvasDark,
+                        Color.Black
+                    )
+                )
+            )
     ) {
         // If viewing playlist detail with Hero Header
         if (selectedPlaylistDetail != null) {
@@ -542,7 +558,11 @@ fun VaultScreen(
                 tabs.forEachIndexed { index, title ->
                     Tab(
                         selected = selectedTab == index,
-                        onClick = { selectedTab = index },
+                        onClick = {
+                            selectedTab = index
+                            isSelectionMode = false
+                            selectedTrackIds.clear()
+                        },
                         text = {
                             Text(
                                 text = title,
@@ -590,17 +610,134 @@ fun VaultScreen(
                         }
                     }
                 } else {
+                    // Batch Download Action Bar
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (isSelectionMode) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(
+                                    onClick = {
+                                        if (selectedTrackIds.size == downloadedTracks.size) {
+                                            selectedTrackIds.clear()
+                                        } else {
+                                            selectedTrackIds.clear()
+                                            selectedTrackIds.addAll(downloadedTracks.map { it.id })
+                                        }
+                                    }
+                                ) {
+                                    Text(
+                                        text = if (selectedTrackIds.size == downloadedTracks.size) "Deselect All" else "Select All",
+                                        color = LiquidAccentCyan,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "${selectedTrackIds.size} Selected",
+                                    color = FrostWhite,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (selectedTrackIds.isNotEmpty()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(Color(0x33FF5252))
+                                            .border(1.dp, Color(0x88FF5252), RoundedCornerShape(16.dp))
+                                            .clickable { showBatchDeleteConfirm = true }
+                                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.DeleteOutline,
+                                                contentDescription = "Delete",
+                                                tint = Color(0xFFFF5252),
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "Delete (${selectedTrackIds.size})",
+                                                color = Color(0xFFFF5252),
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                }
+
+                                TextButton(
+                                    onClick = {
+                                        isSelectionMode = false
+                                        selectedTrackIds.clear()
+                                    }
+                                ) {
+                                    Text(
+                                        text = "Cancel",
+                                        color = LiquidDurationText,
+                                        fontSize = 13.sp
+                                    )
+                                }
+                            }
+                        } else {
+                            Text(
+                                text = "${downloadedTracks.size} Tracks • $totalMegabytes",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = LiquidDurationText
+                            )
+
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(LiquidPillBackground)
+                                    .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(16.dp))
+                                    .clickable { isSelectionMode = true }
+                                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = "Select",
+                                    color = FrostWhite,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                     ) {
                         itemsIndexed(downloadedTracks) { index, track ->
+                            val isSelected = selectedTrackIds.contains(track.id)
                             TrackListItem(
                                 track = track,
                                 index = index + 1,
                                 isCurrentTrack = currentTrack?.id == track.id,
                                 isPlaying = isPlaying,
-                                onTrackClick = { onTrackSelect(track, downloadedTracks) },
+                                isSelectionMode = isSelectionMode,
+                                isSelected = isSelected,
+                                onTrackClick = {
+                                    if (isSelectionMode) {
+                                        if (isSelected) {
+                                            selectedTrackIds.remove(track.id)
+                                        } else {
+                                            selectedTrackIds.add(track.id)
+                                        }
+                                    } else {
+                                        onTrackSelect(track, downloadedTracks)
+                                    }
+                                },
                                 onDownloadClick = { downloadManager.deleteDownload(track.id) }
                             )
                         }
@@ -758,5 +895,59 @@ fun VaultScreen(
                 }
             }
         }
+    }
+
+    if (showBatchDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showBatchDeleteConfirm = false },
+            containerColor = Color(0xFF14211A),
+            shape = RoundedCornerShape(24.dp),
+            title = {
+                Text(
+                    text = "Delete ${selectedTrackIds.size} Download(s)?",
+                    color = TextPureWhite,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp
+                )
+            },
+            text = {
+                Text(
+                    text = "These tracks will be deleted from your offline vault storage. You can re-download them anytime online.",
+                    color = LiquidDurationText,
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val idsToDelete = selectedTrackIds.toList()
+                        scope.launch {
+                            idsToDelete.forEach { id ->
+                                downloadManager.deleteDownload(id)
+                            }
+                        }
+                        selectedTrackIds.clear()
+                        isSelectionMode = false
+                        showBatchDeleteConfirm = false
+                    }
+                ) {
+                    Text(
+                        text = "Delete",
+                        color = Color(0xFFFF5252),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBatchDeleteConfirm = false }) {
+                    Text(
+                        text = "Cancel",
+                        color = FrostWhite,
+                        fontSize = 14.sp
+                    )
+                }
+            }
+        )
     }
 }

@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Search
@@ -43,6 +44,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.hikemusic.app.ui.components.AlbumDetailView
+import com.hikemusic.app.ui.components.GlassSearchBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -54,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -101,6 +105,7 @@ fun HomeScreen(
     spatialSettings: SpatialAudioSettings,
     downloadStates: Map<String, DownloadItem>,
     networkMonitor: NetworkMonitor,
+    initialSearchFocus: Boolean = false,
     onTrackSelect: (Track, List<Track>) -> Unit,
     onOpenAccount: () -> Unit,
     onOpenSpatialSheet: () -> Unit,
@@ -119,6 +124,17 @@ fun HomeScreen(
     var isSearching by remember { mutableStateOf(false) }
     var isSearchFocused by remember { mutableStateOf(false) }
     var hasPerformedSearch by remember { mutableStateOf(false) }
+    val searchFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(initialSearchFocus) {
+        if (initialSearchFocus) {
+            delay(100)
+            try {
+                searchFocusRequester.requestFocus()
+                isSearchFocused = true
+            } catch (_: Exception) {}
+        }
+    }
 
     val recentSearches by repository.getRecentSearchesFlow().collectAsState(initial = emptyList())
     val downloadedTracks by repository.getDownloadedTracksFlow().collectAsState(initial = emptyList())
@@ -161,12 +177,25 @@ fun HomeScreen(
         }
     }
 
+    var selectedAlbumDetail by remember { mutableStateOf<Playlist?>(null) }
+
+    if (selectedAlbumDetail != null) {
+        AlbumDetailView(
+            playlist = selectedAlbumDetail!!,
+            currentTrack = currentTrack,
+            isPlaying = isPlaying,
+            onTrackSelect = onTrackSelect,
+            onBackClick = { selectedAlbumDetail = null }
+        )
+        return
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(LiquidCanvas)
     ) {
-        // App Header: Liquid Glass Branding + Profile Chip
+        // Screen 1 Header: Greeting Typography ("Hello Maya!" / User Name) + Circular Glass Notification Button
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -174,70 +203,30 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Hike",
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = FrostWhite,
-                        letterSpacing = (-0.5).sp
-                    )
-                    Text(
-                        text = "Music",
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Light,
-                        color = FrostSilver,
-                        letterSpacing = (-0.5).sp
-                    )
-                }
-                Text(
-                    text = if (isEffectivelyOffline) "OFFLINE VAULT" else "LIQUID GLASS AUDIO",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isEffectivelyOffline) Color(0xFFFFA726) else LiquidDurationText,
-                    letterSpacing = 1.2.sp
-                )
-            }
+            val greetingName = if (userSession.isLoggedIn) userSession.shortName else "Maya"
+            Text(
+                text = "Hello $greetingName!",
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold,
+                color = FrostWhite,
+                letterSpacing = (-0.5).sp
+            )
 
-            // Top Profile Chip (Displays Avatar + Name if Logged in, or Icons.Rounded.AccountCircle with "Guest" badge)
-            Box(
+            // Circular Glass Action Button
+            IconButton(
+                onClick = onOpenAccount,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(22.dp))
+                    .size(44.dp)
+                    .clip(CircleShape)
                     .background(LiquidPillBackground)
-                    .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(22.dp))
-                    .clickable { onOpenAccount() }
-                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                    .border(1.dp, LiquidBorderCrisp, CircleShape)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (userSession.isLoggedIn && !userSession.avatarUrl.isNullOrBlank()) {
-                        // Section 3: Top App Bar Avatar (36.dp x 36.dp, border 1.dp solid Color.White.copy(alpha = 0.15f))
-                        AsyncImage(
-                            model = userSession.avatarUrl,
-                            contentDescription = userSession.displayName,
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .border(1.dp, Color.White.copy(alpha = 0.15f), CircleShape),
-                            contentScale = ContentScale.Crop
-                        )
-                    } else {
-                        // Guest Mode Fallback
-                        Icon(
-                            imageVector = Icons.Rounded.AccountCircle,
-                            contentDescription = "Guest",
-                            tint = LiquidAccentCyan,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (userSession.isLoggedIn) userSession.shortName else "Guest",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = FrostWhite
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Rounded.Notifications,
+                    contentDescription = "Notifications & Account",
+                    tint = FrostWhite,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
 
@@ -290,72 +279,26 @@ fun HomeScreen(
             }
         }
 
-        // Section 2: Smart Search Bar (Liquid Glass Translucent Pill)
+        // Section 2: Interactive Search Bar with Glowing Blue Bezel on Touch/Focus
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 18.dp, vertical = 4.dp)
         ) {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = {
+            GlassSearchBar(
+                query = searchQuery,
+                onQueryChange = {
                     searchQuery = it
                     if (it.isBlank()) {
                         hasPerformedSearch = false
                         searchResults = emptyList()
+                    } else {
+                        isSearchFocused = true
                     }
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .onFocusChanged { focusState ->
-                        isSearchFocused = focusState.isFocused
-                    },
-                placeholder = {
-                    Text(
-                        text = if (isEffectivelyOffline) "Search downloaded vault..." else "Search songs, artists, Dolby 3D tracks...",
-                        color = LiquidDurationText,
-                        fontSize = 13.sp
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Rounded.Search,
-                        contentDescription = "Search",
-                        tint = FrostSilver,
-                        modifier = Modifier.size(20.dp)
-                    )
-                },
-                trailingIcon = {
-                    if (searchQuery.isNotBlank()) {
-                        IconButton(onClick = {
-                            searchQuery = ""
-                            searchResults = emptyList()
-                            suggestions = emptyList()
-                            hasPerformedSearch = false
-                            focusManager.clearFocus()
-                            isSearchFocused = false
-                        }) {
-                            Icon(
-                                imageVector = Icons.Rounded.Clear,
-                                contentDescription = "Clear",
-                                tint = FrostSilver,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { executeSearch(searchQuery) }),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = TextPureWhite,
-                    unfocusedTextColor = TextPureWhite,
-                    focusedContainerColor = LiquidSurfaceDark,
-                    unfocusedContainerColor = LiquidSurfaceDark,
-                    focusedBorderColor = LiquidAccentCyan,
-                    unfocusedBorderColor = LiquidBorderSubtle
-                )
+                placeholderText = if (isEffectivelyOffline) "Search downloaded vault..." else "Search songs, artists, or paste links...",
+                focusRequester = searchFocusRequester,
+                onSearch = { executeSearch(searchQuery) }
             )
         }
 
@@ -677,25 +620,70 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 120.dp)
             ) {
-                // 1. Top Trending Carousel (Horizontal Banner showcasing trending songs with glassmorphic glow)
+                // Section 1: "New Album" (Direct Screen 1 Reference: 28dp rounded vertical cards carousel)
+                item {
+                    Column(modifier = Modifier.padding(top = 10.dp)) {
+                        Text(
+                            text = "New Album",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = FrostWhite,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                        )
+
+                        // Sample rich albums mapped from curated playlists or trending
+                        val newAlbums = if (curatedPlaylists.isNotEmpty()) {
+                            curatedPlaylists
+                        } else {
+                            listOf(
+                                Playlist(
+                                    id = "album_rich_brian",
+                                    title = "WHERE IS MY HEAD?",
+                                    description = "Casual music fans will know Rich Brian thanks to his breakthrough 2016 hip-hop smash 'Dat \$tick' and his subsequent critically acclaimed work.",
+                                    coverUrl = "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=800&auto=format&fit=crop",
+                                    trackCount = trendingTracks.size.coerceAtLeast(3),
+                                    tracks = trendingTracks
+                                )
+                            )
+                        }
+
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 18.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            items(newAlbums) { album ->
+                                NewAlbumHeroCard(
+                                    title = album.title,
+                                    artist = album.artistOrOwner,
+                                    tag = "New Release",
+                                    artworkUrl = album.coverUrl,
+                                    onClick = {
+                                        selectedAlbumDetail = album
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Section 2: "Popular Song" (Direct Screen 1 Reference: compact squircle thumbnails row)
                 if (trendingTracks.isNotEmpty()) {
                     item {
-                        Column(modifier = Modifier.padding(top = 10.dp)) {
+                        Column(modifier = Modifier.padding(top = 22.dp)) {
                             Text(
-                                text = "GLOBAL TRENDING HITS",
-                                fontSize = 11.sp,
+                                text = "Popular Song",
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.3.sp,
-                                color = LiquidDurationText,
+                                color = FrostWhite,
                                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
                             )
 
                             LazyRow(
-                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                contentPadding = PaddingValues(horizontal = 18.dp),
                                 horizontalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
-                                items(trendingTracks.take(8)) { track ->
-                                    TrendingHeroCard(
+                                items(trendingTracks.take(10)) { track ->
+                                    PopularSongCard(
                                         track = track,
                                         isCurrentTrack = currentTrack?.id == track.id,
                                         isPlaying = isPlaying,
@@ -707,7 +695,7 @@ fun HomeScreen(
                     }
                 }
 
-                // 2. Jump Back In / Recently Played Section
+                // Section 3: Jump Back In / Recently Played Section
                 if (recentlyPlayedTracks.isNotEmpty()) {
                     item {
                         Column(modifier = Modifier.padding(top = 22.dp)) {
@@ -737,7 +725,7 @@ fun HomeScreen(
                     }
                 }
 
-                // 3. 3D Spatial Mastered Tracks
+                // Section 4: 3D Spatial Mastered Tracks
                 if (spatialTracks.isNotEmpty()) {
                     item {
                         Column(modifier = Modifier.padding(top = 22.dp)) {
@@ -852,6 +840,144 @@ fun HomeScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun NewAlbumHeroCard(
+    title: String,
+    artist: String,
+    tag: String = "New Release",
+    artworkUrl: String,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .width(220.dp)
+            .height(295.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(Color(0x2E14211A))
+            .border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(28.dp))
+            .clickable { onClick() }
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Artwork taking upper portion
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(200.dp)
+                    .padding(8.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Color(0x1F222B))
+            ) {
+                if (artworkUrl.isNotBlank()) {
+                    AsyncImage(
+                        model = artworkUrl,
+                        contentDescription = title,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                }
+            }
+
+            // Lower metadata inside the dark glass card
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = tag,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF2DD4BF)
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = title.uppercase(),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = FrostWhite,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = artist,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = FrostSilver,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun PopularSongCard(
+    track: Track,
+    isCurrentTrack: Boolean,
+    isPlaying: Boolean,
+    onPlay: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .width(135.dp)
+            .clickable { onPlay() }
+    ) {
+        Box(
+            modifier = Modifier
+                .size(135.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color(0x2E14211A))
+                .border(1.dp, if (isCurrentTrack) LiquidAccentCyan else Color(0x26FFFFFF), RoundedCornerShape(20.dp))
+        ) {
+            AsyncImage(
+                model = track.artworkUrl,
+                contentDescription = track.title,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+
+            if (isCurrentTrack && isPlaying) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(0x55000000)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.GraphicEq,
+                        contentDescription = "Playing",
+                        tint = LiquidAccentCyan,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = track.title,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (isCurrentTrack) LiquidAccentCyan else FrostWhite,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        Spacer(modifier = Modifier.height(2.dp))
+
+        Text(
+            text = track.artist,
+            fontSize = 11.sp,
+            color = LiquidDurationText,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
@@ -51,12 +53,18 @@ fun TrackListItem(
     isCurrentTrack: Boolean,
     isPlaying: Boolean,
     downloadItem: DownloadItem? = null,
+    isSelectionMode: Boolean = false,
+    isSelected: Boolean = false,
     onTrackClick: () -> Unit,
     onDownloadClick: () -> Unit = {},
     onOptionsClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val bgModifier = if (isCurrentTrack) {
+    val bgModifier = if (isSelected) {
+        Modifier
+            .background(Color(0x332DD4BF))
+            .border(1.dp, Color(0xFF2DD4BF), RoundedCornerShape(14.dp))
+    } else if (isCurrentTrack) {
         Modifier
             .background(LiquidAccentGlow)
             .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(14.dp))
@@ -73,8 +81,27 @@ fun TrackListItem(
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Item Index Number (1, 2, 3...) in muted grey
-        if (index != null) {
+        if (isSelectionMode) {
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(if (isSelected) Color(0xFF2DD4BF) else Color(0x22FFFFFF))
+                    .border(1.5.dp, if (isSelected) Color(0xFF2DD4BF) else Color(0x66FFFFFF), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isSelected) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = "Selected",
+                        tint = Color(0xFF060B08),
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+        } else if (index != null) {
+            // Item Index Number (1, 2, 3...) in muted grey
             Text(
                 text = "$index",
                 fontSize = 13.sp,

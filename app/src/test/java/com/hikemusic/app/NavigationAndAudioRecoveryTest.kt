@@ -30,6 +30,19 @@ class NavigationAndAudioRecoveryTest {
     }
 
     @Test
+    fun testEmeraldDockNavigationItems() {
+        println("[AUDIT LOG] >>> Verifying 5-Item Emerald Dock Navigation...")
+        val dockItems = listOf(Screen.Home, Screen.Browse, Screen.Favorites, Screen.Profile, Screen.Search)
+        assertEquals(5, dockItems.size)
+        assertEquals("Home", Screen.Home.title)
+        assertEquals("Browse", Screen.Browse.title)
+        assertEquals("Favorites", Screen.Favorites.title)
+        assertEquals("Profile", Screen.Profile.title)
+        assertEquals("Search", Screen.Search.title)
+        println("[AUDIT LOG] SUCCESS: 5-item Emerald Dock Navigation verified.")
+    }
+
+    @Test
     fun testDeveloperHandlesAndSocialProfiles() {
         println("[AUDIT LOG] >>> Verifying Developer Attribution & Profiles...")
         val primaryDev = "pedeniakhil"

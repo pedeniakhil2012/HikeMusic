@@ -3,33 +3,46 @@ package com.hikemusic.app.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // =========================================================================
-// Liquid Glass 2026 Design Tokens (iOS / OneUI Translucent Styling)
+// Emerald-Tinted Liquid Glass System (2026 UI/UX Redesign)
 // =========================================================================
 
-// Base Canvas: Deep pitch-black background
-val LiquidCanvas = Color(0xFF090A0D)
-val LiquidCanvasPure = Color(0xFF000000)
+// Base Canvas: Deep obsidian with soft forest/emerald radial ambient gradients
+val EmeraldCanvas = Color(0xFF060B08)
+val EmeraldCanvasDark = Color(0xFF0A140F)
+val EmeraldCanvasGlow = Color(0xFF0E1F16)
+val LiquidCanvas = Color(0xFF060B08)
+val LiquidCanvasPure = Color(0xFF060B08)
 
-// Card & Container Surfaces: Layered Frosted Glass ("Liquid Glass")
-val LiquidSurfaceDark = Color(0x1AFFFFFF)   // 10% translucent frosted glass card
-val LiquidSurfaceLight = Color(0x28FFFFFF)  // 16% translucent glass
-val LiquidSurfaceCard = Color(0x1E232E)     // Elevated card foundation
-val LiquidPillBackground = Color(0x1CFFFFFF) // 11% translucent pill
-val LiquidPillElevated = Color(0x2AFFFFFF)   // 16% elevated pill
+// Surface Elevation: Translucent dark-slate containers
+val EmeraldSurfaceContainer = Color(0x2E14211A)
+val EmeraldSurfaceCard = Color(0x38192820)
+val EmeraldSurfaceElevated = Color(0x4D1F3127)
+val LiquidSurfaceDark = Color(0x2E14211A)
+val LiquidSurfaceLight = Color(0x38192820)
+val LiquidSurfaceCard = Color(0x2A15221B)
+val LiquidPillBackground = Color(0x2E14211A)
+val LiquidPillElevated = Color(0x3D1B2D24)
 
 // Borders: Thin, crisp frosted outer stroke
-val LiquidBorderCrisp = Color(0x2EFFFFFF)    // 18% crisp frosted glass stroke
-val LiquidBorderSubtle = Color(0x1CFFFFFF)   // 11% subtle frosted stroke
+val LiquidBorderCrisp = Color(0x26FFFFFF)
+val LiquidBorderSubtle = Color(0x1AFFFFFF)
+val EmeraldBorderFrosted = Color(0x26FFFFFF)
+val EmeraldBorderCrisp = Color(0x3DFFFFFF)
 
-// Accent / Active Glow: Soft slate/cyan-tinted highlight
-val LiquidAccentSlate = Color(0xFF4B7085)
-val LiquidAccentCyan = Color(0xFF6C94AC)
-val LiquidAccentGlow = Color(0x3D4B7085)     // rgba(75, 112, 133, 0.24)
+// Accent / Active Glow
+val LiquidAccentCyan = Color(0xFF2DD4BF)
+val LiquidAccentSlate = Color(0xFF10B981)
+val LiquidAccentGlow = Color(0x332DD4BF)
+val EmeraldAccentGreen = Color(0xFF2DD4BF)
+val EmeraldAccentLeaf = Color(0xFF10B981)
+val EmeraldAccentGlow = Color(0x332DD4BF)
+val GlowingSearchBlue = Color(0xFF007AFF)
 
 // Control Elements
-val LiquidControlPlay = Color(0xFFD3D6E0)    // Solid light-accent squircle
-val LiquidControlIconDark = Color(0xFF15181F) // Deep obsidian icon
+val LiquidControlPlay = Color(0xFFFFFFFF)
+val LiquidControlIconDark = Color(0xFF060B08)
 val LiquidDurationText = Color(0xFF8E8E93)
+val EmeraldDockBackdrop = Color(0xD9121E18)
 
 // Backward-compatible obsidian & glass aliases
 val ObsidianBase = LiquidCanvas

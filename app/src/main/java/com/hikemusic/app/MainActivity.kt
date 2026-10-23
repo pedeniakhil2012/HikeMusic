@@ -66,6 +66,8 @@ import com.hikemusic.app.ui.screens.home.HomeScreen
 import com.hikemusic.app.ui.screens.player.NowPlayingScreen
 import com.hikemusic.app.ui.screens.settings.SettingsScreen
 import com.hikemusic.app.ui.screens.vault.VaultScreen
+import com.hikemusic.app.ui.theme.EmeraldBorderFrosted
+import com.hikemusic.app.ui.theme.EmeraldDockBackdrop
 import com.hikemusic.app.ui.theme.FrostSilver
 import com.hikemusic.app.ui.theme.FrostWhite
 import com.hikemusic.app.ui.theme.HikeMusicTheme
@@ -163,11 +165,10 @@ class MainActivity : ComponentActivity() {
                                     onExpandClick = { isPlayerExpanded = true }
                                 )
 
-                                // Section 2.B: Floating Island Dock (docked near bottom center, margin-bottom 16dp, corner radius 32dp)
+                                // Section 2.B: Floating Island Dock (docked near bottom center, 36dp corner radius)
                                 FloatingIslandBottomNavigation(
                                     currentScreen = currentScreen,
-                                    onScreenSelected = { currentScreen = it },
-                                    onCreateClick = { showCreateSheet = true }
+                                    onScreenSelected = { currentScreen = it }
                                 )
                             }
                         },
@@ -189,12 +190,29 @@ class MainActivity : ComponentActivity() {
                                         spatialSettings = spatialSettings,
                                         downloadStates = downloadStates,
                                         networkMonitor = networkMonitor,
+                                        initialSearchFocus = false,
                                         onTrackSelect = { trk, q -> handleTrackSelection(trk, q) },
                                         onOpenAccount = { showAccountSheet = true },
                                         onOpenSpatialSheet = { showSpatialConfigSheet = true }
                                     )
                                 }
-                                Screen.Library, Screen.Vault -> {
+                                Screen.Search -> {
+                                    HomeScreen(
+                                        repository = repository,
+                                        userSession = userSession,
+                                        downloadManager = downloadManager,
+                                        currentTrack = currentTrack,
+                                        isPlaying = isPlaying,
+                                        spatialSettings = spatialSettings,
+                                        downloadStates = downloadStates,
+                                        networkMonitor = networkMonitor,
+                                        initialSearchFocus = true,
+                                        onTrackSelect = { trk, q -> handleTrackSelection(trk, q) },
+                                        onOpenAccount = { showAccountSheet = true },
+                                        onOpenSpatialSheet = { showSpatialConfigSheet = true }
+                                    )
+                                }
+                                Screen.Browse, Screen.Favorites, Screen.Library, Screen.Vault -> {
                                     VaultScreen(
                                         repository = repository,
                                         downloadManager = downloadManager,
@@ -204,7 +222,7 @@ class MainActivity : ComponentActivity() {
                                         onTrackSelect = { trk, q -> handleTrackSelection(trk, q) }
                                     )
                                 }
-                                Screen.Settings -> {
+                                Screen.Profile, Screen.Settings -> {
                                     val storageBytes = downloadManager.getTotalOfflineBytes()
                                     val storageMb = "%.1f MB".format(storageBytes.toFloat() / (1024 * 1024))
                                     SettingsScreen(
@@ -232,6 +250,7 @@ class MainActivity : ComponentActivity() {
                                         spatialSettings = spatialSettings,
                                         downloadStates = downloadStates,
                                         networkMonitor = networkMonitor,
+                                        initialSearchFocus = false,
                                         onTrackSelect = { trk, q -> handleTrackSelection(trk, q) },
                                         onOpenAccount = { showAccountSheet = true },
                                         onOpenSpatialSheet = { showSpatialConfigSheet = true }
@@ -333,37 +352,29 @@ class MainActivity : ComponentActivity() {
 
 /**
  * Section 2.B: Floating Island Bottom Navigation
- * - Floating pill docked near the bottom center (margin-bottom: 16dp, corner radius: 32dp, backdrop blur with thin border)
- * - Tabs: Home (Icons.Rounded.Home), Create / Add (Icons.Rounded.Add), Playlists / Library (Icons.Rounded.QueueMusic)
- * - Active tab wraps into an expanded pill with label and soft background highlight (rgba(75, 112, 133, 0.35))
+ * - Ultra-wide rounded pill dock (36.dp corner radius) with translucent glass backdrop (EmeraldDockBackdrop)
+ * - 5 clean vector navigation icons: Home, Browse, Favorites, Profile, Search.
+ * - Active tab wraps into an expanded pill with label and soft background highlight.
  */
 @Composable
 fun FloatingIslandBottomNavigation(
     currentScreen: Screen,
-    onScreenSelected: (Screen) -> Unit,
-    onCreateClick: () -> Unit
+    onScreenSelected: (Screen) -> Unit
 ) {
-    val items = listOf(Screen.Home, Screen.Create, Screen.Library, Screen.Settings)
+    val items = listOf(Screen.Home, Screen.Browse, Screen.Favorites, Screen.Profile, Screen.Search)
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .padding(bottom = 16.dp)
-            .clip(RoundedCornerShape(32.dp))
+            .clip(RoundedCornerShape(36.dp))
             .border(
                 1.dp,
-                LiquidBorderCrisp,
-                RoundedCornerShape(32.dp)
+                EmeraldBorderFrosted,
+                RoundedCornerShape(36.dp)
             )
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xE61E2430),
-                        Color(0xD9141822)
-                    )
-                )
-            )
+            .background(EmeraldDockBackdrop)
             .padding(horizontal = 6.dp, vertical = 6.dp)
     ) {
         Row(
@@ -372,24 +383,26 @@ fun FloatingIslandBottomNavigation(
             verticalAlignment = Alignment.CenterVertically
         ) {
             items.forEach { screen ->
-                val isSelected = (currentScreen == screen) || (currentScreen == Screen.Vault && screen == Screen.Library)
-                val isCreate = (screen == Screen.Create)
+                val isSelected = when (screen) {
+                    Screen.Home -> currentScreen == Screen.Home
+                    Screen.Browse -> currentScreen == Screen.Browse
+                    Screen.Favorites -> currentScreen == Screen.Favorites || currentScreen == Screen.Library || currentScreen == Screen.Vault
+                    Screen.Profile -> currentScreen == Screen.Profile || currentScreen == Screen.Settings
+                    Screen.Search -> currentScreen == Screen.Search
+                    else -> currentScreen == screen
+                }
 
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(if (isSelected) Color(0xFF334E60) else Color.Transparent)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(if (isSelected) Color(0x332DD4BF) else Color.Transparent)
                         .border(
                             1.dp,
-                            if (isSelected) LiquidAccentCyan.copy(alpha = 0.6f) else Color.Transparent,
-                            RoundedCornerShape(22.dp)
+                            if (isSelected) Color(0x662DD4BF) else Color.Transparent,
+                            RoundedCornerShape(24.dp)
                         )
                         .debouncedClickable(intervalMs = 300L) {
-                            if (isCreate) {
-                                onCreateClick()
-                            } else {
-                                onScreenSelected(screen)
-                            }
+                            onScreenSelected(screen)
                         }
                         .padding(horizontal = if (isSelected) 14.dp else 10.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center
