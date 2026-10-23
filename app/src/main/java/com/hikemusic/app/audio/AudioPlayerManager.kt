@@ -1,0 +1,339 @@
+package com.hikemusic.app.audio
+
+import android.content.ComponentName
+import android.content.Context
+import android.net.Uri
+import android.os.Bundle
+import android.util.Log
+import androidx.annotation.OptIn
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
+import com.hikemusic.app.model.SpatialAudioSettings
+import com.hikemusic.app.model.SpatialPreset
+import com.hikemusic.app.model.Track
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+@OptIn(UnstableApi::class)
+class AudioPlayerManager(private val context: Context) {
+
+    companion object {
+        private const val TAG = "AudioPlayerManager"
+
+        @Volatile
+        private var instance: AudioPlayerManager? = null
+
+        fun getInstance(context: Context): AudioPlayerManager {
+            return instance ?: synchronized(this) {
+                instance ?: AudioPlayerManager(context.applicationContext).also { instance = it }
+            }
+        }
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var controllerFuture: ListenableFuture<MediaController>? = null
+    private var controller: MediaController? = null
+
+    private val _currentTrack = MutableStateFlow<Track?>(null)
+    val currentTrack: StateFlow<Track?> = _currentTrack.asStateFlow()
+
+    private val _isPlaying = MutableStateFlow(false)
+    val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
+
+    private val _isBuffering = MutableStateFlow(false)
+    val isBuffering: StateFlow<Boolean> = _isBuffering.asStateFlow()
+
+    private val _playbackPosition = MutableStateFlow(0L)
+    val playbackPosition: StateFlow<Long> = _playbackPosition.asStateFlow()
+
+    private val _duration = MutableStateFlow(0L)
+    val duration: StateFlow<Long> = _duration.asStateFlow()
+
+    private val _playbackQueue = MutableStateFlow<List<Track>>(emptyList())
+    val playbackQueue: StateFlow<List<Track>> = _playbackQueue.asStateFlow()
+
+    private val _queueIndex = MutableStateFlow(0)
+    val queueIndex: StateFlow<Int> = _queueIndex.asStateFlow()
+
+    private val _spatialSettings = MutableStateFlow(SpatialAudioSettings())
+    val spatialSettings: StateFlow<SpatialAudioSettings> = _spatialSettings.asStateFlow()
+
+    private val _shuffleMode = MutableStateFlow(false)
+    val shuffleMode: StateFlow<Boolean> = _shuffleMode.asStateFlow()
+
+    private val _repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF)
+    val repeatMode: StateFlow<Int> = _repeatMode.asStateFlow()
+
+    private var progressTrackerJob: Job? = null
+
+    init {
+        initializeMediaController()
+    }
+
+    private fun initializeMediaController() {
+        val sessionToken = SessionToken(context, ComponentName(context, HikeAudioService::class.java))
+        controllerFuture = MediaController.Builder(context, sessionToken).buildAsync()
+        controllerFuture?.addListener({
+            try {
+                controller = controllerFuture?.get()
+                controller?.let { c ->
+                    c.addListener(PlayerEventListener())
+                    syncControllerState(c)
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to connect to MediaSession", e)
+            }
+        }, context.mainExecutor)
+    }
+
+    private fun syncControllerState(c: MediaController) {
+        _isPlaying.value = c.isPlaying
+        _isBuffering.value = c.playbackState == Player.STATE_BUFFERING
+        _duration.value = c.duration.coerceAtLeast(0L)
+        _playbackPosition.value = c.currentPosition.coerceAtLeast(0L)
+        _shuffleMode.value = c.shuffleModeEnabled
+        _repeatMode.value = c.repeatMode
+        if (c.isPlaying) {
+            startProgressTracker()
+        }
+    }
+
+    fun playTrack(track: Track, newQueue: List<Track>? = null) {
+        val ctrl = controller ?: run {
+            Log.w(TAG, "Controller not ready yet, queuing track")
+            return
+        }
+
+        if (newQueue != null && newQueue.isNotEmpty()) {
+            _playbackQueue.value = newQueue
+            val index = newQueue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
+            _queueIndex.value = index
+        } else if (_playbackQueue.value.none { it.id == track.id }) {
+            val updated = _playbackQueue.value.toMutableList().apply { add(track) }
+            _playbackQueue.value = updated
+            _queueIndex.value = updated.size - 1
+        } else {
+            _queueIndex.value = _playbackQueue.value.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
+        }
+
+        _currentTrack.value = track
+        _duration.value = track.durationMs
+
+        val mediaItem = buildMediaItem(track)
+        ctrl.setMediaItem(mediaItem)
+        ctrl.prepare()
+        ctrl.play()
+
+        // Push current spatial settings to ensure active pipeline
+        dispatchSpatialSettingsToService(_spatialSettings.value)
+        startProgressTracker()
+    }
+
+    fun playQueue(tracks: List<Track>, startIndex: Int = 0) {
+        if (tracks.isEmpty()) return
+        val validIndex = startIndex.coerceIn(0, tracks.size - 1)
+        _playbackQueue.value = tracks
+        _queueIndex.value = validIndex
+        playTrack(tracks[validIndex], tracks)
+    }
+
+    fun togglePlayPause() {
+        val ctrl = controller ?: return
+        if (ctrl.isPlaying) {
+            ctrl.pause()
+            _isPlaying.value = false
+            stopProgressTracker()
+        } else {
+            ctrl.play()
+            _isPlaying.value = true
+            startProgressTracker()
+        }
+    }
+
+    fun seekTo(positionMs: Long) {
+        controller?.seekTo(positionMs)
+        _playbackPosition.value = positionMs
+    }
+
+    fun next() {
+        val queue = _playbackQueue.value
+        if (queue.isEmpty()) return
+
+        var nextIndex = _queueIndex.value + 1
+        if (nextIndex >= queue.size) {
+            if (_repeatMode.value == Player.REPEAT_MODE_ALL) {
+                nextIndex = 0
+            } else {
+                return
+            }
+        }
+        _queueIndex.value = nextIndex
+        playTrack(queue[nextIndex])
+    }
+
+    fun previous() {
+        val queue = _playbackQueue.value
+        if (queue.isEmpty()) return
+
+        if (_playbackPosition.value > 3000L) {
+            seekTo(0L)
+            return
+        }
+
+        var prevIndex = _queueIndex.value - 1
+        if (prevIndex < 0) {
+            prevIndex = if (_repeatMode.value == Player.REPEAT_MODE_ALL) queue.size - 1 else 0
+        }
+        _queueIndex.value = prevIndex
+        playTrack(queue[prevIndex])
+    }
+
+    fun toggleSpatialAudio() {
+        val current = _spatialSettings.value
+        val updated = current.copy(isEnabled = !current.isEnabled)
+        _spatialSettings.value = updated
+        dispatchSpatialSettingsToService(updated)
+    }
+
+    fun updateSpatialSettings(newSettings: SpatialAudioSettings) {
+        _spatialSettings.value = newSettings
+        dispatchSpatialSettingsToService(newSettings)
+    }
+
+    fun setSpatialPreset(preset: SpatialPreset) {
+        val updated = _spatialSettings.value.copy(preset = preset, isEnabled = true)
+        _spatialSettings.value = updated
+        dispatchSpatialSettingsToService(updated)
+    }
+
+    fun setSoundstageWidth(width: Float) {
+        val updated = _spatialSettings.value.copy(soundstageWidth = width)
+        _spatialSettings.value = updated
+        dispatchSpatialSettingsToService(updated)
+    }
+
+    fun setBassBoostStrength(strength: Int) {
+        val updated = _spatialSettings.value.copy(bassBoostStrength = strength)
+        _spatialSettings.value = updated
+        dispatchSpatialSettingsToService(updated)
+    }
+
+    private fun dispatchSpatialSettingsToService(settings: SpatialAudioSettings) {
+        controller?.let { c ->
+            val command = SessionCommand(HikeAudioService.ACTION_TOGGLE_SPATIAL, Bundle.EMPTY)
+            val args = Bundle().apply {
+                putBoolean(HikeAudioService.KEY_SPATIAL_ENABLED, settings.isEnabled)
+                putFloat(HikeAudioService.KEY_SPATIAL_WIDTH, settings.soundstageWidth)
+                putString(HikeAudioService.KEY_SPATIAL_PRESET, settings.preset.name)
+                putInt(HikeAudioService.KEY_BASS_STRENGTH, settings.bassBoostStrength)
+            }
+            c.sendCustomCommand(command, args)
+        }
+    }
+
+    fun toggleShuffle() {
+        val ctrl = controller ?: return
+        val newMode = !ctrl.shuffleModeEnabled
+        ctrl.shuffleModeEnabled = newMode
+        _shuffleMode.value = newMode
+    }
+
+    fun toggleRepeat() {
+        val ctrl = controller ?: return
+        val newMode = when (ctrl.repeatMode) {
+            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+            else -> Player.REPEAT_MODE_OFF
+        }
+        ctrl.repeatMode = newMode
+        _repeatMode.value = newMode
+    }
+
+    fun restoreLastState(track: Track?, position: Long, queue: List<Track>) {
+        if (track != null) {
+            _currentTrack.value = track
+            _playbackPosition.value = position
+            _duration.value = track.durationMs
+            if (queue.isNotEmpty()) {
+                _playbackQueue.value = queue
+                _queueIndex.value = queue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
+            }
+        }
+    }
+
+    private fun buildMediaItem(track: Track): MediaItem {
+        val metadata = MediaMetadata.Builder()
+            .setTitle(track.title)
+            .setArtist(track.artist)
+            .setAlbumTitle(track.album)
+            .setArtworkUri(if (track.artworkUrl.isNotBlank()) Uri.parse(track.artworkUrl) else null)
+            .build()
+
+        return MediaItem.Builder()
+            .setMediaId(track.id)
+            .setUri(Uri.parse(track.playbackUri))
+            .setMediaMetadata(metadata)
+            .build()
+    }
+
+    private fun startProgressTracker() {
+        progressTrackerJob?.cancel()
+        progressTrackerJob = scope.launch {
+            while (isActive) {
+                controller?.let { c ->
+                    _playbackPosition.value = c.currentPosition.coerceAtLeast(0L)
+                    val dur = c.duration
+                    if (dur > 0L) {
+                        _duration.value = dur
+                    }
+                }
+                delay(200)
+            }
+        }
+    }
+
+    private fun stopProgressTracker() {
+        progressTrackerJob?.cancel()
+        progressTrackerJob = null
+    }
+
+    private inner class PlayerEventListener : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            _isPlaying.value = isPlaying
+            if (isPlaying) {
+                startProgressTracker()
+            } else {
+                stopProgressTracker()
+            }
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            _isBuffering.value = (playbackState == Player.STATE_BUFFERING)
+            if (playbackState == Player.STATE_ENDED) {
+                next()
+            }
+        }
+
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+            _shuffleMode.value = shuffleModeEnabled
+        }
+
+        override fun onRepeatModeChanged(repeatMode: Int) {
+            _repeatMode.value = repeatMode
+        }
+    }
+}

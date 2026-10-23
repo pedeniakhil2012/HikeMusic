@@ -1,0 +1,166 @@
+package com.hikemusic.app.data.repository
+
+import android.content.Context
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
+import com.hikemusic.app.data.api.CuratedCatalog
+import com.hikemusic.app.data.api.PipedApiClient
+import com.hikemusic.app.data.local.HikeMusicDatabase
+import com.hikemusic.app.data.local.entities.PlaybackStateEntity
+import com.hikemusic.app.data.local.entities.PlaylistEntity
+import com.hikemusic.app.data.local.entities.TrackEntity
+import com.hikemusic.app.model.Playlist
+import com.hikemusic.app.model.SpatialAudioSettings
+import com.hikemusic.app.model.SpatialPreset
+import com.hikemusic.app.model.Track
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+
+class MusicRepository(
+    private val context: Context,
+    private val apiClient: PipedApiClient = PipedApiClient(),
+    private val database: HikeMusicDatabase = HikeMusicDatabase.getDatabase(context),
+    private val gson: Gson = Gson()
+) {
+
+    companion object {
+        @Volatile
+        private var instance: MusicRepository? = null
+
+        fun getInstance(context: Context): MusicRepository {
+            return instance ?: synchronized(this) {
+                instance ?: MusicRepository(context.applicationContext).also { instance = it }
+            }
+        }
+    }
+
+    suspend fun getTrendingTracks(): List<Track> = withContext(Dispatchers.IO) {
+        val remote = apiClient.getTrending()
+        if (remote.isNotEmpty()) {
+            database.trackDao().insertTracks(remote.map { TrackEntity.fromTrack(it) })
+            remote
+        } else {
+            CuratedCatalog.TRENDING_INITIAL_TRACKS
+        }
+    }
+
+    suspend fun searchTracks(query: String): List<Track> = withContext(Dispatchers.IO) {
+        val results = apiClient.search(query)
+        if (results.isNotEmpty()) {
+            database.trackDao().insertTracks(results.map { TrackEntity.fromTrack(it) })
+            results
+        } else {
+            // Filter local and curated as fallback
+            val queryLower = query.lowercase()
+            CuratedCatalog.SPATIAL_EXPERIENCE_TRACKS.filter {
+                it.title.lowercase().contains(queryLower) || it.artist.lowercase().contains(queryLower)
+            }
+        }
+    }
+
+    suspend fun getQuerySuggestions(query: String): List<String> = withContext(Dispatchers.IO) {
+        apiClient.getSuggestions(query)
+    }
+
+    fun getCuratedPlaylists(): List<Playlist> {
+        return CuratedCatalog.CURATED_PLAYLISTS
+    }
+
+    fun getSpatialExperienceTracks(): List<Track> {
+        return CuratedCatalog.SPATIAL_EXPERIENCE_TRACKS
+    }
+
+    suspend fun resolveStreamUrl(track: Track): Track = withContext(Dispatchers.IO) {
+        // If track has a local file that exists, use it directly!
+        if (track.isDownloaded && !track.localFilePath.isNullOrBlank()) {
+            val localFile = java.io.File(track.localFilePath)
+            if (localFile.exists()) {
+                return@withContext track
+            }
+        }
+
+        // If track already has a valid remote stream URL
+        if (!track.streamUrl.isNullOrBlank() && track.streamUrl.startsWith("http")) {
+            return@withContext track
+        }
+
+        // Otherwise extract fresh high-bitrate stream from Piped API
+        val streamResult = apiClient.extractAudioStream(track.id)
+        if (streamResult != null) {
+            val updated = track.copy(
+                streamUrl = streamResult.url,
+                audioFormat = streamResult.format,
+                bitRate = streamResult.bitrate
+            )
+            database.trackDao().insertTrack(TrackEntity.fromTrack(updated))
+            return@withContext updated
+        }
+
+        track
+    }
+
+    fun getDownloadedTracksFlow(): Flow<List<Track>> {
+        return database.trackDao().getDownloadedTracks().map { list ->
+            list.map { it.toTrack() }
+        }
+    }
+
+    suspend fun savePlaybackState(
+        currentTrack: Track?,
+        positionMs: Long,
+        queue: List<Track>,
+        spatialSettings: SpatialAudioSettings
+    ) = withContext(Dispatchers.IO) {
+        val queueJson = gson.toJson(queue)
+        val entity = PlaybackStateEntity(
+            lastTrackId = currentTrack?.id,
+            positionMs = positionMs,
+            queueJson = queueJson,
+            spatialEnabled = spatialSettings.isEnabled,
+            spatialWidth = spatialSettings.soundstageWidth,
+            spatialPreset = spatialSettings.preset.name,
+            bassBoost = spatialSettings.bassBoostStrength
+        )
+        database.playbackStateDao().saveState(entity)
+        if (currentTrack != null) {
+            database.trackDao().insertTrack(TrackEntity.fromTrack(currentTrack))
+        }
+    }
+
+    suspend fun loadPlaybackState(): RestoredState? = withContext(Dispatchers.IO) {
+        val entity = database.playbackStateDao().getSavedState() ?: return@withContext null
+        val track = entity.lastTrackId?.let { database.trackDao().getTrackById(it)?.toTrack() }
+        val queueType = object : TypeToken<List<Track>>() {}.type
+        val queue: List<Track> = try {
+            gson.fromJson(entity.queueJson, queueType) ?: emptyList()
+        } catch (e: Exception) {
+            emptyList()
+        }
+        val preset = try {
+            SpatialPreset.valueOf(entity.spatialPreset)
+        } catch (e: Exception) {
+            SpatialPreset.DOLBY_EXPANSIVE
+        }
+
+        RestoredState(
+            track = track,
+            positionMs = entity.positionMs,
+            queue = queue,
+            spatialSettings = SpatialAudioSettings(
+                isEnabled = entity.spatialEnabled,
+                soundstageWidth = entity.spatialWidth,
+                preset = preset,
+                bassBoostStrength = entity.bassBoost
+            )
+        )
+    }
+
+    data class RestoredState(
+        val track: Track?,
+        val positionMs: Long,
+        val queue: List<Track>,
+        val spatialSettings: SpatialAudioSettings
+    )
+}

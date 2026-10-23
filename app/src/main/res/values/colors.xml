@@ -1,0 +1,6 @@
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="accent_cyan">#FF00E5FF</color>
+    <color name="accent_purple">#FF7C4DFF</color>
+</resources>
