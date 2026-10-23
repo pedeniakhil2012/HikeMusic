@@ -17,6 +17,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -31,6 +33,9 @@ import com.hikemusic.app.MainActivity
 import com.hikemusic.app.R
 import com.hikemusic.app.model.SpatialAudioSettings
 import com.hikemusic.app.model.SpatialPreset
+import okhttp3.ConnectionPool
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 
 @OptIn(UnstableApi::class)
 class HikeAudioService : MediaSessionService() {
@@ -60,33 +65,51 @@ class HikeAudioService : MediaSessionService() {
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
 
-        val httpDataSourceFactory = DefaultHttpDataSource.Factory()
-            .setUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
-            .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(15000)
-            .setReadTimeoutMs(20000)
-            .setKeepPostFor302Redirects(true)
-            .setDefaultRequestProperties(
-                mapOf(
-                    "Origin" to "https://www.youtube.com",
-                    "Referer" to "https://www.youtube.com/",
-                    "Accept" to "*/*",
-                    "Sec-Fetch-Mode" to "navigate"
-                )
-            )
+        // 1. Configure dedicated high-performance OkHttpClient for audio streaming
+        val streamingHttpClient = OkHttpClient.Builder()
+            .connectionPool(ConnectionPool(10, 5, TimeUnit.MINUTES))
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .addInterceptor { chain ->
+                val original = chain.request()
+                val requestBuilder = original.newBuilder()
+                    .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
+                    .header("Accept", "*/*")
+                    .header("Accept-Encoding", "identity") // Prevent premature gzip termination
+                    .header("Connection", "keep-alive")
+                    .header("Origin", "https://www.youtube.com")
+                    .header("Referer", "https://www.youtube.com/")
+                    .header("Sec-Fetch-Mode", "navigate")
+                chain.proceed(requestBuilder.build())
+            }
+            .build()
 
-        val dataSourceFactory = DefaultDataSource.Factory(this, httpDataSourceFactory)
-        val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
+        // 2. Wrap in OkHttpDataSource with cross-protocol redirect support
+        val okHttpDataSourceFactory = OkHttpDataSource.Factory(streamingHttpClient)
 
-        val loadControl = DefaultLoadControl.Builder()
+        // 3. Wrap in DefaultDataSource.Factory for file:/// and content:// support
+        val dataSourceFactory = DefaultDataSource.Factory(this, okHttpDataSourceFactory)
+
+        // 4. Configure MediaSource Factory with Constant Bitrate Seeking Enabled
+        val mediaSourceFactory = DefaultMediaSourceFactory(
+            dataSourceFactory,
+            DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
+        )
+
+        // Section 2.C: Aggressive LoadControl for long-form audio (> 1 minute)
+        val aggressiveLoadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                /* minBufferMs = */ 30_000,
-                /* maxBufferMs = */ 120_000,
-                /* bufferForPlaybackMs = */ 1_500,
+                /* minBufferMs = */ 15_000,          // 15 seconds forward buffer
+                /* maxBufferMs = */ 60_000,          // Keep 60 seconds buffered ahead
+                /* bufferForPlaybackMs = */ 2_000,   // Start playback after only 2s buffered
                 /* bufferForPlaybackAfterRebufferMs = */ 3_000
             )
             .setPrioritizeTimeOverSizeThresholds(true)
-            .setBackBuffer(30_000, true)
+            .setBackBuffer(
+                /* backBufferDurationMs = */ 30_000, // Retain 30s past audio for instant rewind
+                /* retainBackBufferFromKeyframe = */ true
+            )
             .build()
 
         val exoPlayer = ExoPlayer.Builder(this)
@@ -94,7 +117,7 @@ class HikeAudioService : MediaSessionService() {
             .setAudioAttributes(audioAttributes, /* handleAudioFocus = */ true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
-            .setLoadControl(loadControl)
+            .setLoadControl(aggressiveLoadControl)
             .setSeekBackIncrementMs(5000)
             .setSeekForwardIncrementMs(5000)
             .build()
@@ -150,8 +173,14 @@ class HikeAudioService : MediaSessionService() {
             .build()
 
         exoPlayer.addListener(object : Player.Listener {
+            private var lastReportedPosition = 0L
+
             override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_READY) {
+                if (playbackState == Player.STATE_BUFFERING) {
+                    val currentPos = exoPlayer.currentPosition
+                    Log.d("HikeAudio", "Buffering at position: ${currentPos}ms")
+                    lastReportedPosition = currentPos
+                } else if (playbackState == Player.STATE_READY) {
                     val sessionId = exoPlayer.audioSessionId
                     if (sessionId != C.AUDIO_SESSION_ID_UNSET && sessionId != 0) {
                         spatialAudioEngine?.attachToAudioSession(sessionId)
@@ -166,6 +195,22 @@ class HikeAudioService : MediaSessionService() {
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                val cause = error.cause
+                val isNetworkIssue = cause is androidx.media3.datasource.HttpDataSource.HttpDataSourceException ||
+                        error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+                        error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
+
+                if (isNetworkIssue) {
+                    Log.w("HikeAudio", "Network chunk stalled at ${lastReportedPosition}ms. Resuming connection...")
+                    val currentItem = exoPlayer.currentMediaItem
+                    if (currentItem != null) {
+                        // Re-prepare player at the exact paused timestamp without resetting the track
+                        exoPlayer.seekTo(lastReportedPosition)
+                        exoPlayer.prepare()
+                        exoPlayer.play()
+                        return
+                    }
+                }
                 Log.e("HikeAudioService", "ExoPlayer playback error: ${error.errorCodeName} (${error.errorCode})", error)
             }
         })

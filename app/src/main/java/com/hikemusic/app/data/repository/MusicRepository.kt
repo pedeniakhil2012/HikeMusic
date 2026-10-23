@@ -138,8 +138,9 @@ class MusicRepository(
         // Extract fresh direct high-bitrate stream from InnerTube / YouTube API using exact track.id
         val streamResult = apiClient.extractAudioStream(track.id)
         if (streamResult != null && streamResult.url.isNotBlank()) {
+            val unthrottledUrl = com.hikemusic.app.util.YouTubeCipherDeobfuscator.resolveNParameter(streamResult.url)
             val updated = track.copy(
-                streamUrl = streamResult.url,
+                streamUrl = unthrottledUrl,
                 audioFormat = streamResult.format,
                 bitRate = streamResult.bitrate
             )

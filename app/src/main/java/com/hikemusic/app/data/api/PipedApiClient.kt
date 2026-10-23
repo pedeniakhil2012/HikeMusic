@@ -530,10 +530,10 @@ class PipedApiClient(
      */
     private suspend fun extractInnerTubeAudioStream(videoId: String): AudioStreamResult? = withContext(Dispatchers.IO) {
         val clientConfigs = listOf(
-            Triple("WEB_REMIX", "1.20240401.01.00", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"),
-            Triple("ANDROID", "20.10.38", "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip"),
+            Triple("ANDROID", "19.29.1", "com.google.android.youtube/19.29.1 (Linux; U; Android 14) gzip"),
             Triple("ANDROID_MUSIC", "6.42.52", "com.google.android.apps.youtube.music/6.42.52 (Linux; U; Android 14) gzip"),
-            Triple("IOS", "19.29.1", "com.google.ios.youtube/19.29.1 (iPhone14,5; U; CPU iOS 17_5_1 like Mac OS X)")
+            Triple("IOS", "19.29.1", "com.google.ios.youtube/19.29.1 (iPhone14,5; U; CPU iOS 17_5_1 like Mac OS X)"),
+            Triple("WEB_REMIX", "1.20240401.01.00", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
         )
 
         for ((clientName, clientVersion, userAgent) in clientConfigs) {
@@ -607,8 +607,9 @@ class PipedApiClient(
                             if (score > highestScore) {
                                 highestScore = score
                                 val badge = if (isOpus) "OPUS ${bitrate / 1000}k" else "AAC ${bitrate / 1000}k"
+                                val unthrottledUrl = com.hikemusic.app.util.YouTubeCipherDeobfuscator.resolveNParameter(streamUrl)
                                 bestStream = AudioStreamResult(
-                                    url = streamUrl,
+                                    url = unthrottledUrl,
                                     format = badge,
                                     bitrate = bitrate,
                                     mimeType = mimeType
@@ -619,6 +620,18 @@ class PipedApiClient(
                         if (bestStream != null) {
                             Log.i(TAG, "Direct InnerTube stream resolved for $videoId: ${bestStream.format}")
                             return@withContext bestStream
+                        }
+
+                        // Fallback to HLS segmented manifest if adaptive formats are unavailable
+                        val hlsManifestUrl = streamingData.get("hlsManifestUrl")?.asString
+                        if (hlsManifestUrl != null && hlsManifestUrl.isNotBlank()) {
+                            Log.i(TAG, "Direct InnerTube HLS segmented stream resolved for $videoId")
+                            return@withContext AudioStreamResult(
+                                url = hlsManifestUrl,
+                                format = "HLS AUTO",
+                                bitrate = 160000,
+                                mimeType = "application/x-mpegURL"
+                            )
                         }
                     }
                 }
@@ -667,8 +680,9 @@ class PipedApiClient(
                                 if (score > highestBitrate) {
                                     highestBitrate = score
                                     val badge = if (isOpus) "OPUS ${bitrate / 1000}k" else "AAC ${bitrate / 1000}k"
+                                    val unthrottledUrl = com.hikemusic.app.util.YouTubeCipherDeobfuscator.resolveNParameter(streamUrl)
                                     bestStream = AudioStreamResult(
-                                        url = streamUrl,
+                                        url = unthrottledUrl,
                                         format = badge,
                                         bitrate = bitrate,
                                         mimeType = mimeType
@@ -679,6 +693,18 @@ class PipedApiClient(
                             if (bestStream != null) {
                                 Log.i(TAG, "Piped stream resolved for $videoId: ${bestStream.format}")
                                 return@withContext bestStream
+                            }
+
+                            // If progressive streams were throttled or unavailable, check HLS
+                            val hlsUrl = root.get("hls")?.asString
+                            if (hlsUrl != null && hlsUrl.isNotBlank()) {
+                                Log.i(TAG, "Piped HLS stream resolved for $videoId")
+                                return@withContext AudioStreamResult(
+                                    url = hlsUrl,
+                                    format = "HLS AUTO",
+                                    bitrate = 160000,
+                                    mimeType = "application/x-mpegURL"
+                                )
                             }
                         }
                     }
@@ -710,8 +736,9 @@ class PipedApiClient(
                                     val streamUrl = formatObj.get("url")?.asString.orEmpty()
                                     val bitrate = formatObj.get("bitrate")?.asInt ?: 128000
                                     if (streamUrl.isNotBlank()) {
+                                        val unthrottledUrl = com.hikemusic.app.util.YouTubeCipherDeobfuscator.resolveNParameter(streamUrl)
                                         return@withContext AudioStreamResult(
-                                            url = streamUrl,
+                                            url = unthrottledUrl,
                                             format = "AAC ${bitrate / 1000}k",
                                             bitrate = bitrate,
                                             mimeType = type

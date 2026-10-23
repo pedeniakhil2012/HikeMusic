@@ -371,13 +371,55 @@ class AudioPlayerManager(private val context: Context) {
     private fun startProgressTracker() {
         progressTrackerJob?.cancel()
         progressTrackerJob = scope.launch {
+            var consecutiveBufferingTicks = 0
             while (isActive) {
                 controller?.let { c ->
-                    _playbackPosition.value = c.currentPosition.coerceAtLeast(0L)
+                    val pos = c.currentPosition.coerceAtLeast(0L)
+                    _playbackPosition.value = pos
                     val dur = c.duration
                     if (dur > 0L) {
                         _duration.value = dur
                     }
+
+                    if (c.playbackState == Player.STATE_BUFFERING) {
+                        consecutiveBufferingTicks++
+                        // If buffering locks up continuously for > 4.4 seconds (22 ticks * 200ms) on long audio
+                        if (consecutiveBufferingTicks == 22) {
+                            Log.w("HikeAudio", "Network chunk stalled at ${pos}ms. Resuming connection...")
+                            try {
+                                c.seekTo(pos)
+                                c.prepare()
+                                c.play()
+                            } catch (e: Exception) {
+                                Log.w("HikeAudio", "Immediate seek-resume failed: ${e.message}")
+                            }
+                        } else if (consecutiveBufferingTicks == 35) {
+                            // If still stuck at 7 seconds, refresh unthrottled stream token from API
+                            val current = _currentTrack.value
+                            if (current != null && !current.isDownloaded) {
+                                Log.w("HikeAudio", "Persistent buffering stall at ${pos}ms. Refreshing unthrottled stream...")
+                                scope.launch {
+                                    try {
+                                        val refreshed = com.hikemusic.app.data.repository.MusicRepository.getInstance(context)
+                                            .resolveStreamUrl(current, forceRefresh = true)
+                                        if (refreshed.playbackUri.isNotBlank()) {
+                                            _currentTrack.value = refreshed
+                                            val mediaItem = buildMediaItem(refreshed)
+                                            c.setMediaItem(mediaItem, pos)
+                                            c.prepare()
+                                            c.play()
+                                            Log.i("HikeAudio", "Unthrottled stream re-established at ${pos}ms")
+                                        }
+                                    } catch (e: Exception) {
+                                        Log.e("HikeAudio", "Stream re-establishment failed", e)
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        consecutiveBufferingTicks = 0
+                    }
+                    Unit
                 }
                 delay(200)
             }
@@ -390,6 +432,8 @@ class AudioPlayerManager(private val context: Context) {
     }
 
     private inner class PlayerEventListener : Player.Listener {
+        private var lastReportedPosition = 0L
+
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _isPlaying.value = isPlaying
             if (isPlaying) {
@@ -401,7 +445,11 @@ class AudioPlayerManager(private val context: Context) {
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             _isBuffering.value = (playbackState == Player.STATE_BUFFERING)
-            if (playbackState == Player.STATE_ENDED) {
+            if (playbackState == Player.STATE_BUFFERING) {
+                val currentPos = controller?.currentPosition ?: _playbackPosition.value
+                Log.d("HikeAudio", "Buffering at position: ${currentPos}ms")
+                lastReportedPosition = currentPos
+            } else if (playbackState == Player.STATE_ENDED) {
                 next()
             }
         }
@@ -409,43 +457,49 @@ class AudioPlayerManager(private val context: Context) {
         override fun onPlayerError(error: PlaybackException) {
             Log.e(TAG, "MediaController playback error: ${error.errorCodeName} (${error.errorCode})", error)
 
-            // Detect HTTP 403 Forbidden or IO network errors caused by YouTube chunk throttling
-            var isHttp403 = false
-            var cause: Throwable? = error
-            while (cause != null) {
-                if (cause is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException && cause.responseCode == 403) {
-                    isHttp403 = true
-                    break
-                }
-                if (cause.message?.contains("403") == true) {
-                    isHttp403 = true
-                    break
-                }
-                cause = cause.cause
-            }
+            // Detect HTTP 403 Forbidden, IO network errors, or throttled connection drop
+            val cause = error.cause
+            val isNetworkIssue = cause is androidx.media3.datasource.HttpDataSource.HttpDataSourceException ||
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
+                    (cause is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException && cause.responseCode == 403) ||
+                    cause?.message?.contains("403") == true
 
-            if (isHttp403 || error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS) {
+            if (isNetworkIssue) {
+                val resumePos = if (lastReportedPosition > 0L) lastReportedPosition else _playbackPosition.value
+                Log.w("HikeAudio", "Network chunk stalled at ${resumePos}ms. Resuming connection...")
                 val current = _currentTrack.value
-                val resumePositionMs = _playbackPosition.value
+                val ctrl = controller
+
+                if (ctrl != null) {
+                    try {
+                        ctrl.seekTo(resumePos)
+                        ctrl.prepare()
+                        ctrl.play()
+                    } catch (e: Exception) {
+                        Log.w("HikeAudio", "Fast resume failed: ${e.message}")
+                    }
+                }
+
                 if (current != null && !current.isDownloaded) {
-                    Log.i(TAG, "Attempting automatic stream refresh recovery for ${current.id} at ${resumePositionMs}ms")
+                    Log.i(TAG, "Attempting automatic stream refresh recovery for ${current.id} at ${resumePos}ms")
                     _isBuffering.value = true
                     scope.launch {
                         try {
                             val refreshed = com.hikemusic.app.data.repository.MusicRepository.getInstance(context)
                                 .resolveStreamUrl(current, forceRefresh = true)
                             if (refreshed.playbackUri.isNotBlank()) {
-                                val ctrl = getController() ?: return@launch
+                                val c = getController() ?: return@launch
                                 _currentTrack.value = refreshed
                                 val mediaItem = buildMediaItem(refreshed)
-                                ctrl.setMediaItem(mediaItem, resumePositionMs)
-                                ctrl.prepare()
-                                ctrl.play()
-                                Log.i(TAG, "Successfully refreshed YouTube stream after 403 at ${resumePositionMs}ms")
+                                c.setMediaItem(mediaItem, resumePos)
+                                c.prepare()
+                                c.play()
+                                Log.i("HikeAudio", "Successfully refreshed YouTube stream after chunk stall at ${resumePos}ms")
                                 return@launch
                             }
                         } catch (e: Exception) {
-                            Log.e(TAG, "403 stream recovery failed: ${e.message}", e)
+                            Log.e(TAG, "Chunk stall stream recovery failed: ${e.message}", e)
                         }
                         _isPlaying.value = false
                         _isBuffering.value = false
