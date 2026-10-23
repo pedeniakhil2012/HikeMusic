@@ -17,14 +17,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDone
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Logout
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -52,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.imageLoader
+import com.hikemusic.app.auth.UserSessionManager
+import com.hikemusic.app.data.api.YouTubeAccountFetcher
 import com.hikemusic.app.data.repository.AuthRepository
 import com.hikemusic.app.model.UserSession
 import com.hikemusic.app.ui.theme.FrostSilver
@@ -67,7 +66,7 @@ import com.hikemusic.app.ui.theme.LiquidSurfaceDark
 import com.hikemusic.app.ui.theme.TextPureWhite
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, coil.annotation.ExperimentalCoilApi::class)
 @Composable
 fun AccountProfileBottomSheet(
     session: UserSession,
@@ -79,11 +78,6 @@ fun AccountProfileBottomSheet(
     val context = LocalContext.current
 
     var showWebLogin by remember { mutableStateOf(false) }
-    var showCustomProfileInput by remember { mutableStateOf(false) }
-    var customName by remember { mutableStateOf(session.displayName.takeIf { it != "Guest User" } ?: "") }
-    var customEmail by remember { mutableStateOf(session.email ?: "") }
-    var customAvatar by remember { mutableStateOf(session.avatarUrl ?: "") }
-
     var showCookieInput by remember { mutableStateOf(false) }
     var cookieString by remember { mutableStateOf("") }
     var isBusy by remember { mutableStateOf(false) }
@@ -99,33 +93,22 @@ fun AccountProfileBottomSheet(
         )
     }
 
-    fun handleDirectGoogleConnect(
-        name: String = "Google Music User",
-        email: String = "user@gmail.com",
-        avatar: String = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&q=80"
-    ) {
-        isBusy = true
-        scope.launch {
-            // Invalidate Coil cache if avatar changes
-            if (!session.avatarUrl.isNullOrBlank()) {
-                context.imageLoader.diskCache?.remove(session.avatarUrl)
-                context.imageLoader.memoryCache?.remove(coil.memory.MemoryCache.Key(session.avatarUrl))
-            }
-            authRepository.connectGoogle(
-                displayName = name.ifBlank { "Google Music User" },
-                email = email.ifBlank { "user@gmail.com" },
-                avatarUrl = avatar.ifBlank { "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&q=80" }
-            )
-            isBusy = false
-            onDismiss()
-        }
-    }
-
     fun handleCookieConnect() {
         if (cookieString.isBlank()) return
         isBusy = true
         scope.launch {
-            authRepository.connectWithCookie(cookieString)
+            // Intercept InnerTube account details from pasted cookie
+            val profile = YouTubeAccountFetcher.fetchAccountProfile(cookieString)
+            val displayName = profile?.displayName ?: "Google Account"
+            val avatarUrl = profile?.avatarUrl
+            val email = profile?.emailOrHandle ?: "Google Account Connected"
+
+            UserSessionManager.getInstance(context).saveSession(
+                displayName = displayName,
+                avatarUrl = avatarUrl,
+                email = email,
+                cookie = cookieString
+            )
             isBusy = false
             onDismiss()
         }
@@ -138,7 +121,7 @@ fun AccountProfileBottomSheet(
                 context.imageLoader.diskCache?.remove(session.avatarUrl)
                 context.imageLoader.memoryCache?.remove(coil.memory.MemoryCache.Key(session.avatarUrl))
             }
-            authRepository.logout()
+            UserSessionManager.getInstance(context).clearSession()
             isBusy = false
             onDismiss()
         }
@@ -188,7 +171,7 @@ fun AccountProfileBottomSheet(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // Profile Header Card (Liquid Glass Style)
+            // Profile Header Card (Liquid Glass Style with Real Avatar)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -264,7 +247,7 @@ fun AccountProfileBottomSheet(
                                     )
                                     Spacer(modifier = Modifier.width(5.dp))
                                     Text(
-                                        text = "Synced with Google Cloud",
+                                        text = "Google Account Authenticated",
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color(0xFF34A853)
@@ -332,16 +315,15 @@ fun AccountProfileBottomSheet(
             Spacer(modifier = Modifier.height(16.dp))
 
             if (!session.isLoggedIn) {
-                // Connect Options
+                // Real Google Account Web Authentication Flow (InnerTune / RiMusic Standard)
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    // Google / YouTube Web Login Button (Auto Cookie Capture)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFFE50914))
+                            .background(Color(0xFF4285F4))
                             .clickable(enabled = !isBusy) { showWebLogin = true }
-                            .padding(vertical = 13.dp),
+                            .padding(vertical = 14.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -349,163 +331,39 @@ fun AccountProfileBottomSheet(
                                 imageVector = Icons.Rounded.Language,
                                 contentDescription = null,
                                 tint = Color.White,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = "Sign In with Google / YouTube (Web)",
-                                fontSize = 13.sp,
+                                text = "Sign In with Google Account",
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
                         }
                     }
 
-                    // Direct Google Connect 1-Tap
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFF4285F4))
-                            .clickable(enabled = !isBusy) { handleDirectGoogleConnect() }
-                            .padding(vertical = 13.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (isBusy) {
-                            CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                        } else {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(18.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.White),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text("G", color = Color(0xFF4285F4), fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
-                                }
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = "1-Tap Quick Connect",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                            }
-                        }
-                    }
-
-                    // Custom Profile / Advanced Toggle
+                    // Advanced: Cookie Token Session Capture
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
                             .background(LiquidSurfaceDark)
                             .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(16.dp))
-                            .clickable { showCustomProfileInput = !showCustomProfileInput }
+                            .clickable { showCookieInput = !showCookieInput }
                             .padding(vertical = 12.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = if (showCustomProfileInput) "Hide Custom Details" else "Customize Name & Avatar Directly",
+                            text = if (showCookieInput) "Hide Cookie Input" else "Advanced: Import YouTube Music Session Cookie",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = FrostSilver
                         )
                     }
 
-                    AnimatedVisibility(visible = showCustomProfileInput) {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(LiquidSurfaceDark)
-                                .border(1.dp, LiquidBorderSubtle, RoundedCornerShape(14.dp))
-                                .padding(12.dp)
-                        ) {
-                            OutlinedTextField(
-                                value = customName,
-                                onValueChange = { customName = it },
-                                label = { Text("Display Name", fontSize = 11.sp, color = LiquidDurationText) },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedTextColor = FrostWhite,
-                                    unfocusedTextColor = FrostSilver,
-                                    focusedBorderColor = LiquidAccentCyan,
-                                    unfocusedBorderColor = LiquidBorderSubtle
-                                ),
-                                singleLine = true
-                            )
-
-                            OutlinedTextField(
-                                value = customEmail,
-                                onValueChange = { customEmail = it },
-                                label = { Text("Gmail Address", fontSize = 11.sp, color = LiquidDurationText) },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedTextColor = FrostWhite,
-                                    unfocusedTextColor = FrostSilver,
-                                    focusedBorderColor = LiquidAccentCyan,
-                                    unfocusedBorderColor = LiquidBorderSubtle
-                                ),
-                                singleLine = true
-                            )
-
-                            OutlinedTextField(
-                                value = customAvatar,
-                                onValueChange = { customAvatar = it },
-                                label = { Text("Profile Picture (URL)", fontSize = 11.sp, color = LiquidDurationText) },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedTextColor = FrostWhite,
-                                    unfocusedTextColor = FrostSilver,
-                                    focusedBorderColor = LiquidAccentCyan,
-                                    unfocusedBorderColor = LiquidBorderSubtle
-                                ),
-                                singleLine = true
-                            )
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(LiquidAccentGlow)
-                                    .clickable(enabled = !isBusy) {
-                                        handleDirectGoogleConnect(
-                                            name = customName,
-                                            email = customEmail,
-                                            avatar = customAvatar
-                                        )
-                                    }
-                                    .padding(vertical = 10.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("Save & Connect Account", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = FrostWhite)
-                            }
-                        }
-                    }
-
-                    // Cookie Login Toggle
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color.Transparent)
-                            .clickable { showCookieInput = !showCookieInput }
-                            .padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = if (showCookieInput) "Hide Cookie Input" else "Advanced: Connect with Cookie Token",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Normal,
-                            color = Color(0xFF8E8E93)
-                        )
-                    }
-
                     AnimatedVisibility(visible = showCookieInput) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
                                 value = cookieString,
                                 onValueChange = { cookieString = it },
@@ -533,101 +391,18 @@ fun AccountProfileBottomSheet(
                                     .padding(vertical = 11.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("Submit Cookie Session", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = FrostWhite)
+                                if (isBusy) {
+                                    CircularProgressIndicator(color = FrostWhite, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                                } else {
+                                    Text("Authenticate Session Cookie", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = FrostWhite)
+                                }
                             }
                         }
                     }
                 }
             } else {
-                // Logged In Options: Account Switcher / Edit DP / Logout
+                // Logged In: Safe Disconnect / Logout Option (Preserves local downloads!)
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    // Switch / Edit Profile Button
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(LiquidSurfaceDark)
-                            .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(16.dp))
-                            .clickable { showCustomProfileInput = !showCustomProfileInput }
-                            .padding(vertical = 12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.Edit,
-                                contentDescription = "Edit Profile",
-                                tint = LiquidAccentCyan,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = if (showCustomProfileInput) "Close Editor" else "Update Display Name & Picture",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = FrostSilver
-                            )
-                        }
-                    }
-
-                    AnimatedVisibility(visible = showCustomProfileInput) {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(LiquidSurfaceDark)
-                                .border(1.dp, LiquidBorderSubtle, RoundedCornerShape(14.dp))
-                                .padding(12.dp)
-                        ) {
-                            OutlinedTextField(
-                                value = customName,
-                                onValueChange = { customName = it },
-                                label = { Text("Display Name", fontSize = 11.sp, color = LiquidDurationText) },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedTextColor = FrostWhite,
-                                    unfocusedTextColor = FrostSilver,
-                                    focusedBorderColor = LiquidAccentCyan,
-                                    unfocusedBorderColor = LiquidBorderSubtle
-                                ),
-                                singleLine = true
-                            )
-
-                            OutlinedTextField(
-                                value = customAvatar,
-                                onValueChange = { customAvatar = it },
-                                label = { Text("Profile Picture (URL)", fontSize = 11.sp, color = LiquidDurationText) },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedTextColor = FrostWhite,
-                                    unfocusedTextColor = FrostSilver,
-                                    focusedBorderColor = LiquidAccentCyan,
-                                    unfocusedBorderColor = LiquidBorderSubtle
-                                ),
-                                singleLine = true
-                            )
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(LiquidAccentGlow)
-                                    .clickable(enabled = !isBusy) {
-                                        handleDirectGoogleConnect(
-                                            name = customName,
-                                            email = session.email ?: "user@gmail.com",
-                                            avatar = customAvatar
-                                        )
-                                    }
-                                    .padding(vertical = 10.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("Save Changes & Refresh Avatar", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = FrostWhite)
-                            }
-                        }
-                    }
-
-                    // One-tap Disconnect / Logout Option (Preserves local downloads!)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -643,14 +418,14 @@ fun AccountProfileBottomSheet(
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Logout,
+                                    imageVector = Icons.AutoMirrored.Rounded.Logout,
                                     contentDescription = "Logout",
                                     tint = Color(0xFFF87171),
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Disconnect & Switch to Guest Mode",
+                                    text = "Sign Out & Switch to Guest Mode",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFFF87171)

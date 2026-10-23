@@ -315,9 +315,17 @@ class PipedApiClient(
     }
 
     suspend fun getPlaylist(playlistId: String): Playlist? = withContext(Dispatchers.IO) {
-        val cleanId = playlistId.substringAfter("list=").substringBefore("&").trim()
+        val cleanId = com.hikemusic.app.util.YouTubeUrlParser.extractPlaylistId(playlistId)
+            ?: playlistId.substringAfter("list=").substringBefore("&").trim()
         if (cleanId.isBlank()) return@withContext null
 
+        // 1. Primary: Try direct InnerTube browse
+        val innerTubePlaylist = fetchPlaylistViaInnerTube(cleanId)
+        if (innerTubePlaylist != null && innerTubePlaylist.tracks.isNotEmpty()) {
+            return@withContext innerTubePlaylist
+        }
+
+        // 2. Secondary: Fallback to Piped instances
         for (attempt in PIPED_INSTANCES.indices) {
             val url = "$currentBaseUrl/playlists/$cleanId"
             try {
@@ -374,6 +382,92 @@ class PipedApiClient(
             }
         }
         null
+    }
+
+    private fun fetchPlaylistViaInnerTube(playlistId: String): Playlist? {
+        try {
+            val browseId = if (playlistId.startsWith("VL")) playlistId else "VL$playlistId"
+            val url = "https://www.youtube.com/youtubei/v1/browse"
+            val payload = JsonObject().apply {
+                val contextObj = JsonObject().apply {
+                    val clientObj = JsonObject().apply {
+                        addProperty("clientName", "WEB")
+                        addProperty("clientVersion", "2.20240101.00.00")
+                        addProperty("hl", "en")
+                    }
+                    add("client", clientObj)
+                }
+                add("context", contextObj)
+                addProperty("browseId", browseId)
+            }
+            val requestBody = payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+            val request = Request.Builder()
+                .url(url)
+                .post(requestBody)
+                .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+                .header("Origin", "https://www.youtube.com")
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (response.isSuccessful) {
+                    val body = response.body?.string().orEmpty()
+                    val root = gson.fromJson(body, JsonObject::class.java)
+                    val header = root.getAsJsonObject("header")
+                    val name = header?.getAsJsonObject("playlistHeaderRenderer")
+                        ?.getAsJsonObject("title")?.get("simpleText")?.asString
+                        ?: "YouTube Playlist"
+
+                    val tracks = mutableListOf<Track>()
+                    val contents = root.getAsJsonObject("contents")
+                        ?.getAsJsonObject("twoColumnBrowseResultsRenderer")
+                        ?.getAsJsonArray("tabs")?.get(0)?.asJsonObject
+                        ?.getAsJsonObject("tabRenderer")?.getAsJsonObject("content")
+                        ?.getAsJsonObject("sectionListRenderer")?.getAsJsonArray("contents")
+                        ?.get(0)?.asJsonObject?.getAsJsonObject("itemSectionRenderer")
+                        ?.getAsJsonArray("contents")?.get(0)?.asJsonObject
+                        ?.getAsJsonObject("playlistVideoListRenderer")
+                        ?.getAsJsonArray("contents")
+
+                    if (contents != null) {
+                        for (item in contents) {
+                            val vr = item.asJsonObject.getAsJsonObject("playlistVideoRenderer") ?: continue
+                            val videoId = vr.get("videoId")?.asString ?: continue
+                            val title = vr.getAsJsonObject("title")?.getAsJsonArray("runs")?.get(0)?.asJsonObject?.get("text")?.asString ?: "Unknown Track"
+                            val artist = vr.getAsJsonObject("shortBylineText")?.getAsJsonArray("runs")?.get(0)?.asJsonObject?.get("text")?.asString ?: "YouTube Music"
+                            val durationText = vr.getAsJsonObject("lengthText")?.get("simpleText")?.asString ?: "3:30"
+                            val durationMs = parseDurationTextToMs(durationText)
+                            val thumb = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
+
+                            tracks.add(
+                                Track(
+                                    id = videoId,
+                                    title = title,
+                                    artist = artist,
+                                    album = name,
+                                    durationMs = durationMs,
+                                    artworkUrl = thumb,
+                                    audioFormat = "OPUS 160k",
+                                    bitRate = 160000
+                                )
+                            )
+                        }
+                    }
+                    if (tracks.isNotEmpty()) {
+                        return Playlist(
+                            id = playlistId,
+                            title = name,
+                            description = "Imported from YouTube",
+                            coverUrl = tracks.firstOrNull()?.artworkUrl ?: "",
+                            trackCount = tracks.size,
+                            tracks = tracks
+                        )
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Direct InnerTube playlist fetch failed: ${e.message}")
+        }
+        return null
     }
 
     suspend fun getTrending(): List<Track> = withContext(Dispatchers.IO) {
@@ -522,4 +616,6 @@ class PipedApiClient(
 
         null
     }
+
+    suspend fun getDirectStreamUrl(videoId: String): AudioStreamResult? = extractAudioStream(videoId)
 }

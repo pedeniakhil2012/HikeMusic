@@ -79,7 +79,7 @@ class MusicRepository(
      */
     suspend fun importYouTubePlaylist(urlOrId: String): Result<Playlist> = withContext(Dispatchers.IO) {
         try {
-            val cleanId = com.hikemusic.app.util.PlaylistParser.extractPlaylistId(urlOrId)
+            val cleanId = com.hikemusic.app.util.YouTubeUrlParser.extractPlaylistId(urlOrId)
                 ?: return@withContext Result.failure(IllegalArgumentException("Invalid YouTube playlist link or ID"))
 
             val remotePlaylist = apiClient.getPlaylist(cleanId)

@@ -11,15 +11,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,10 +39,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.hikemusic.app.auth.UserSessionManager
+import com.hikemusic.app.data.api.YouTubeAccountFetcher
 import com.hikemusic.app.data.repository.AuthRepository
 import com.hikemusic.app.ui.theme.FrostSilver
 import com.hikemusic.app.ui.theme.LiquidAccentCyan
@@ -60,7 +65,11 @@ fun YouTubeWebLoginSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
     var isLoading by remember { mutableStateOf(true) }
+    var statusText by remember { mutableStateOf("Sign In to YouTube / Google Account") }
+    var isAuthenticating by remember { mutableStateOf(false) }
     var webViewInstance by remember { mutableStateOf<WebView?>(null) }
     var captured by remember { mutableStateOf(false) }
 
@@ -73,8 +82,7 @@ fun YouTubeWebLoginSheet(
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.88f)
+                .fillMaxSize()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
             // Header
@@ -85,19 +93,27 @@ fun YouTubeWebLoginSheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Sign In with Google / YouTube",
+                        text = statusText,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = TextPureWhite
                     )
                     Text(
-                        text = "Login to YouTube Music. HikeMusic will securely sync your session.",
+                        text = if (isAuthenticating) "Fetching official Google account name & avatar..." else "HikeMusic will extract your real account details securely.",
                         fontSize = 11.sp,
                         color = LiquidDurationText
                     )
                 }
 
-                Row {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (isAuthenticating) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = LiquidAccentCyan,
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
                     IconButton(onClick = { webViewInstance?.reload() }) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
@@ -159,17 +175,51 @@ fun YouTubeWebLoginSheet(
 
                                 private fun checkCookies(url: String?) {
                                     if (captured) return
-                                    val cookie = CookieManager.getInstance().getCookie(url ?: "https://music.youtube.com")
-                                    if (cookie != null && (cookie.contains("LOGIN_INFO") || cookie.contains("SAPISID") || cookie.contains("SSID"))) {
+                                    val cookieManager = CookieManager.getInstance()
+                                    val youtubeCookie = cookieManager.getCookie("https://youtube.com") ?: ""
+                                    val musicCookie = cookieManager.getCookie("https://music.youtube.com") ?: ""
+                                    val currentCookie = url?.let { cookieManager.getCookie(it) } ?: ""
+
+                                    val combinedCookies = listOf(youtubeCookie, musicCookie, currentCookie)
+                                        .filter { it.isNotBlank() }
+                                        .joinToString("; ")
+
+                                    val hasSapisid = combinedCookies.contains("SAPISID") || combinedCookies.contains("__Secure-3PAPISID")
+                                    val hasLoginInfo = combinedCookies.contains("LOGIN_INFO") || combinedCookies.contains("SSID")
+
+                                    if (hasSapisid && hasLoginInfo) {
                                         captured = true
+                                        isAuthenticating = true
+                                        statusText = "Syncing Google Account..."
+
                                         scope.launch {
-                                            authRepository.connectWithCookie(cookie, "Google Account")
+                                            // Call YouTube InnerTube API endpoint to fetch actual Google name & profile picture
+                                            val profile = YouTubeAccountFetcher.fetchAccountProfile(combinedCookies)
+                                            val displayName = profile?.displayName ?: "Google Account"
+                                            val avatarUrl = profile?.avatarUrl
+                                            val email = profile?.emailOrHandle ?: "Google Account Connected"
+
+                                            // Save into UserSessionManager and AuthRepository
+                                            UserSessionManager.getInstance(context).saveSession(
+                                                displayName = displayName,
+                                                avatarUrl = avatarUrl,
+                                                email = email,
+                                                cookie = combinedCookies
+                                            )
+                                            authRepository.connectWithCookie(
+                                                cookieString = combinedCookies,
+                                                displayName = displayName,
+                                                avatarUrl = avatarUrl,
+                                                email = email
+                                            )
+
                                             onSuccess()
                                         }
                                     }
                                 }
                             }
-                            loadUrl("https://music.youtube.com")
+                            // 1. Open a secure full-screen WebView loading https://accounts.google.com/ServiceLogin?service=youtube
+                            loadUrl("https://accounts.google.com/ServiceLogin?service=youtube")
                         }
                     }
                 )

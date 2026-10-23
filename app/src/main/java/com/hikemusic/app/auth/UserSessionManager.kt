@@ -1,0 +1,50 @@
+package com.hikemusic.app.auth
+
+import android.content.Context
+import com.hikemusic.app.data.repository.AuthRepository
+import com.hikemusic.app.model.UserSession
+import kotlinx.coroutines.flow.StateFlow
+
+class UserSessionManager private constructor(private val context: Context) {
+
+    private val authRepository: AuthRepository = AuthRepository.getInstance(context)
+
+    val session: StateFlow<UserSession> = authRepository.session
+
+    suspend fun saveSession(
+        displayName: String,
+        avatarUrl: String?,
+        email: String? = null,
+        cookie: String? = null
+    ) {
+        if (!cookie.isNullOrBlank()) {
+            authRepository.connectWithCookie(
+                cookieString = cookie,
+                displayName = displayName,
+                avatarUrl = avatarUrl,
+                email = email
+            )
+        } else {
+            authRepository.connectGoogle(
+                displayName = displayName,
+                email = email ?: "user@gmail.com",
+                avatarUrl = avatarUrl
+            )
+        }
+    }
+
+    suspend fun clearSession() {
+        authRepository.logout()
+    }
+
+    companion object {
+        @Volatile
+        private var instance: UserSessionManager? = null
+
+        fun getInstance(context: Context): UserSessionManager {
+            return instance ?: synchronized(this) {
+                instance ?: UserSessionManager(context.applicationContext).also { instance = it }
+            }
+        }
+    }
+}

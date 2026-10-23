@@ -52,10 +52,10 @@ class AuthRepository(context: Context) {
     }
 
     suspend fun connectGoogle(
-        displayName: String = "Google Music User",
+        displayName: String = "Google User",
         email: String = "user@gmail.com",
         avatarUrl: String? = null,
-        token: String? = "oauth_token_hike_mock"
+        token: String? = null
     ): Result<UserSession> = withContext(Dispatchers.IO) {
         try {
             val updated = UserSession(
@@ -63,7 +63,7 @@ class AuthRepository(context: Context) {
                 userId = "google_${email.hashCode()}",
                 displayName = displayName,
                 email = email,
-                avatarUrl = avatarUrl ?: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&q=80",
+                avatarUrl = avatarUrl?.takeIf { it.isNotBlank() },
                 oauthToken = token,
                 isGoogleConnected = true
             )
@@ -76,7 +76,9 @@ class AuthRepository(context: Context) {
 
     suspend fun connectWithCookie(
         cookieString: String,
-        displayName: String = "Connected Account"
+        displayName: String = "Google Account",
+        avatarUrl: String? = null,
+        email: String? = "Google Account Connected"
     ): Result<UserSession> = withContext(Dispatchers.IO) {
         try {
             if (cookieString.isBlank()) {
@@ -86,8 +88,8 @@ class AuthRepository(context: Context) {
                 isLoggedIn = true,
                 userId = "yt_${cookieString.hashCode()}",
                 displayName = displayName,
-                email = "Synced via YouTube Cookie",
-                avatarUrl = "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&q=80",
+                email = email,
+                avatarUrl = avatarUrl?.takeIf { it.isNotBlank() },
                 authCookie = cookieString,
                 isGoogleConnected = true
             )

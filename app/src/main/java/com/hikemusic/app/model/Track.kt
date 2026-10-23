@@ -15,6 +15,9 @@ data class Track(
     val audioFormat: String = "OPUS 160kbps",
     val bitRate: Int = 160000
 ) : Serializable {
+    val videoId: String
+        get() = id
+
     val durationFormatted: String
         get() {
             val totalSeconds = durationMs / 1000

@@ -150,6 +150,10 @@ class AudioPlayerManager(private val context: Context) {
                 return@launch
             }
 
+            // Immediately stop and clear any existing media item to prevent cross-track bleeds
+            ctrl.stop()
+            ctrl.clearMediaItems()
+
             // Direct Video ID Resolution & Dynamic Stream URLs:
             val playableTrack = if (track.isDownloaded && !track.localFilePath.isNullOrBlank() && java.io.File(track.localFilePath).exists()) {
                 track
@@ -164,11 +168,28 @@ class AudioPlayerManager(private val context: Context) {
             ctrl.setMediaItem(mediaItem)
             ctrl.prepare()
             ctrl.play()
+            Log.d("PlaybackCheck", "Requested ID: ${track.id} | Now Playing: ${playableTrack.title}")
 
             // Push current spatial settings to ensure active pipeline
             dispatchSpatialSettingsToService(_spatialSettings.value)
             startProgressTracker()
         }
+    }
+
+    fun playExactVideoId(
+        videoId: String,
+        title: String,
+        artist: String,
+        artworkUrl: String,
+        queue: List<Track>? = null
+    ) {
+        val track = Track(
+            id = videoId,
+            title = title,
+            artist = artist,
+            artworkUrl = artworkUrl
+        )
+        playTrack(track, queue)
     }
 
     fun playQueue(tracks: List<Track>, startIndex: Int = 0) {

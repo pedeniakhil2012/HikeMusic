@@ -47,7 +47,7 @@ class Step1AuthTest {
         // User triggers Google Connect
         val mockEmail = "hikemusic.listener@gmail.com"
         val mockName = "Hike Explorer"
-        val mockAvatar = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&q=80"
+        val mockAvatar = "https://yt3.ggpht.com/a/default-user=s88-c-k-c0x00ffffff-no-rj"
         val mockOauthToken = "ya29.a0AfH6SMC_MOCK_GOOGLE_OAUTH_TOKEN"
 
         val connectedSession = currentSession.copy(
@@ -93,7 +93,7 @@ class Step1AuthTest {
             userId = "yt_${rawCookie.hashCode()}",
             displayName = "YouTube Audio VIP",
             email = "Synced via YouTube Cookie",
-            avatarUrl = "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&q=80",
+            avatarUrl = "https://yt3.ggpht.com/ytc/default-user=s88-c-k-c0x00ffffff-no-rj",
             authCookie = rawCookie,
             isGoogleConnected = true
         )

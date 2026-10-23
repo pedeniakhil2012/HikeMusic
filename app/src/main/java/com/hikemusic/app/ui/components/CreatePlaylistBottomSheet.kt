@@ -100,7 +100,7 @@ fun CreatePlaylistBottomSheet(
                 id = "custom_${System.currentTimeMillis()}",
                 title = playlistTitle.trim(),
                 description = "Created in HikeMusic",
-                coverUrl = "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400&q=80",
+                coverUrl = "",
                 trackCount = 0,
                 tracks = emptyList()
             )
