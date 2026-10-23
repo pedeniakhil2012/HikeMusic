@@ -19,19 +19,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -144,7 +145,7 @@ fun ConnectYouTubeSheet(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.PlayCircle,
+                            imageVector = Icons.Rounded.PlayCircle,
                             contentDescription = "YouTube",
                             tint = YouTubeRed,
                             modifier = Modifier.size(20.dp)
@@ -174,7 +175,7 @@ fun ConnectYouTubeSheet(
                         .background(GlassSurface)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Close,
+                        imageVector = Icons.Rounded.Close,
                         contentDescription = "Close",
                         tint = FrostSilver,
                         modifier = Modifier.size(16.dp)
@@ -310,7 +311,7 @@ fun ConnectYouTubeSheet(
                         if (inputUrl.isNotBlank()) {
                             IconButton(onClick = { inputUrl = "" }) {
                                 Icon(
-                                    imageVector = Icons.Default.Clear,
+                                    imageVector = Icons.Rounded.Clear,
                                     contentDescription = "Clear",
                                     tint = FrostSilver,
                                     modifier = Modifier.size(16.dp)
@@ -324,7 +325,7 @@ fun ConnectYouTubeSheet(
                                 }
                             }) {
                                 Icon(
-                                    imageVector = Icons.Default.ContentPaste,
+                                    imageVector = Icons.Rounded.ContentPaste,
                                     contentDescription = "Paste",
                                     tint = FrostWhite,
                                     modifier = Modifier.size(18.dp)
@@ -336,8 +337,9 @@ fun ConnectYouTubeSheet(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { executeImport(inputUrl) }),
-                colors = TextFieldDefaults.outlinedTextFieldColors(
-                    containerColor = ObsidianElevated,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = ObsidianElevated,
+                    unfocusedContainerColor = ObsidianElevated,
                     focusedBorderColor = FrostWhite,
                     unfocusedBorderColor = GlassBorderSubtle,
                     focusedTextColor = TextPureWhite,
@@ -376,7 +378,7 @@ fun ConnectYouTubeSheet(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.Default.Check,
+                                imageVector = Icons.Rounded.Check,
                                 contentDescription = null,
                                 tint = Color(0xFF34D399),
                                 modifier = Modifier.size(16.dp)
@@ -431,7 +433,7 @@ fun ConnectYouTubeSheet(
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Default.Sync,
+                            imageVector = Icons.Rounded.Sync,
                             contentDescription = null,
                             tint = FrostWhite,
                             modifier = Modifier.size(18.dp)
@@ -452,7 +454,7 @@ fun ConnectYouTubeSheet(
             // Quick Connect Presets Header
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = Icons.Default.AutoAwesome,
+                    imageVector = Icons.Rounded.AutoAwesome,
                     contentDescription = null,
                     tint = FrostSilver,
                     modifier = Modifier.size(14.dp)
@@ -503,7 +505,7 @@ fun ConnectYouTubeSheet(
                             )
                         }
                         Icon(
-                            imageVector = Icons.Default.Sync,
+                            imageVector = Icons.Rounded.Sync,
                             contentDescription = "Sync",
                             tint = FrostSilver,
                             modifier = Modifier.size(16.dp)

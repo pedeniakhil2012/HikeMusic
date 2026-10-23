@@ -2,21 +2,49 @@ package com.hikemusic.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Liquid Glass & Obsidian Palette (LastWave Aesthetic)
-val ObsidianBase = Color(0xFF08090C)
-val ObsidianElevated = Color(0xFF0D0F15)
+// =========================================================================
+// Liquid Glass 2026 Design Tokens (iOS / OneUI Translucent Styling)
+// =========================================================================
+
+// Base Canvas: Deep pitch-black background
+val LiquidCanvas = Color(0xFF0A0A0C)
+val LiquidCanvasPure = Color(0xFF000000)
+
+// Card & Container Surfaces: Dark translucent tint with backdrop blur feel
+val LiquidSurfaceDark = Color(0xBF191B21)   // rgba(25, 27, 33, 0.75)
+val LiquidSurfaceLight = Color(0x9920242C)  // rgba(32, 36, 44, 0.60)
+val LiquidPillBackground = Color(0x14FFFFFF) // rgba(255, 255, 255, 0.08)
+val LiquidPillElevated = Color(0x1FFFFFFF)   // rgba(255, 255, 255, 0.12)
+
+// Borders: Thin, crisp frosted outer stroke
+val LiquidBorderCrisp = Color(0x1FFFFFFF)    // rgba(255, 255, 255, 0.12)
+val LiquidBorderSubtle = Color(0x14FFFFFF)   // rgba(255, 255, 255, 0.08)
+
+// Accent / Active Glow: Soft slate/cyan-tinted highlight
+val LiquidAccentSlate = Color(0xFF4B7085)
+val LiquidAccentCyan = Color(0xFF6C94AC)
+val LiquidAccentGlow = Color(0x594B7085)     // rgba(75, 112, 133, 0.35)
+
+// Control Elements
+val LiquidControlPlay = Color(0xFFD3D6E0)    // Solid light-accent squircle
+val LiquidControlIconDark = Color(0xFF15181F) // Deep obsidian icon
+val LiquidDurationText = Color(0xFF8E8E93)
+
+// Backward-compatible obsidian & glass aliases
+val ObsidianBase = LiquidCanvas
+val ObsidianElevated = Color(0xFF0E1015)
 val ObsidianSurface = Color(0xFF141720)
 val ObsidianCard = Color(0xFF161A24)
 
 // Frosted Glass Tints
-val GlassSurface = Color(0x14FFFFFF)
-val GlassSurfaceElevated = Color(0x1FFFFFFF)
+val GlassSurface = LiquidPillBackground
+val GlassSurfaceElevated = LiquidPillElevated
 val GlassSurfaceHover = Color(0x2AFFFFFF)
-val GlassBorder = Color(0x2EFFFFFF)
-val GlassBorderSubtle = Color(0x14FFFFFF)
-val GlassGlow = Color(0x1AFFFFFF)
+val GlassBorder = LiquidBorderCrisp
+val GlassBorderSubtle = LiquidBorderSubtle
+val GlassGlow = LiquidAccentGlow
 
-// Accent Glass Accents (Clean Monochrome & Ice Frost - No clashing neon colors)
+// Monochromatic Text & Frost
 val FrostWhite = Color(0xFFFFFFFF)
 val FrostSilver = Color(0xFFD4D8E2)
 val FrostIce = Color(0xFFE2E8F0)
@@ -26,7 +54,7 @@ val GlassTint = Color(0x33CBD5E1)
 // Typography
 val TextPureWhite = Color(0xFFFFFFFF)
 val TextLight = Color(0xFFE2E8F0)
-val TextMuted = Color(0xFF94A3B8)
+val TextMuted = LiquidDurationText
 val TextSubtle = Color(0xFF64748B)
 
 // Functional Status
@@ -35,7 +63,7 @@ val ErrorGlass = Color(0xFFF87171)
 val YouTubeRed = Color(0xFFFF0033)
 val YouTubeGlass = Color(0x26FF0033)
 
-// Backward-compatibility aliases (mapped to monochromatic & pure glass tones - ZERO neon)
+// Aliases
 val NeonCyan = FrostWhite
 val NeonPurple = FrostSilver
 val OledBlack = ObsidianBase

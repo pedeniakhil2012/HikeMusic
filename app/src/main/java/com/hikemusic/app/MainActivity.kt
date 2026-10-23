@@ -31,6 +31,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -51,8 +55,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.hikemusic.app.model.AppThemeMode
+import com.hikemusic.app.model.AudioQualityTier
 import com.hikemusic.app.model.Track
-import com.hikemusic.app.ui.components.ConnectYouTubeSheet
+import com.hikemusic.app.ui.components.AccountProfileBottomSheet
+import com.hikemusic.app.ui.components.CreatePlaylistBottomSheet
 import com.hikemusic.app.ui.components.MiniPlayerBar
 import com.hikemusic.app.ui.components.SpatialSettingsSheet
 import com.hikemusic.app.ui.navigation.Screen
@@ -62,13 +68,14 @@ import com.hikemusic.app.ui.screens.settings.SettingsScreen
 import com.hikemusic.app.ui.screens.vault.VaultScreen
 import com.hikemusic.app.ui.theme.FrostSilver
 import com.hikemusic.app.ui.theme.FrostWhite
-import com.hikemusic.app.ui.theme.GlassBorder
-import com.hikemusic.app.ui.theme.GlassBorderSubtle
-import com.hikemusic.app.ui.theme.GlassSurface
-import com.hikemusic.app.ui.theme.GlassSurfaceElevated
 import com.hikemusic.app.ui.theme.HikeMusicTheme
-import com.hikemusic.app.ui.theme.ObsidianBase
-import com.hikemusic.app.ui.theme.ObsidianCard
+import com.hikemusic.app.ui.theme.LiquidAccentCyan
+import com.hikemusic.app.ui.theme.LiquidAccentGlow
+import com.hikemusic.app.ui.theme.LiquidBorderCrisp
+import com.hikemusic.app.ui.theme.LiquidBorderSubtle
+import com.hikemusic.app.ui.theme.LiquidCanvas
+import com.hikemusic.app.ui.theme.LiquidDurationText
+import com.hikemusic.app.ui.theme.LiquidSurfaceDark
 import com.hikemusic.app.ui.theme.TextMuted
 import com.hikemusic.app.ui.theme.TextPureWhite
 import kotlinx.coroutines.launch
@@ -94,14 +101,18 @@ class MainActivity : ComponentActivity() {
             val app = HikeMusicApplication.instance
             val playerManager = app.playerManager
             val repository = app.repository
+            val authRepository = app.authRepository
             val downloadManager = app.downloadManager
 
             var themeMode by remember { mutableStateOf(AppThemeMode.FROSTED_GLASSMORPHISM) }
             var currentScreen by remember { mutableStateOf<Screen>(Screen.Home) }
             var isPlayerExpanded by remember { mutableStateOf(false) }
             var showSpatialConfigSheet by remember { mutableStateOf(false) }
-            var showConnectYouTubeSheet by remember { mutableStateOf(false) }
+            var showAccountSheet by remember { mutableStateOf(false) }
+            var showCreateSheet by remember { mutableStateOf(false) }
+            var selectedAudioQuality by remember { mutableStateOf(AudioQualityTier.HIGH_QUALITY_OPUS) }
 
+            val userSession by authRepository.session.collectAsState()
             val currentTrack by playerManager.currentTrack.collectAsState()
             val isPlaying by playerManager.isPlaying.collectAsState()
             val isBuffering by playerManager.isBuffering.collectAsState()
@@ -132,12 +143,12 @@ class MainActivity : ComponentActivity() {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(ObsidianBase)
+                        .background(LiquidCanvas)
                 ) {
                     Scaffold(
                         bottomBar = {
                             Column(modifier = Modifier.navigationBarsPadding()) {
-                                // Floating Glass Mini Player docked directly above bottom bar
+                                // Floating Glass Mini Player docked directly above bottom nav dock
                                 MiniPlayerBar(
                                     track = currentTrack,
                                     isPlaying = isPlaying,
@@ -150,14 +161,15 @@ class MainActivity : ComponentActivity() {
                                     onExpandClick = { isPlayerExpanded = true }
                                 )
 
-                                // Floating Bottom Navigation Bar (LastWave style)
-                                HikeBottomNavigation(
+                                // Section 2.B: Floating Island Dock (docked near bottom center, margin-bottom 16dp, corner radius 32dp)
+                                FloatingIslandBottomNavigation(
                                     currentScreen = currentScreen,
-                                    onScreenSelected = { currentScreen = it }
+                                    onScreenSelected = { currentScreen = it },
+                                    onCreateClick = { showCreateSheet = true }
                                 )
                             }
                         },
-                        containerColor = ObsidianBase
+                        containerColor = LiquidCanvas
                     ) { innerPadding ->
                         Box(
                             modifier = Modifier
@@ -168,17 +180,18 @@ class MainActivity : ComponentActivity() {
                                 Screen.Home -> {
                                     HomeScreen(
                                         repository = repository,
+                                        userSession = userSession,
                                         downloadManager = downloadManager,
                                         currentTrack = currentTrack,
                                         isPlaying = isPlaying,
                                         spatialSettings = spatialSettings,
                                         downloadStates = downloadStates,
                                         onTrackSelect = { trk, q -> handleTrackSelection(trk, q) },
-                                        onSpatialToggle = { playerManager.toggleSpatialAudio() },
+                                        onOpenAccount = { showAccountSheet = true },
                                         onOpenSpatialSheet = { showSpatialConfigSheet = true }
                                     )
                                 }
-                                Screen.Vault -> {
+                                Screen.Library, Screen.Vault -> {
                                     VaultScreen(
                                         repository = repository,
                                         downloadManager = downloadManager,
@@ -195,16 +208,34 @@ class MainActivity : ComponentActivity() {
                                         onThemeChanged = { themeMode = it },
                                         spatialSettings = spatialSettings,
                                         onUpdateSpatialSettings = { playerManager.updateSpatialSettings(it) },
+                                        userSession = userSession,
+                                        authRepository = authRepository,
+                                        selectedQuality = selectedAudioQuality,
+                                        onQualitySelected = { selectedAudioQuality = it },
                                         totalStorageMb = storageMb,
                                         onClearStorage = { downloadManager.clearAllOfflineStorage() },
-                                        onOpenConnectYouTube = { showConnectYouTubeSheet = true }
+                                        onOpenConnectYouTube = { showAccountSheet = true }
+                                    )
+                                }
+                                else -> {
+                                    HomeScreen(
+                                        repository = repository,
+                                        userSession = userSession,
+                                        downloadManager = downloadManager,
+                                        currentTrack = currentTrack,
+                                        isPlaying = isPlaying,
+                                        spatialSettings = spatialSettings,
+                                        downloadStates = downloadStates,
+                                        onTrackSelect = { trk, q -> handleTrackSelection(trk, q) },
+                                        onOpenAccount = { showAccountSheet = true },
+                                        onOpenSpatialSheet = { showSpatialConfigSheet = true }
                                     )
                                 }
                             }
                         }
                     }
 
-                    // Full Immersive Now Playing Overlay
+                    // Full Immersive Now Playing Overlay (Section 2.A specifications)
                     AnimatedVisibility(
                         visible = isPlayerExpanded && currentTrack != null,
                         enter = slideInVertically(initialOffsetY = { it }),
@@ -223,6 +254,8 @@ class MainActivity : ComponentActivity() {
                                 shuffleEnabled = shuffleMode,
                                 repeatMode = repeatMode,
                                 queue = queue,
+                                currentQuality = selectedAudioQuality,
+                                onQualitySelected = { selectedAudioQuality = it },
                                 onPlayPauseClick = { playerManager.togglePlayPause() },
                                 onNextClick = { playerManager.next() },
                                 onPreviousClick = { playerManager.previous() },
@@ -247,16 +280,26 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    // Connect YouTube Modal Sheet (Accessible globally)
-                    if (showConnectYouTubeSheet) {
-                        ConnectYouTubeSheet(
+                    // Section 3: Google & YouTube Music Account Profile Modal
+                    if (showAccountSheet) {
+                        AccountProfileBottomSheet(
+                            session = userSession,
+                            authRepository = authRepository,
+                            onDismiss = { showAccountSheet = false }
+                        )
+                    }
+
+                    // Create / Add Playlist Bottom Sheet
+                    if (showCreateSheet) {
+                        CreatePlaylistBottomSheet(
                             repository = repository,
-                            onPlaylistImported = { playlist ->
-                                if (playlist.tracks.isNotEmpty()) {
-                                    handleTrackSelection(playlist.tracks.first(), playlist.tracks)
+                            onPlaylistCreated = { pl ->
+                                currentScreen = Screen.Library
+                                if (pl.tracks.isNotEmpty()) {
+                                    handleTrackSelection(pl.tracks.first(), pl.tracks)
                                 }
                             },
-                            onDismiss = { showConnectYouTubeSheet = false }
+                            onDismiss = { showCreateSheet = false }
                         )
                     }
                 }
@@ -266,7 +309,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
-        // Save state when backgrounded
         val app = HikeMusicApplication.instance
         val pm = app.playerManager
         app.applicationContext?.let {
@@ -283,101 +325,80 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/**
+ * Section 2.B: Floating Island Bottom Navigation
+ * - Floating pill docked near the bottom center (margin-bottom: 16dp, corner radius: 32dp, backdrop blur with thin border)
+ * - Tabs: Home (Icons.Rounded.Home), Create / Add (Icons.Rounded.Add), Playlists / Library (Icons.Rounded.QueueMusic)
+ * - Active tab wraps into an expanded pill with label and soft background highlight (rgba(75, 112, 133, 0.35))
+ */
 @Composable
-fun HikeBottomNavigation(
+fun FloatingIslandBottomNavigation(
     currentScreen: Screen,
-    onScreenSelected: (Screen) -> Unit
+    onScreenSelected: (Screen) -> Unit,
+    onCreateClick: () -> Unit
 ) {
-    val items = listOf(Screen.Home, Screen.Vault, Screen.Settings)
-    val selectedIndex = items.indexOf(currentScreen).coerceAtLeast(0)
+    val items = listOf(Screen.Home, Screen.Create, Screen.Library)
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(30.dp))
+            .padding(horizontal = 24.dp)
+            .padding(bottom = 16.dp)
+            .clip(RoundedCornerShape(32.dp))
             .border(
                 1.dp,
-                Brush.verticalGradient(listOf(GlassBorder, GlassBorderSubtle)),
-                RoundedCornerShape(30.dp)
+                LiquidBorderCrisp,
+                RoundedCornerShape(32.dp)
             )
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0x38182030),
-                        ObsidianCard.copy(alpha = 0.98f)
-                    )
-                )
-            )
-            .padding(4.dp)
+            .background(LiquidSurfaceDark)
+            .padding(horizontal = 8.dp, vertical = 6.dp)
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val totalWidth = maxWidth
-            val tabWidth = totalWidth / items.size
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            items.forEach { screen ->
+                val isSelected = (currentScreen == screen) || (currentScreen == Screen.Vault && screen == Screen.Library)
+                val isCreate = (screen == Screen.Create)
 
-            val indicatorOffset by animateDpAsState(
-                targetValue = tabWidth * selectedIndex,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioLowBouncy,
-                    stiffness = Spring.StiffnessLow
-                ),
-                label = "indicatorOffset"
-            )
-
-            // Animated Sliding Liquid Glass Pill Indicator
-            Box(
-                modifier = Modifier
-                    .offset(x = indicatorOffset)
-                    .width(tabWidth)
-                    .height(44.dp)
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0x38FFFFFF),
-                                Color(0x1AFFFFFF)
-                            )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(if (isSelected) LiquidAccentGlow else Color.Transparent)
+                        .border(
+                            1.dp,
+                            if (isSelected) LiquidAccentCyan.copy(alpha = 0.45f) else Color.Transparent,
+                            RoundedCornerShape(24.dp)
                         )
-                    )
-                    .border(1.dp, GlassBorder, RoundedCornerShape(26.dp))
-            )
-
-            // Navigation Tabs Row
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                items.forEach { screen ->
-                    val isSelected = currentScreen == screen
-                    Box(
-                        modifier = Modifier
-                            .width(tabWidth)
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(26.dp))
-                            .clickable { onScreenSelected(screen) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = screen.icon,
-                                contentDescription = screen.title,
-                                tint = if (isSelected) FrostWhite else TextMuted,
-                                modifier = Modifier.size(19.dp)
-                            )
-                            if (isSelected) {
-                                Spacer(modifier = Modifier.width(7.dp))
-                                Text(
-                                    text = screen.title,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = FrostWhite
-                                )
+                        .clickable {
+                            if (isCreate) {
+                                onCreateClick()
+                            } else {
+                                onScreenSelected(screen)
                             }
+                        }
+                        .padding(horizontal = if (isSelected) 18.dp else 14.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = screen.icon,
+                            contentDescription = screen.title,
+                            tint = if (isSelected) FrostWhite else LiquidDurationText,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        if (isSelected) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = screen.title,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = FrostWhite
+                            )
                         }
                     }
                 }

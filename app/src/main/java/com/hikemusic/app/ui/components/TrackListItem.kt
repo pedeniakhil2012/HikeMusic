@@ -8,14 +8,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -24,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -32,28 +36,30 @@ import com.hikemusic.app.model.DownloadItem
 import com.hikemusic.app.model.Track
 import com.hikemusic.app.ui.theme.FrostSilver
 import com.hikemusic.app.ui.theme.FrostWhite
-import com.hikemusic.app.ui.theme.GlassBorder
-import com.hikemusic.app.ui.theme.GlassBorderSubtle
-import com.hikemusic.app.ui.theme.GlassSurface
-import com.hikemusic.app.ui.theme.GlassSurfaceElevated
-import com.hikemusic.app.ui.theme.ObsidianElevated
-import com.hikemusic.app.ui.theme.TextMuted
+import com.hikemusic.app.ui.theme.LiquidAccentGlow
+import com.hikemusic.app.ui.theme.LiquidBorderCrisp
+import com.hikemusic.app.ui.theme.LiquidBorderSubtle
+import com.hikemusic.app.ui.theme.LiquidDurationText
+import com.hikemusic.app.ui.theme.LiquidPillBackground
+import com.hikemusic.app.ui.theme.LiquidSurfaceDark
 import com.hikemusic.app.ui.theme.TextPureWhite
 
 @Composable
 fun TrackListItem(
     track: Track,
+    index: Int? = null,
     isCurrentTrack: Boolean,
     isPlaying: Boolean,
-    downloadItem: DownloadItem?,
+    downloadItem: DownloadItem? = null,
     onTrackClick: () -> Unit,
-    onDownloadClick: () -> Unit,
+    onDownloadClick: () -> Unit = {},
+    onOptionsClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val bgModifier = if (isCurrentTrack) {
         Modifier
-            .background(GlassSurfaceElevated)
-            .border(1.dp, GlassBorder, RoundedCornerShape(14.dp))
+            .background(LiquidAccentGlow)
+            .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(14.dp))
     } else {
         Modifier.background(Color.Transparent)
     }
@@ -64,15 +70,29 @@ fun TrackListItem(
             .clip(RoundedCornerShape(14.dp))
             .then(bgModifier)
             .clickable { onTrackClick() }
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Thumbnail
+        // Item Index Number (1, 2, 3...) in muted grey
+        if (index != null) {
+            Text(
+                text = "$index",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = LiquidDurationText,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(26.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+        }
+
+        // Album Thumbnail (48dp x 48dp, corner radius: 12dp)
         Box(
             modifier = Modifier
                 .size(48.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(ObsidianElevated),
+                .clip(RoundedCornerShape(12.dp))
+                .background(LiquidSurfaceDark)
+                .border(1.dp, LiquidBorderSubtle, RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center
         ) {
             if (track.artworkUrl.isNotBlank()) {
@@ -84,9 +104,9 @@ fun TrackListItem(
                 )
             } else {
                 Icon(
-                    imageVector = Icons.Default.MusicNote,
+                    imageVector = Icons.Rounded.MusicNote,
                     contentDescription = null,
-                    tint = TextMuted,
+                    tint = LiquidDurationText,
                     modifier = Modifier.size(24.dp)
                 )
             }
@@ -95,11 +115,11 @@ fun TrackListItem(
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(Color(0x9908090C)),
+                        .background(Color(0x990A0A0C)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.GraphicEq,
+                        imageVector = Icons.Rounded.GraphicEq,
                         contentDescription = "Playing",
                         tint = FrostWhite,
                         modifier = Modifier.size(22.dp)
@@ -110,25 +130,24 @@ fun TrackListItem(
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        // Title & Artist + Bitrate Badge
+        // Title in bold white, Artist in secondary grey
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = track.title,
                 fontSize = 14.sp,
-                fontWeight = if (isCurrentTrack) FontWeight.Bold else FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 color = if (isCurrentTrack) FrostWhite else TextPureWhite,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(top = 2.dp)
-            ) {
+            Spacer(modifier = Modifier.height(2.dp))
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = track.artist,
                     fontSize = 12.sp,
-                    color = TextMuted,
+                    color = LiquidDurationText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
@@ -138,9 +157,9 @@ fun TrackListItem(
                     Spacer(modifier = Modifier.width(8.dp))
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(GlassSurface)
-                            .border(1.dp, GlassBorderSubtle, RoundedCornerShape(4.dp))
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(LiquidPillBackground)
+                            .border(1.dp, LiquidBorderSubtle, RoundedCornerShape(6.dp))
                             .padding(horizontal = 5.dp, vertical = 1.dp)
                     ) {
                         Text(
@@ -154,14 +173,26 @@ fun TrackListItem(
             }
         }
 
-        Spacer(modifier = Modifier.width(8.dp))
-
-        // Download Action
-        DownloadStateButton(
-            downloadItem = downloadItem,
-            isTrackDownloaded = track.isDownloaded,
-            onStartDownload = onDownloadClick,
-            size = 36.dp
-        )
+        // Trailing Vector Button: Icons.Rounded.MoreVert for options menu
+        if (onOptionsClick != null) {
+            IconButton(
+                onClick = onOptionsClick,
+                modifier = Modifier.size(36.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.MoreVert,
+                    contentDescription = "Options",
+                    tint = LiquidDurationText,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        } else {
+            DownloadStateButton(
+                downloadItem = downloadItem,
+                isTrackDownloaded = track.isDownloaded,
+                onStartDownload = onDownloadClick,
+                size = 36.dp
+            )
+        }
     }
 }

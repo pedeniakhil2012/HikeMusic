@@ -1,28 +1,24 @@
 package com.hikemusic.app.ui.screens.player
 
 import android.view.HapticFeedbackConstants
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,29 +31,24 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.QueueMusic
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.RepeatOne
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -71,31 +62,34 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.hikemusic.app.model.AudioQualityTier
 import com.hikemusic.app.model.DownloadItem
 import com.hikemusic.app.model.SpatialAudioSettings
 import com.hikemusic.app.model.Track
-import com.hikemusic.app.ui.components.DownloadStateButton
-import com.hikemusic.app.ui.components.SpatialAudioBadge
-import com.hikemusic.app.ui.components.SpatialAudioVisualizer
+import com.hikemusic.app.ui.components.AudioQualityBottomSheet
 import com.hikemusic.app.ui.components.SpatialSettingsSheet
-import com.hikemusic.app.ui.theme.FrostIce
 import com.hikemusic.app.ui.theme.FrostSilver
 import com.hikemusic.app.ui.theme.FrostWhite
-import com.hikemusic.app.ui.theme.GlassBorder
-import com.hikemusic.app.ui.theme.GlassBorderSubtle
-import com.hikemusic.app.ui.theme.GlassSurface
-import com.hikemusic.app.ui.theme.GlassSurfaceElevated
-import com.hikemusic.app.ui.theme.ObsidianBase
-import com.hikemusic.app.ui.theme.ObsidianCard
-import com.hikemusic.app.ui.theme.ObsidianElevated
+import com.hikemusic.app.ui.theme.LiquidAccentCyan
+import com.hikemusic.app.ui.theme.LiquidAccentGlow
+import com.hikemusic.app.ui.theme.LiquidAccentSlate
+import com.hikemusic.app.ui.theme.LiquidBorderCrisp
+import com.hikemusic.app.ui.theme.LiquidBorderSubtle
+import com.hikemusic.app.ui.theme.LiquidCanvas
+import com.hikemusic.app.ui.theme.LiquidControlIconDark
+import com.hikemusic.app.ui.theme.LiquidControlPlay
+import com.hikemusic.app.ui.theme.LiquidDurationText
+import com.hikemusic.app.ui.theme.LiquidPillBackground
+import com.hikemusic.app.ui.theme.LiquidPillElevated
+import com.hikemusic.app.ui.theme.LiquidSurfaceDark
 import com.hikemusic.app.ui.theme.TextMuted
 import com.hikemusic.app.ui.theme.TextPureWhite
 import com.hikemusic.app.ui.theme.rememberArtworkColors
@@ -113,13 +107,15 @@ fun NowPlayingScreen(
     shuffleEnabled: Boolean,
     repeatMode: Int,
     queue: List<Track> = emptyList(),
+    currentQuality: AudioQualityTier = AudioQualityTier.HIGH_QUALITY_OPUS,
+    onQualitySelected: (AudioQualityTier) -> Unit = {},
     onPlayPauseClick: () -> Unit,
     onNextClick: () -> Unit,
     onPreviousClick: () -> Unit,
     onSeekTo: (Long) -> Unit,
-    onToggleSpatial: () -> Unit,
-    onUpdateSpatialSettings: (SpatialAudioSettings) -> Unit,
-    onStartDownload: () -> Unit,
+    onToggleSpatial: () -> Unit = {},
+    onUpdateSpatialSettings: (SpatialAudioSettings) -> Unit = {},
+    onStartDownload: () -> Unit = {},
     onToggleShuffle: () -> Unit,
     onToggleRepeat: () -> Unit,
     onSelectQueueTrack: (Track) -> Unit = {},
@@ -129,21 +125,13 @@ fun NowPlayingScreen(
     val view = LocalView.current
     val colors = rememberArtworkColors(track.artworkUrl)
 
+    var showQualitySheet by remember { mutableStateOf(false) }
     var showSpatialSheet by remember { mutableStateOf(false) }
     var showLyricsSheet by remember { mutableStateOf(false) }
     var showQueueSheet by remember { mutableStateOf(false) }
-    var isFavorite by remember { mutableStateOf(false) }
 
-    // Favorite heart bounce animation
-    var heartTargetScale by remember { mutableStateOf(1.0f) }
-    val heartScale by animateFloatAsState(
-        targetValue = heartTargetScale,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
-        label = "heartScale"
-    )
-
-    // Gentle breathing artwork scale when active
-    val infiniteTransition = rememberInfiniteTransition(label = "artworkBreathing")
+    // Breathing artwork animation
+    val infiniteTransition = rememberInfiniteTransition(label = "liquidArtworkBreathing")
     val breathScale by infiniteTransition.animateFloat(
         initialValue = 0.985f,
         targetValue = 1.015f,
@@ -156,25 +144,29 @@ fun NowPlayingScreen(
     val currentArtworkScale = if (isPlaying) breathScale else 1.0f
 
     var isUserScrubbing by remember { mutableStateOf(false) }
-    var scrubPosition by remember { mutableStateOf(0f) }
-    val effectivePosition = if (isUserScrubbing) scrubPosition.toLong() else positionMs
+    var scrubFraction by remember { mutableStateOf(0f) }
+    val effectivePosition = if (isUserScrubbing) {
+        (scrubFraction * durationMs.coerceAtLeast(1L)).toLong()
+    } else {
+        positionMs
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(ObsidianBase)
+            .background(LiquidCanvas)
     ) {
-        // Ambient Liquid Glass Aura (Apple Music & LastWave obsidian aesthetics)
+        // Dynamic Ambient Backdrop Blur Glow (matching artwork tone)
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.radialGradient(
                         colors = listOf(
-                            colors.dominant.copy(alpha = if (spatialSettings.isEnabled) 0.28f else 0.16f),
-                            colors.vibrant.copy(alpha = 0.10f),
-                            ObsidianBase,
-                            ObsidianBase
+                            colors.dominant.copy(alpha = 0.28f),
+                            colors.vibrant.copy(alpha = 0.12f),
+                            LiquidCanvas,
+                            LiquidCanvas
                         ),
                         radius = 1200f
                     )
@@ -185,11 +177,11 @@ fun NowPlayingScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 24.dp)
-                .padding(top = 14.dp, bottom = 22.dp),
+                .padding(top = 16.dp, bottom = 26.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // 1. Top Header Bar
+            // Top Navigation Bar
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -198,14 +190,14 @@ fun NowPlayingScreen(
                 IconButton(
                     onClick = onDismiss,
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(40.dp)
                         .clip(CircleShape)
-                        .background(GlassSurface)
-                        .border(1.dp, GlassBorderSubtle, CircleShape)
+                        .background(LiquidPillBackground)
+                        .border(1.dp, LiquidBorderSubtle, CircleShape)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.KeyboardArrowDown,
-                        contentDescription = "Collapse Player",
+                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = "Collapse",
                         tint = FrostWhite,
                         modifier = Modifier.size(24.dp)
                     )
@@ -213,16 +205,16 @@ fun NowPlayingScreen(
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "PLAYING FROM ALBUM",
+                        text = "PLAYING FROM",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.4.sp,
-                        color = TextMuted
+                        letterSpacing = 1.6.sp,
+                        color = LiquidDurationText
                     )
                     Text(
-                        text = if (track.album.isNotBlank()) track.album else track.artist,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
+                        text = if (track.album.isNotBlank()) track.album else "Single",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
                         color = FrostWhite,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -230,198 +222,215 @@ fun NowPlayingScreen(
                 }
 
                 IconButton(
-                    onClick = { showSpatialSheet = true },
+                    onClick = { showQueueSheet = true },
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(40.dp)
                         .clip(CircleShape)
-                        .background(GlassSurface)
-                        .border(1.dp, GlassBorderSubtle, CircleShape)
+                        .background(LiquidPillBackground)
+                        .border(1.dp, LiquidBorderSubtle, CircleShape)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = "Options & 3D Settings",
+                        imageVector = Icons.Rounded.QueueMusic,
+                        contentDescription = "Queue",
                         tint = FrostWhite,
                         modifier = Modifier.size(20.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // 2. High-Resolution Artwork Card (iOS / Apple Rounded Specular Border)
+            // 1. Album Art: Large, Prominent Rounded Square (28dp to 32dp corner radius, 1:1 aspect ratio)
             Box(
                 modifier = Modifier
-                    .size(290.dp)
-                    .scale(currentArtworkScale),
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+                    .aspectRatio(1f)
+                    .scale(currentArtworkScale)
+                    .clip(RoundedCornerShape(30.dp))
+                    .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(30.dp))
+                    .background(LiquidSurfaceDark),
                 contentAlignment = Alignment.Center
             ) {
-                // Subtle diffuse aura layer
-                Box(
-                    modifier = Modifier
-                        .size(284.dp)
-                        .clip(RoundedCornerShape(32.dp))
-                        .background(Color(0x18FFFFFF))
+                AsyncImage(
+                    model = track.artworkUrl,
+                    contentDescription = track.title,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
                 )
-
-                // Main Cover Image
-                Box(
-                    modifier = Modifier
-                        .size(274.dp)
-                        .clip(RoundedCornerShape(28.dp))
-                        .border(1.dp, GlassBorder, RoundedCornerShape(28.dp))
-                        .background(ObsidianElevated)
-                ) {
-                    AsyncImage(
-                        model = track.artworkUrl,
-                        contentDescription = track.title,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-                }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            // 3. Track Title, Artist, & Favorite (Heart) Row (Exactly matching screenshot)
+            // 2. Track Metadata (Left: Title 24sp & Artist Pill | Right: Lyrics Rounded Square Button)
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(
-                    modifier = Modifier.weight(1f)
-                ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = track.title,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
                         color = TextPureWhite,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(modifier = Modifier.height(3.dp))
-                    Text(
-                        text = track.artist,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = FrostSilver,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
 
-                // Heart Button with animated bounce & red toggle
-                IconButton(
-                    onClick = {
-                        view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                        isFavorite = !isFavorite
-                        heartTargetScale = 1.3f
-                    },
-                    modifier = Modifier.scale(heartScale)
-                ) {
-                    if (isFavorite) {
-                        Icon(
-                            imageVector = Icons.Filled.Favorite,
-                            contentDescription = "Favorited",
-                            tint = Color(0xFFFF2D55), // Apple Music Vibrant Red
-                            modifier = Modifier.size(26.dp)
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Outlined.FavoriteBorder,
-                            contentDescription = "Favorite",
-                            tint = FrostSilver,
-                            modifier = Modifier.size(26.dp)
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Contained Artist Pill Badge
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(LiquidPillBackground)
+                            .border(1.dp, LiquidBorderSubtle, RoundedCornerShape(20.dp))
+                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = track.artist,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = FrostSilver,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.width(16.dp))
+
+                // Floating Action (Right): Lyrics Button inside Rounded Square Card
+                Box(
+                    modifier = Modifier
+                        .size(50.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(LiquidPillBackground)
+                        .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(16.dp))
+                        .clickable { showLyricsSheet = true },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Lyrics,
+                        contentDescription = "Lyrics",
+                        tint = FrostWhite,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
             }
 
-            // 4. Sleek Progress Bar with Timestamps
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp)
-            ) {
-                Slider(
-                    value = effectivePosition.toFloat(),
-                    onValueChange = {
-                        isUserScrubbing = true
-                        scrubPosition = it
-                    },
-                    onValueChangeFinished = {
-                        isUserScrubbing = false
-                        onSeekTo(scrubPosition.toLong())
-                    },
-                    valueRange = 0f..(durationMs.toFloat().coerceAtLeast(1f)),
-                    colors = SliderDefaults.colors(
-                        thumbColor = Color.White,
-                        activeTrackColor = Color.White,
-                        inactiveTrackColor = Color(0x30FFFFFF)
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
+            Spacer(modifier = Modifier.height(18.dp))
 
-                Row(
+            // 3. Scrubber / Progress Bar (Thick modern pill track: 8dp-10dp, bottom timestamps)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 2.dp),
+                        .height(9.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(LiquidPillBackground)
+                        .pointerInput(Unit) {
+                            detectTapGestures { offset ->
+                                val fraction = (offset.x / size.width).coerceIn(0f, 1f)
+                                onSeekTo((fraction * durationMs.coerceAtLeast(1L)).toLong())
+                            }
+                        }
+                        .pointerInput(Unit) {
+                            detectDragGestures(
+                                onDragStart = { offset ->
+                                    isUserScrubbing = true
+                                    scrubFraction = (offset.x / size.width).coerceIn(0f, 1f)
+                                },
+                                onDragEnd = {
+                                    isUserScrubbing = false
+                                    onSeekTo((scrubFraction * durationMs.coerceAtLeast(1L)).toLong())
+                                },
+                                onDragCancel = {
+                                    isUserScrubbing = false
+                                },
+                                onDrag = { change, _ ->
+                                    scrubFraction = (change.position.x / size.width).coerceIn(0f, 1f)
+                                }
+                            )
+                        }
+                ) {
+                    val progressRatio = if (durationMs > 0) {
+                        (effectivePosition.toFloat() / durationMs).coerceIn(0f, 1f)
+                    } else 0f
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .width(maxWidth * progressRatio)
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        LiquidAccentSlate,
+                                        LiquidControlPlay
+                                    )
+                                )
+                            )
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
                         text = formatMs(effectivePosition),
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
-                        color = FrostSilver
+                        color = LiquidDurationText
                     )
                     Text(
                         text = "-${formatMs((durationMs - effectivePosition).coerceAtLeast(0L))}",
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
-                        color = FrostSilver
+                        color = LiquidDurationText
                     )
                 }
             }
 
-            // 5. Apple-style Playback Controls Row (Solid White Center Play/Pause Capsule)
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // 4. Main Controls Cluster (Squircle cards: 52dp Prev/Next, 72dp Center Play/Pause squircle)
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onToggleShuffle) {
-                    Icon(
-                        imageVector = Icons.Default.Shuffle,
-                        contentDescription = "Shuffle",
-                        tint = if (shuffleEnabled) FrostWhite else TextMuted,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-
-                IconButton(
-                    onClick = {
-                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                        onPreviousClick()
-                    }
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.SkipPrevious,
-                        contentDescription = "Previous",
-                        tint = FrostWhite,
-                        modifier = Modifier.size(34.dp)
-                    )
-                }
-
-                // Center Play/Pause: Solid White Circle with Black Icon (Iconic Apple Design)
+                // Previous Squircle Card (52dp x 52dp, background: rgba(255,255,255,0.12), corner radius: 18dp)
                 Box(
                     modifier = Modifier
-                        .size(68.dp)
-                        .clip(CircleShape)
-                        .background(Color.White)
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(LiquidPillElevated)
+                        .border(1.dp, LiquidBorderSubtle, RoundedCornerShape(18.dp))
+                        .clickable {
+                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            onPreviousClick()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SkipPrevious,
+                        contentDescription = "Previous",
+                        tint = FrostWhite,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+
+                // Central Play/Pause Button: Large squircle container (72dp x 72dp, corner radius 24dp, solid light #D3D6E0 with dark icon)
+                Box(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(LiquidControlPlay)
                         .clickable {
                             view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                             onPlayPauseClick()
@@ -430,120 +439,138 @@ fun NowPlayingScreen(
                 ) {
                     if (isBuffering) {
                         CircularProgressIndicator(
-                            color = Color.Black,
+                            color = LiquidControlIconDark,
                             strokeWidth = 3.dp,
                             modifier = Modifier.size(28.dp)
                         )
                     } else {
                         Icon(
-                            imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                             contentDescription = if (isPlaying) "Pause" else "Play",
-                            tint = Color.Black,
-                            modifier = Modifier.size(36.dp)
+                            tint = LiquidControlIconDark,
+                            modifier = Modifier.size(38.dp)
                         )
                     }
                 }
 
-                IconButton(
-                    onClick = {
-                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                        onNextClick()
-                    }
+                // Next Squircle Card (52dp x 52dp, background: rgba(255,255,255,0.12), corner radius: 18dp)
+                Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(LiquidPillElevated)
+                        .border(1.dp, LiquidBorderSubtle, RoundedCornerShape(18.dp))
+                        .clickable {
+                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            onNextClick()
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.SkipNext,
+                        imageVector = Icons.Rounded.SkipNext,
                         contentDescription = "Next",
                         tint = FrostWhite,
-                        modifier = Modifier.size(34.dp)
-                    )
-                }
-
-                IconButton(onClick = onToggleRepeat) {
-                    Icon(
-                        imageVector = if (repeatMode == 1) Icons.Default.RepeatOne else Icons.Default.Repeat,
-                        contentDescription = "Repeat",
-                        tint = if (repeatMode > 0) FrostWhite else TextMuted,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(28.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // 6. Bottom Utilities: Share / Download (Left), Lyrics Pill (Center), Queue (Right)
+            // 5. Bottom Utility Row: 3 Distinct Pill Cards (Shuffle, High-Res Quality Badge, Repeat)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp),
+                    .padding(horizontal = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Download / Offline Button
-                DownloadStateButton(
-                    downloadItem = downloadItem,
-                    isTrackDownloaded = track.isDownloaded,
-                    onStartDownload = onStartDownload,
-                    size = 36.dp
-                )
-
-                // Peekable Lyrics Pill Card (Apple Music style)
+                // 1. Shuffle Pill Button
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(20.dp))
-                        .background(GlassSurface)
-                        .border(1.dp, GlassBorderSubtle, RoundedCornerShape(20.dp))
-                        .clickable { showLyricsSheet = true }
-                        .padding(horizontal = 16.dp, vertical = 7.dp)
+                        .background(if (shuffleEnabled) LiquidAccentGlow else LiquidPillBackground)
+                        .border(1.dp, if (shuffleEnabled) LiquidAccentCyan else LiquidBorderSubtle, RoundedCornerShape(20.dp))
+                        .clickable { onToggleShuffle() }
+                        .padding(horizontal = 16.dp, vertical = 9.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Shuffle,
+                        contentDescription = "Shuffle",
+                        tint = if (shuffleEnabled) FrostWhite else LiquidDurationText,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+
+                // 2. High-Res Quality Badge Pill (Tap to open Audio Quality Sheet)
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(LiquidPillBackground)
+                        .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(20.dp))
+                        .clickable { showQualitySheet = true }
+                        .padding(horizontal = 14.dp, vertical = 9.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Default.Mic,
-                            contentDescription = "Lyrics",
-                            tint = FrostSilver,
-                            modifier = Modifier.size(14.dp)
+                            imageVector = Icons.Rounded.HighQuality,
+                            contentDescription = "Audio Quality",
+                            tint = LiquidAccentCyan,
+                            modifier = Modifier.size(17.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "LYRICS",
+                            text = currentQuality.badge,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.2.sp,
                             color = FrostWhite
                         )
                     }
                 }
 
-                // Queue Sheet Button
-                IconButton(
-                    onClick = { showQueueSheet = true },
+                // 3. Repeat Pill Button
+                Box(
                     modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(GlassSurface)
-                        .border(1.dp, GlassBorderSubtle, CircleShape)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(if (repeatMode > 0) LiquidAccentGlow else LiquidPillBackground)
+                        .border(1.dp, if (repeatMode > 0) LiquidAccentCyan else LiquidBorderSubtle, RoundedCornerShape(20.dp))
+                        .clickable { onToggleRepeat() }
+                        .padding(horizontal = 16.dp, vertical = 9.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.QueueMusic,
-                        contentDescription = "Playback Queue",
-                        tint = FrostWhite,
-                        modifier = Modifier.size(20.dp)
+                        imageVector = if (repeatMode == 1) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                        contentDescription = "Repeat",
+                        tint = if (repeatMode > 0) FrostWhite else LiquidDurationText,
+                        modifier = Modifier.size(19.dp)
                     )
                 }
             }
         }
 
-        // 7. Interactive Lyrics Sheet Overlay
+        // Streaming Audio Quality Bottom Sheet
+        if (showQualitySheet) {
+            AudioQualityBottomSheet(
+                selectedTier = currentQuality,
+                onTierSelected = { tier ->
+                    onQualitySelected(tier)
+                },
+                onDismiss = { showQualitySheet = false }
+            )
+        }
+
+        // Full Screen Frosted Lyrics View
         if (showLyricsSheet) {
-            LyricsSheet(
+            LyricsBottomSheet(
                 track = track,
-                positionMs = positionMs,
                 onDismiss = { showLyricsSheet = false }
             )
         }
 
-        // 8. Interactive Queue Sheet Overlay
+        // Queue Sheet
         if (showQueueSheet) {
-            QueueSheet(
+            QueueBottomSheet(
                 currentTrack = track,
                 queue = queue,
                 onSelectTrack = { trk ->
@@ -553,28 +580,13 @@ fun NowPlayingScreen(
                 onDismiss = { showQueueSheet = false }
             )
         }
-
-        // 9. Spatial Audio Settings Sheet
-        if (showSpatialSheet) {
-            SpatialSettingsSheet(
-                settings = spatialSettings,
-                onSettingsChanged = { updated ->
-                    onUpdateSpatialSettings(updated)
-                },
-                onDismiss = { showSpatialSheet = false }
-            )
-        }
     }
 }
 
-/**
- * Apple-style Full Screen Frosted Lyrics View
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LyricsSheet(
+private fun LyricsBottomSheet(
     track: Track,
-    positionMs: Long,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -582,7 +594,7 @@ private fun LyricsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = ObsidianBase.copy(alpha = 0.98f),
+        containerColor = LiquidCanvas.copy(alpha = 0.98f),
         scrimColor = Color(0xB3000000),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
@@ -593,7 +605,6 @@ private fun LyricsSheet(
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp)
         ) {
-            // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -603,13 +614,13 @@ private fun LyricsSheet(
                     Text(
                         text = "Lyrics",
                         fontSize = 20.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         color = FrostWhite
                     )
                     Text(
                         text = "${track.title} • ${track.artist}",
                         fontSize = 12.sp,
-                        color = FrostSilver
+                        color = LiquidDurationText
                     )
                 }
 
@@ -618,10 +629,10 @@ private fun LyricsSheet(
                     modifier = Modifier
                         .size(32.dp)
                         .clip(CircleShape)
-                        .background(GlassSurface)
+                        .background(LiquidPillBackground)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Close,
+                        imageVector = Icons.Rounded.Close,
                         contentDescription = "Close",
                         tint = FrostSilver,
                         modifier = Modifier.size(16.dp)
@@ -631,7 +642,6 @@ private fun LyricsSheet(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Lyrics Stream
             val sampleLyrics = listOf(
                 "I've been wondering why I'm walking this wire",
                 "Holding every note like an electric fire",
@@ -647,7 +657,7 @@ private fun LyricsSheet(
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(20.dp)
+                verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 itemsIndexed(sampleLyrics) { index, line ->
                     val isActive = index == 4 || index == 5
@@ -655,7 +665,7 @@ private fun LyricsSheet(
                         text = line,
                         fontSize = if (isActive) 22.sp else 18.sp,
                         fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.SemiBold,
-                        color = if (isActive) FrostWhite else TextMuted.copy(alpha = 0.6f),
+                        color = if (isActive) FrostWhite else LiquidDurationText.copy(alpha = 0.6f),
                         lineHeight = 28.sp
                     )
                 }
@@ -664,12 +674,9 @@ private fun LyricsSheet(
     }
 }
 
-/**
- * Apple-style Playback Queue Sheet ("Now Playing" + "Coming up next")
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun QueueSheet(
+private fun QueueBottomSheet(
     currentTrack: Track,
     queue: List<Track>,
     onSelectTrack: (Track) -> Unit,
@@ -680,7 +687,7 @@ private fun QueueSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = ObsidianBase.copy(alpha = 0.98f),
+        containerColor = LiquidCanvas.copy(alpha = 0.98f),
         scrimColor = Color(0xB3000000),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
@@ -691,7 +698,6 @@ private fun QueueSheet(
                 .padding(horizontal = 22.dp)
                 .padding(bottom = 24.dp)
         ) {
-            // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -700,7 +706,7 @@ private fun QueueSheet(
                 Text(
                     text = "Playing Next",
                     fontSize = 20.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.Bold,
                     color = FrostWhite
                 )
 
@@ -709,10 +715,10 @@ private fun QueueSheet(
                     modifier = Modifier
                         .size(32.dp)
                         .clip(CircleShape)
-                        .background(GlassSurface)
+                        .background(LiquidPillBackground)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Close,
+                        imageVector = Icons.Rounded.Close,
                         contentDescription = "Close",
                         tint = FrostSilver,
                         modifier = Modifier.size(16.dp)
@@ -722,13 +728,12 @@ private fun QueueSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Now Playing Card
             Text(
                 text = "NOW PLAYING",
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.2.sp,
-                color = TextMuted
+                color = LiquidDurationText
             )
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -736,8 +741,8 @@ private fun QueueSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(GlassSurfaceElevated)
-                    .border(1.dp, GlassBorder, RoundedCornerShape(16.dp))
+                    .background(LiquidSurfaceDark)
+                    .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(16.dp))
                     .padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -762,7 +767,7 @@ private fun QueueSheet(
                     Text(
                         text = currentTrack.artist,
                         fontSize = 12.sp,
-                        color = FrostSilver,
+                        color = LiquidDurationText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -770,19 +775,18 @@ private fun QueueSheet(
                 Text(
                     text = currentTrack.durationFormatted,
                     fontSize = 11.sp,
-                    color = TextMuted
+                    color = LiquidDurationText
                 )
             }
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Coming Up Next
             Text(
                 text = "COMING UP",
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.2.sp,
-                color = TextMuted
+                color = LiquidDurationText
             )
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -798,7 +802,7 @@ private fun QueueSheet(
                     Text(
                         text = "End of queue. Search or add more songs!",
                         fontSize = 13.sp,
-                        color = TextMuted
+                        color = LiquidDurationText
                     )
                 }
             } else {
@@ -811,7 +815,7 @@ private fun QueueSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(GlassSurface)
+                                .background(LiquidPillBackground)
                                 .clickable { onSelectTrack(trk) }
                                 .padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -821,7 +825,7 @@ private fun QueueSheet(
                                 contentDescription = trk.title,
                                 modifier = Modifier
                                     .size(42.dp)
-                                    .clip(RoundedCornerShape(8.dp)),
+                                    .clip(RoundedCornerShape(10.dp)),
                                 contentScale = ContentScale.Crop
                             )
                             Spacer(modifier = Modifier.width(12.dp))
@@ -837,15 +841,15 @@ private fun QueueSheet(
                                 Text(
                                     text = trk.artist,
                                     fontSize = 11.sp,
-                                    color = FrostSilver,
+                                    color = LiquidDurationText,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
                             Icon(
-                                imageVector = Icons.Default.DragHandle,
-                                contentDescription = "Reorder",
-                                tint = TextMuted,
+                                imageVector = Icons.Rounded.MoreVert,
+                                contentDescription = "Options",
+                                tint = LiquidDurationText,
                                 modifier = Modifier.size(18.dp)
                             )
                         }

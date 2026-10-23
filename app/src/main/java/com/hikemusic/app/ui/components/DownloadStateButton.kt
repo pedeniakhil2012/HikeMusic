@@ -11,9 +11,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -70,7 +70,7 @@ fun DownloadStateButton(
             when (targetState) {
                 DownloadState.IDLE -> {
                     Icon(
-                        imageVector = Icons.Default.Download,
+                        imageVector = Icons.Rounded.Download,
                         contentDescription = "Download Track",
                         tint = FrostSilver,
                         modifier = Modifier.size(size * 0.52f)
@@ -96,7 +96,7 @@ fun DownloadStateButton(
                 }
                 DownloadState.COMPLETED -> {
                     Icon(
-                        imageVector = Icons.Default.Check,
+                        imageVector = Icons.Rounded.Check,
                         contentDescription = "Downloaded",
                         tint = SuccessGlass,
                         modifier = Modifier.size(size * 0.55f)
@@ -104,7 +104,7 @@ fun DownloadStateButton(
                 }
                 DownloadState.FAILED -> {
                     Icon(
-                        imageVector = Icons.Default.ErrorOutline,
+                        imageVector = Icons.Rounded.ErrorOutline,
                         contentDescription = "Download Failed - Tap to retry",
                         tint = ErrorGlass,
                         modifier = Modifier.size(size * 0.55f)

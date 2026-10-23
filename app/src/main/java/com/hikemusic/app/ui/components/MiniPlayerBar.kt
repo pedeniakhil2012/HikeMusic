@@ -18,10 +18,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SurroundSound
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,13 +42,11 @@ import com.hikemusic.app.model.SpatialAudioSettings
 import com.hikemusic.app.model.Track
 import com.hikemusic.app.ui.theme.FrostSilver
 import com.hikemusic.app.ui.theme.FrostWhite
-import com.hikemusic.app.ui.theme.GlassBorder
-import com.hikemusic.app.ui.theme.GlassBorderSubtle
-import com.hikemusic.app.ui.theme.GlassSurface
-import com.hikemusic.app.ui.theme.GlassSurfaceElevated
-import com.hikemusic.app.ui.theme.ObsidianCard
-import com.hikemusic.app.ui.theme.ObsidianElevated
-import com.hikemusic.app.ui.theme.TextMuted
+import com.hikemusic.app.ui.theme.LiquidBorderCrisp
+import com.hikemusic.app.ui.theme.LiquidBorderSubtle
+import com.hikemusic.app.ui.theme.LiquidDurationText
+import com.hikemusic.app.ui.theme.LiquidPillElevated
+import com.hikemusic.app.ui.theme.LiquidSurfaceDark
 import com.hikemusic.app.ui.theme.TextPureWhite
 
 @Composable
@@ -78,23 +75,16 @@ fun MiniPlayerBar(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 6.dp)
+                .padding(horizontal = 16.dp, vertical = 4.dp)
                 .clip(RoundedCornerShape(20.dp))
                 .border(
                     width = 1.dp,
                     brush = Brush.verticalGradient(
-                        listOf(GlassBorder, GlassBorderSubtle)
+                        listOf(LiquidBorderCrisp, LiquidBorderSubtle)
                     ),
                     shape = RoundedCornerShape(20.dp)
                 )
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0x38222838),
-                            ObsidianCard.copy(alpha = 0.95f)
-                        )
-                    )
-                )
+                .background(LiquidSurfaceDark)
                 .clickable { onExpandClick() }
         ) {
             Column {
@@ -104,20 +94,20 @@ fun MiniPlayerBar(
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Artwork Thumbnail
+                    // Left: Thumbnail (42dp x 42dp, rounded 10dp)
                     AsyncImage(
                         model = track.artworkUrl,
                         contentDescription = track.title,
                         modifier = Modifier
-                            .size(46.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(ObsidianElevated),
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0x22FFFFFF)),
                         contentScale = ContentScale.Crop
                     )
 
                     Spacer(modifier = Modifier.width(12.dp))
 
-                    // Title & Artist
+                    // Middle: Title & Artist Name
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = track.title,
@@ -127,41 +117,24 @@ fun MiniPlayerBar(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = track.artist,
-                                fontSize = 12.sp,
-                                color = TextMuted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            if (spatialSettings.isEnabled) {
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(GlassSurfaceElevated)
-                                        .padding(horizontal = 4.dp, vertical = 1.dp)
-                                ) {
-                                    Text(
-                                        text = "3D",
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = FrostWhite
-                                    )
-                                }
-                            }
-                        }
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = track.artist,
+                            fontSize = 12.sp,
+                            color = LiquidDurationText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
 
-                    // Play/Pause Action Pill
+                    // Right: Quick Play/Pause and Next Vector Icon Buttons
                     IconButton(
                         onClick = onPlayPauseClick,
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background(GlassSurfaceElevated)
-                            .border(1.dp, GlassBorderSubtle, CircleShape)
+                            .background(LiquidPillElevated)
+                            .border(1.dp, LiquidBorderSubtle, CircleShape)
                     ) {
                         if (isBuffering) {
                             CircularProgressIndicator(
@@ -171,31 +144,30 @@ fun MiniPlayerBar(
                             )
                         } else {
                             Icon(
-                                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                 contentDescription = if (isPlaying) "Pause" else "Play",
                                 tint = FrostWhite,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
 
-                    // Next Action
                     IconButton(
                         onClick = onNextClick,
                         modifier = Modifier.size(36.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.SkipNext,
+                            imageVector = Icons.Rounded.SkipNext,
                             contentDescription = "Next Track",
                             tint = FrostSilver,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                 }
 
-                // Progress Indicator
+                // Smooth Progress Indicator
                 LinearProgressIndicator(
                     progress = progress,
                     modifier = Modifier

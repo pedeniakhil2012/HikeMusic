@@ -19,25 +19,24 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SurroundSound
+import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -49,7 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
@@ -65,37 +63,34 @@ import com.hikemusic.app.model.DownloadItem
 import com.hikemusic.app.model.Playlist
 import com.hikemusic.app.model.SpatialAudioSettings
 import com.hikemusic.app.model.Track
-import com.hikemusic.app.ui.components.ConnectYouTubeSheet
-import com.hikemusic.app.ui.components.GlassmorphicCard
-import com.hikemusic.app.ui.components.SpatialAudioBadge
+import com.hikemusic.app.model.UserSession
 import com.hikemusic.app.ui.components.TrackListItem
-import com.hikemusic.app.ui.theme.FrostIce
 import com.hikemusic.app.ui.theme.FrostSilver
 import com.hikemusic.app.ui.theme.FrostWhite
-import com.hikemusic.app.ui.theme.GlassBorder
-import com.hikemusic.app.ui.theme.GlassBorderSubtle
-import com.hikemusic.app.ui.theme.GlassSurface
-import com.hikemusic.app.ui.theme.GlassSurfaceElevated
-import com.hikemusic.app.ui.theme.ObsidianBase
-import com.hikemusic.app.ui.theme.ObsidianCard
-import com.hikemusic.app.ui.theme.ObsidianElevated
-import com.hikemusic.app.ui.theme.TextMuted
+import com.hikemusic.app.ui.theme.LiquidAccentCyan
+import com.hikemusic.app.ui.theme.LiquidAccentGlow
+import com.hikemusic.app.ui.theme.LiquidBorderCrisp
+import com.hikemusic.app.ui.theme.LiquidBorderSubtle
+import com.hikemusic.app.ui.theme.LiquidCanvas
+import com.hikemusic.app.ui.theme.LiquidDurationText
+import com.hikemusic.app.ui.theme.LiquidPillBackground
+import com.hikemusic.app.ui.theme.LiquidSurfaceDark
+import com.hikemusic.app.ui.theme.LiquidSurfaceLight
 import com.hikemusic.app.ui.theme.TextPureWhite
-import com.hikemusic.app.ui.theme.YouTubeRed
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     repository: MusicRepository,
+    userSession: UserSession,
     downloadManager: TrackDownloadManager,
     currentTrack: Track?,
     isPlaying: Boolean,
     spatialSettings: SpatialAudioSettings,
     downloadStates: Map<String, DownloadItem>,
     onTrackSelect: (Track, List<Track>) -> Unit,
-    onSpatialToggle: () -> Unit,
+    onOpenAccount: () -> Unit,
     onOpenSpatialSheet: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -107,7 +102,6 @@ fun HomeScreen(
     var searchResults by remember { mutableStateOf<List<Track>>(emptyList()) }
     var isSearching by remember { mutableStateOf(false) }
     var isSearchActive by remember { mutableStateOf(false) }
-    var showConnectYouTube by remember { mutableStateOf(false) }
 
     val savedPlaylists by repository.getSavedPlaylistsFlow().collectAsState(initial = emptyList())
     var trendingTracks by remember { mutableStateOf<List<Track>>(emptyList()) }
@@ -120,10 +114,9 @@ fun HomeScreen(
         spatialTracks = repository.getSpatialExperienceTracks()
     }
 
-    // Auto-fetch suggestions on typing debounce
     LaunchedEffect(searchQuery) {
         if (searchQuery.length >= 2 && isSearchActive) {
-            delay(300)
+            delay(280)
             suggestions = repository.getQuerySuggestions(searchQuery)
         } else {
             suggestions = emptyList()
@@ -142,24 +135,12 @@ fun HomeScreen(
         }
     }
 
-    if (showConnectYouTube) {
-        ConnectYouTubeSheet(
-            repository = repository,
-            onPlaylistImported = { playlist ->
-                if (playlist.tracks.isNotEmpty()) {
-                    onTrackSelect(playlist.tracks.first(), playlist.tracks)
-                }
-            },
-            onDismiss = { showConnectYouTube = false }
-        )
-    }
-
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(ObsidianBase)
+            .background(LiquidCanvas)
     ) {
-        // App Header & Branding (LastWave style)
+        // App Header: Liquid Glass Branding + Profile Chip
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -188,42 +169,51 @@ fun HomeScreen(
                     text = "LIQUID GLASS AUDIO",
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    color = TextMuted,
+                    color = LiquidDurationText,
                     letterSpacing = 1.2.sp
                 )
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // Connect Google Account Pill (100% Optional - Guest Mode supported)
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(GlassSurface)
-                        .border(1.dp, GlassBorderSubtle, RoundedCornerShape(20.dp))
-                        .clickable { showConnectYouTube = true }
-                        .padding(horizontal = 12.dp, vertical = 7.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        // Google Brand Multi-Color dot
-                        Box(
+            // Top Profile Chip (Displays Avatar + Name if Logged in, or Icons.Rounded.AccountCircle with "Guest" badge)
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(LiquidPillBackground)
+                    .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(22.dp))
+                    .clickable { onOpenAccount() }
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (userSession.isLoggedIn && !userSession.avatarUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = userSession.avatarUrl,
+                            contentDescription = userSession.displayName,
                             modifier = Modifier
-                                .size(9.dp)
+                                .size(24.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF4285F4))
+                                .border(1.dp, LiquidAccentCyan, CircleShape),
+                            contentScale = ContentScale.Crop
                         )
-                        Spacer(modifier = Modifier.width(7.dp))
-                        Text(
-                            text = "Connect Google",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = FrostWhite
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.AccountCircle,
+                            contentDescription = "Guest",
+                            tint = LiquidAccentCyan,
+                            modifier = Modifier.size(22.dp)
                         )
                     }
+                    Spacer(modifier = Modifier.width(7.dp))
+                    Text(
+                        text = if (userSession.isLoggedIn) userSession.shortName else "Guest",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = FrostWhite
+                    )
                 }
             }
         }
 
-        // Search Bar (Frosted Glass Pill)
+        // Search Bar (Liquid Glass Translucent Pill)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -241,16 +231,16 @@ fun HomeScreen(
                 placeholder = {
                     Text(
                         text = "Search songs, artists, Dolby 3D tracks...",
-                        color = TextMuted,
+                        color = LiquidDurationText,
                         fontSize = 13.sp
                     )
                 },
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Default.Search,
+                        imageVector = Icons.Rounded.Search,
                         contentDescription = "Search",
                         tint = FrostSilver,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 },
                 trailingIcon = {
@@ -263,10 +253,10 @@ fun HomeScreen(
                             focusManager.clearFocus()
                         }) {
                             Icon(
-                                imageVector = Icons.Default.Clear,
-                                contentDescription = "Clear Search",
+                                imageVector = Icons.Rounded.Clear,
+                                contentDescription = "Clear",
                                 tint = FrostSilver,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
@@ -274,25 +264,26 @@ fun HomeScreen(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { executeSearch(searchQuery) }),
-                colors = TextFieldDefaults.outlinedTextFieldColors(
-                    containerColor = ObsidianCard,
-                    focusedBorderColor = FrostWhite,
-                    unfocusedBorderColor = GlassBorderSubtle,
+                colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = TextPureWhite,
-                    unfocusedTextColor = TextPureWhite
+                    unfocusedTextColor = TextPureWhite,
+                    focusedContainerColor = LiquidSurfaceDark,
+                    unfocusedContainerColor = LiquidSurfaceDark,
+                    focusedBorderColor = LiquidAccentCyan,
+                    unfocusedBorderColor = LiquidBorderSubtle
                 )
             )
         }
 
-        // Suggestions Dropdown
+        // Autocomplete Suggestions Dropdown
         if (suggestions.isNotEmpty()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 4.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(ObsidianElevated)
-                    .border(1.dp, GlassBorderSubtle, RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(LiquidSurfaceDark)
+                    .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(16.dp))
             ) {
                 suggestions.take(5).forEach { item ->
                     Row(
@@ -306,16 +297,16 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Search,
+                            imageVector = Icons.Rounded.Search,
                             contentDescription = null,
-                            tint = TextMuted,
-                            modifier = Modifier.size(15.dp)
+                            tint = LiquidDurationText,
+                            modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = item,
-                            fontSize = 13.sp,
-                            color = FrostSilver
+                            color = FrostWhite,
+                            fontSize = 13.sp
                         )
                     }
                 }
@@ -323,49 +314,51 @@ fun HomeScreen(
         }
 
         // Main Content Area
-        if (isSearchActive && searchQuery.isNotBlank()) {
-            // Search Results Mode
-            if (isSearching) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(
-                        color = FrostWhite,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(32.dp)
-                    )
-                }
-            } else if (searchResults.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
+        if (isSearchActive && (isSearching || searchResults.isNotEmpty())) {
+            // SEARCH RESULTS
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "No results found for \"$searchQuery\"",
-                        color = TextMuted,
-                        fontSize = 14.sp
+                        text = "SEARCH RESULTS",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.2.sp,
+                        color = LiquidDurationText
                     )
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    item {
+                    if (isSearching) {
+                        CircularProgressIndicator(
+                            color = FrostWhite,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    } else {
                         Text(
-                            text = "SEARCH RESULTS (${searchResults.size})",
+                            text = "${searchResults.size} tracks",
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = FrostSilver,
-                            letterSpacing = 1.sp,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
+                            color = LiquidDurationText
                         )
                     }
-                    items(searchResults) { track ->
+                }
+
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    contentPadding = PaddingValues(bottom = 120.dp)
+                ) {
+                    itemsIndexed(searchResults) { index, track ->
                         TrackListItem(
                             track = track,
+                            index = index + 1,
                             isCurrentTrack = currentTrack?.id == track.id,
                             isPlaying = isPlaying,
                             downloadItem = downloadStates[track.id],
@@ -376,322 +369,125 @@ fun HomeScreen(
                 }
             }
         } else {
-            // Default Discovery Feed
+            // DISCOVERY HOME FEED
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 120.dp)
             ) {
-                // Connected YouTube Banner / Carousel
-                item {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    if (savedPlaylists.isNotEmpty()) {
-                        SectionHeader(title = "Connected YouTube Playlists", onActionClick = { showConnectYouTube = true }, actionLabel = "+ Add")
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 18.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            items(savedPlaylists) { pl ->
-                                PlaylistCard(
-                                    playlist = pl,
-                                    onPlay = {
-                                        if (pl.tracks.isNotEmpty()) {
-                                            onTrackSelect(pl.tracks.first(), pl.tracks)
-                                        }
-                                    }
-                                )
-                            }
-                        }
-                    } else {
-                        // YouTube Connect Prompt Card
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 6.dp)
-                        ) {
-                            GlassmorphicCard(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { showConnectYouTube = true }
+                // 1. Curated Playlists Carousel
+                if (curatedPlaylists.isNotEmpty()) {
+                    item {
+                        Column(modifier = Modifier.padding(top = 10.dp)) {
+                            Text(
+                                text = "CURATED AUDIO EXPERIENCES",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.4.sp,
+                                color = LiquidDurationText,
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                            )
+
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(16.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(44.dp)
-                                            .clip(CircleShape)
-                                            .background(YouTubeRed.copy(alpha = 0.15f))
-                                            .border(1.dp, YouTubeRed.copy(alpha = 0.4f), CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.PlayCircle,
-                                            contentDescription = null,
-                                            tint = YouTubeRed,
-                                            modifier = Modifier.size(24.dp)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(14.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "Connect YouTube Music",
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = TextPureWhite
-                                        )
-                                        Text(
-                                            text = "Sync & stream your playlists directly in HikeMusic",
-                                            fontSize = 12.sp,
-                                            color = TextMuted
-                                        )
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .background(GlassSurfaceElevated)
-                                            .border(1.dp, GlassBorderSubtle, RoundedCornerShape(16.dp))
-                                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                                    ) {
-                                        Text(
-                                            text = "Connect",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = FrostWhite
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 3D Spatial Audio Virtualizer Promo Glass Card
-                item {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 6.dp)
-                    ) {
-                        GlassmorphicCard(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onOpenSpatialSheet() }
-                        ) {
-                            Column(modifier = Modifier.padding(18.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(7.dp)
-                                                .clip(CircleShape)
-                                                .background(if (spatialSettings.isEnabled) FrostWhite else TextMuted)
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = if (spatialSettings.isEnabled) "3D SOUNDSTAGE ACTIVE" else "STEREO SOUNDSTAGE",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (spatialSettings.isEnabled) FrostWhite else TextMuted,
-                                            letterSpacing = 1.sp
-                                        )
-                                    }
-
-                                    Icon(
-                                        imageVector = Icons.Default.SurroundSound,
-                                        contentDescription = null,
-                                        tint = FrostWhite,
-                                        modifier = Modifier.size(22.dp)
+                                items(curatedPlaylists) { playlist ->
+                                    PlaylistCard(
+                                        playlist = playlist,
+                                        onPlay = {
+                                            if (playlist.tracks.isNotEmpty()) {
+                                                onTrackSelect(playlist.tracks.first(), playlist.tracks)
+                                            }
+                                        }
                                     )
                                 }
-
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                Text(
-                                    text = "3D Spatial Virtualizer & Acoustic Engine",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextPureWhite
-                                )
-                                Text(
-                                    text = "Emulates multi-channel Dolby Atmos soundstage widening and sub-bass depth over any headphones.",
-                                    fontSize = 12.sp,
-                                    color = TextMuted,
-                                    modifier = Modifier.padding(top = 4.dp)
-                                )
-
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                Text(
-                                    text = "Tap to configure soundstage →",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = FrostSilver
-                                )
                             }
                         }
                     }
                 }
 
-                // 3D Spatial Audio Experience Showcase
-                item {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    SectionHeader(title = "3D Spatial Soundstage Showcase")
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 18.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        items(spatialTracks) { track ->
-                            SpatialTrackCard(
-                                track = track,
-                                onPlay = { onTrackSelect(track, spatialTracks) }
-                            )
-                        }
-                    }
-                }
-
-                // Curated Playlists
-                item {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    SectionHeader(title = "Curated Selections")
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 18.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        items(curatedPlaylists) { playlist ->
-                            PlaylistCard(
-                                playlist = playlist,
-                                onPlay = {
-                                    if (playlist.tracks.isNotEmpty()) {
-                                        onTrackSelect(playlist.tracks.first(), playlist.tracks)
-                                    }
+                // 2. Spatial 3D Masterpieces
+                if (spatialTracks.isNotEmpty()) {
+                    item {
+                        Column(modifier = Modifier.padding(top = 20.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.GraphicEq,
+                                        contentDescription = null,
+                                        tint = LiquidAccentCyan,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "3D SPATIAL AUDIO MASTERED",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.2.sp,
+                                        color = LiquidDurationText
+                                    )
                                 }
-                            )
+                            }
+
+                            Column(
+                                modifier = Modifier.padding(horizontal = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                spatialTracks.take(4).forEachIndexed { idx, track ->
+                                    TrackListItem(
+                                        track = track,
+                                        index = idx + 1,
+                                        isCurrentTrack = currentTrack?.id == track.id,
+                                        isPlaying = isPlaying,
+                                        downloadItem = downloadStates[track.id],
+                                        onTrackClick = { onTrackSelect(track, spatialTracks) },
+                                        onDownloadClick = { downloadManager.startDownload(track) }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
 
-                // Trending Streams
-                item {
-                    Spacer(modifier = Modifier.height(18.dp))
-                    SectionHeader(title = "Trending Streams")
-                }
+                // 3. Trending YouTube Hits
+                if (trendingTracks.isNotEmpty()) {
+                    item {
+                        Column(modifier = Modifier.padding(top = 22.dp)) {
+                            Text(
+                                text = "GLOBAL TRENDING HITS",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.2.sp,
+                                color = LiquidDurationText,
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                            )
 
-                items(trendingTracks) { track ->
-                    Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp)) {
-                        TrackListItem(
-                            track = track,
-                            isCurrentTrack = currentTrack?.id == track.id,
-                            isPlaying = isPlaying,
-                            downloadItem = downloadStates[track.id],
-                            onTrackClick = { onTrackSelect(track, trendingTracks) },
-                            onDownloadClick = { downloadManager.startDownload(track) }
-                        )
+                            Column(
+                                modifier = Modifier.padding(horizontal = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                trendingTracks.take(10).forEachIndexed { idx, track ->
+                                    TrackListItem(
+                                        track = track,
+                                        index = idx + 1,
+                                        isCurrentTrack = currentTrack?.id == track.id,
+                                        isPlaying = isPlaying,
+                                        downloadItem = downloadStates[track.id],
+                                        onTrackClick = { onTrackSelect(track, trendingTracks) },
+                                        onDownloadClick = { downloadManager.startDownload(track) }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-fun SectionHeader(
-    title: String,
-    onActionClick: (() -> Unit)? = null,
-    actionLabel: String? = null
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = title,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = FrostWhite
-        )
-        if (onActionClick != null && actionLabel != null) {
-            Text(
-                text = actionLabel,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = FrostSilver,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { onActionClick() }
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-            )
-        }
-    }
-}
-
-@Composable
-fun SpatialTrackCard(track: Track, onPlay: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .width(148.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(ObsidianCard)
-            .border(1.dp, GlassBorderSubtle, RoundedCornerShape(16.dp))
-            .clickable { onPlay() }
-            .padding(8.dp)
-    ) {
-        Column {
-            Box(
-                modifier = Modifier
-                    .size(132.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(ObsidianElevated)
-            ) {
-                AsyncImage(
-                    model = track.artworkUrl,
-                    contentDescription = track.title,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(6.dp)
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(FrostWhite),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.PlayArrow,
-                        contentDescription = "Play",
-                        tint = ObsidianBase,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = track.title,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextPureWhite,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = track.artist,
-                fontSize = 11.sp,
-                color = TextMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }
@@ -701,18 +497,18 @@ fun PlaylistCard(playlist: Playlist, onPlay: () -> Unit) {
     Box(
         modifier = Modifier
             .width(152.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(ObsidianCard)
-            .border(1.dp, GlassBorderSubtle, RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
+            .background(LiquidSurfaceDark)
+            .border(1.dp, LiquidBorderSubtle, RoundedCornerShape(18.dp))
             .clickable { onPlay() }
-            .padding(8.dp)
+            .padding(10.dp)
     ) {
         Column {
             Box(
                 modifier = Modifier
-                    .size(136.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(ObsidianElevated)
+                    .size(132.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(LiquidSurfaceLight)
             ) {
                 if (playlist.coverUrl.isNotBlank()) {
                     AsyncImage(
@@ -727,7 +523,7 @@ fun PlaylistCard(playlist: Playlist, onPlay: () -> Unit) {
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.PlayCircle,
+                            imageVector = Icons.Rounded.PlayCircle,
                             contentDescription = null,
                             tint = FrostSilver,
                             modifier = Modifier.size(36.dp)
@@ -739,15 +535,16 @@ fun PlaylistCard(playlist: Playlist, onPlay: () -> Unit) {
             Text(
                 text = playlist.title,
                 fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 color = TextPureWhite,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = "${playlist.trackCount} Tracks",
                 fontSize = 11.sp,
-                color = FrostSilver
+                color = LiquidDurationText
             )
         }
     }

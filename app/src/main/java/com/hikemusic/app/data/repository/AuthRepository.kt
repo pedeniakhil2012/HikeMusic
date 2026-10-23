@@ -1,0 +1,110 @@
+package com.hikemusic.app.data.repository
+
+import android.content.Context
+import android.content.SharedPreferences
+import com.google.gson.Gson
+import com.hikemusic.app.model.UserSession
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class AuthRepository(context: Context) {
+
+    companion object {
+        private const val PREFS_NAME = "hike_auth_prefs"
+        private const val KEY_SESSION = "key_user_session"
+
+        @Volatile
+        private var instance: AuthRepository? = null
+
+        fun getInstance(context: Context): AuthRepository {
+            return instance ?: synchronized(this) {
+                instance ?: AuthRepository(context.applicationContext).also { instance = it }
+            }
+        }
+    }
+
+    private val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val gson = Gson()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val _session = MutableStateFlow(loadSession())
+    val session: StateFlow<UserSession> = _session.asStateFlow()
+
+    private fun loadSession(): UserSession {
+        val json = prefs.getString(KEY_SESSION, null) ?: return UserSession(isLoggedIn = false)
+        return try {
+            gson.fromJson(json, UserSession::class.java) ?: UserSession(isLoggedIn = false)
+        } catch (e: Exception) {
+            UserSession(isLoggedIn = false)
+        }
+    }
+
+    private fun persistSession(session: UserSession) {
+        val json = gson.toJson(session)
+        prefs.edit().putString(KEY_SESSION, json).apply()
+        _session.value = session
+    }
+
+    suspend fun connectGoogle(
+        displayName: String = "Google Music User",
+        email: String = "user@gmail.com",
+        avatarUrl: String? = null,
+        token: String? = "oauth_token_hike_mock"
+    ): Result<UserSession> = withContext(Dispatchers.IO) {
+        try {
+            val updated = UserSession(
+                isLoggedIn = true,
+                userId = "google_${email.hashCode()}",
+                displayName = displayName,
+                email = email,
+                avatarUrl = avatarUrl ?: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&q=80",
+                oauthToken = token,
+                isGoogleConnected = true
+            )
+            persistSession(updated)
+            Result.success(updated)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun connectWithCookie(
+        cookieString: String,
+        displayName: String = "Connected Account"
+    ): Result<UserSession> = withContext(Dispatchers.IO) {
+        try {
+            if (cookieString.isBlank()) {
+                return@withContext Result.failure(IllegalArgumentException("Cookie cannot be empty"))
+            }
+            val updated = UserSession(
+                isLoggedIn = true,
+                userId = "yt_${cookieString.hashCode()}",
+                displayName = displayName,
+                email = "Synced via YouTube Cookie",
+                avatarUrl = "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&q=80",
+                authCookie = cookieString,
+                isGoogleConnected = true
+            )
+            persistSession(updated)
+            Result.success(updated)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun logout(): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            prefs.edit().remove(KEY_SESSION).apply()
+            _session.value = UserSession(isLoggedIn = false)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+}
