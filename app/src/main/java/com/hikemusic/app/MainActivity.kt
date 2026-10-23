@@ -112,7 +112,7 @@ class MainActivity : ComponentActivity() {
             var showSpatialConfigSheet by remember { mutableStateOf(false) }
             var showAccountSheet by remember { mutableStateOf(false) }
             var showCreateSheet by remember { mutableStateOf(false) }
-            var selectedAudioQuality by remember { mutableStateOf(AudioQualityTier.HIGH_QUALITY_OPUS) }
+            var selectedAudioQuality by remember { mutableStateOf(AudioQualityTier.MAX_QUALITY) }
 
             val userSession by authRepository.session.collectAsState()
             val currentTrack by playerManager.currentTrack.collectAsState()
@@ -129,12 +129,11 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
 
             fun handleTrackSelection(track: Track, newQueue: List<Track>) {
+                playerManager.playTrack(track, newQueue)
                 scope.launch {
-                    val resolved = repository.resolveStreamUrl(track)
-                    playerManager.playTrack(resolved, newQueue)
-                    repository.recordTrackPlayed(resolved)
+                    repository.recordTrackPlayed(track)
                     repository.savePlaybackState(
-                        currentTrack = resolved,
+                        currentTrack = track,
                         positionMs = 0L,
                         queue = newQueue,
                         spatialSettings = playerManager.spatialSettings.value
@@ -357,7 +356,14 @@ fun FloatingIslandBottomNavigation(
                 LiquidBorderCrisp,
                 RoundedCornerShape(32.dp)
             )
-            .background(LiquidSurfaceDark)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0xE61E2430),
+                        Color(0xD9141822)
+                    )
+                )
+            )
             .padding(horizontal = 8.dp, vertical = 6.dp)
     ) {
         Row(
@@ -371,12 +377,12 @@ fun FloatingIslandBottomNavigation(
 
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(if (isSelected) LiquidAccentGlow else Color.Transparent)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(if (isSelected) Color(0xFF334E60) else Color.Transparent)
                         .border(
                             1.dp,
-                            if (isSelected) LiquidAccentCyan.copy(alpha = 0.45f) else Color.Transparent,
-                            RoundedCornerShape(24.dp)
+                            if (isSelected) LiquidAccentCyan.copy(alpha = 0.6f) else Color.Transparent,
+                            RoundedCornerShape(22.dp)
                         )
                         .debouncedClickable(intervalMs = 300L) {
                             if (isCreate) {
@@ -385,7 +391,7 @@ fun FloatingIslandBottomNavigation(
                                 onScreenSelected(screen)
                             }
                         }
-                        .padding(horizontal = if (isSelected) 18.dp else 14.dp, vertical = 10.dp),
+                        .padding(horizontal = if (isSelected) 18.dp else 14.dp, vertical = 9.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Row(

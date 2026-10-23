@@ -11,31 +11,25 @@ enum class AudioQualityTier(
     MAX_QUALITY(
         title = "Max Quality",
         badge = "24-BIT / 192k",
-        description = "Studio master spatial resolution with uncapped dynamic range.",
+        description = "Up to 24-bit / 192 kHz • Lossless Studio FLAC",
         bitrateKbps = 1920
     ),
     HI_RES_AUDIO(
         title = "Hi-Res Audio",
-        badge = "FLAC 24/96",
-        description = "Lossless FLAC studio stream with ultra-wide soundstage.",
+        badge = "24-BIT / 96k",
+        description = "24-bit / 96 kHz • Lossless Studio FLAC",
         bitrateKbps = 960
     ),
     CD_LOSSLESS(
         title = "CD Lossless",
         badge = "16-BIT / 44.1k",
-        description = "Original uncompressed 1411 kbps PCM CD master fidelity.",
+        description = "16-bit / 44.1 kHz • Lossless CD FLAC",
         bitrateKbps = 1411
-    ),
-    HIGH_QUALITY_OPUS(
-        title = "High Quality",
-        badge = "[HQ] OPUS 320k",
-        description = "VBR Opus audio optimized for rich bass and clear acoustics.",
-        bitrateKbps = 320
     ),
     STANDARD_QUALITY(
         title = "Standard Quality",
-        badge = "AAC 160k",
-        description = "Fast buffering and low data usage with crisp vocal reproduction.",
-        bitrateKbps = 160
+        badge = "320 kbps",
+        description = "320 kbps • MP3 (Data Saver)",
+        bitrateKbps = 320
     )
 }

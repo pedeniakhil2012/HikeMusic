@@ -127,40 +127,29 @@ class MusicRepository(
             }
         }
 
-        // If track already has a valid remote stream URL
-        if (!track.streamUrl.isNullOrBlank() && track.streamUrl.startsWith("http")) {
+        // If track already has a fresh direct stream URL in-memory (not expired fallback)
+        if (!track.streamUrl.isNullOrBlank() && 
+            track.streamUrl.contains("googlevideo.com") &&
+            !track.streamUrl.contains("codeskulptor")) {
             return@withContext track
         }
 
-        // Otherwise extract fresh high-bitrate stream from API
+        // Extract fresh direct high-bitrate stream from InnerTube / YouTube API using exact track.id
         val streamResult = apiClient.extractAudioStream(track.id)
-        if (streamResult != null) {
+        if (streamResult != null && streamResult.url.isNotBlank()) {
             val updated = track.copy(
                 streamUrl = streamResult.url,
                 audioFormat = streamResult.format,
                 bitRate = streamResult.bitrate
             )
-            database.trackDao().insertTrack(TrackEntity.fromTrack(updated))
+            // Note: We do NOT persist expiring remote googlevideo stream URLs into Room SQLite,
+            // as they expire after a short time. Only metadata and local downloads are saved.
             return@withContext updated
         }
 
-        // Guaranteed fallback audio stream if live YouTube proxy is down
-        val fallbackUrls = listOf(
-            "https://commondatastorage.googleapis.com/codeskulptor-demos/riceracer_soundtrack.mp3",
-            "https://commondatastorage.googleapis.com/codeskulptor-assets/Epoq-Lepidoptera.ogg",
-            "https://commondatastorage.googleapis.com/codeskulptor-demos/DDR_assets/Sevish_-__integers.mp3",
-            "https://commondatastorage.googleapis.com/codeskulptor-assets/Collision8-Bit.ogg"
-        )
-        val hash = kotlin.math.abs(track.id.hashCode()) % fallbackUrls.size
-        val safeFallback = fallbackUrls[hash]
-
-        val fallbackTrack = track.copy(
-            streamUrl = safeFallback,
-            audioFormat = "HQ 320k Spatial Master",
-            bitRate = 320000
-        )
-        database.trackDao().insertTrack(TrackEntity.fromTrack(fallbackTrack))
-        fallbackTrack
+        android.util.Log.e("MusicRepository", "Failed to resolve stream URL for videoId: ${track.id} (${track.title})")
+        // Return track with empty streamUrl so player handles error gracefully rather than playing fake song
+        track.copy(streamUrl = "")
     }
 
     fun getDownloadedTracksFlow(): Flow<List<Track>> {

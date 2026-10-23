@@ -10,7 +10,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 sealed class Screen(val route: String, val title: String, val icon: ImageVector) {
     object Home : Screen("home", "Home", Icons.Rounded.Home)
     object Create : Screen("create", "Create", Icons.Rounded.Add)
-    object Library : Screen("library", "Library", Icons.Rounded.QueueMusic)
-    object Vault : Screen("vault", "Vault", Icons.Rounded.QueueMusic)
+    object Library : Screen("library", "Playlists", Icons.Rounded.QueueMusic)
+    object Vault : Screen("vault", "Playlists", Icons.Rounded.QueueMusic)
     object Settings : Screen("settings", "Settings", Icons.Rounded.Settings)
 }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BlurOn
@@ -27,12 +28,14 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Logout
+import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Share
@@ -81,6 +84,7 @@ import com.hikemusic.app.ui.components.AccountProfileBottomSheet
 import com.hikemusic.app.ui.components.AudioQualityBottomSheet
 import com.hikemusic.app.ui.components.GlassmorphicCard
 import com.hikemusic.app.ui.components.SpatialAudioVisualizer
+import com.hikemusic.app.ui.components.SpatialSettingsSheet
 import com.hikemusic.app.ui.theme.FrostSilver
 import com.hikemusic.app.ui.theme.FrostWhite
 import com.hikemusic.app.ui.theme.LiquidAccentCyan
@@ -118,6 +122,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     var showQualitySheet by remember { mutableStateOf(false) }
     var showAccountSheet by remember { mutableStateOf(false) }
+    var showSpatialSheet by remember { mutableStateOf(false) }
     var showClearConfirmDialog by remember { mutableStateOf(false) }
 
     val isManualOffline by networkMonitor.isManualOffline.collectAsState()
@@ -436,13 +441,13 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "Liquid Glass Surface Blur",
+                                text = "Liquid Glass",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = FrostWhite
                             )
                             Text(
-                                text = "Multi-pass translucent glass surfaces and dynamic aura glow",
+                                text = "iOS-style translucent materials across the app",
                                 fontSize = 11.sp,
                                 color = LiquidDurationText
                             )
@@ -467,8 +472,11 @@ fun SettingsScreen(
                     modifier = Modifier.padding(vertical = 12.dp)
                 )
 
+                // Row 2: Lyrics Animation (Matching reference Image 4)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { /* Toggle/Configure Lyrics Animation */ },
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -485,7 +493,7 @@ fun SettingsScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
+                                imageVector = Icons.Rounded.Lyrics,
                                 contentDescription = null,
                                 tint = FrostWhite,
                                 modifier = Modifier.size(18.dp)
@@ -494,28 +502,81 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "Gapless Audio Transitions",
+                                text = "Lyrics Animation",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = FrostWhite
                             )
                             Text(
-                                text = "Zero silence between queued tracks",
+                                text = "Apple Fluid • Smooth spring scaling with dynamic focal tracking",
                                 fontSize = 11.sp,
                                 color = LiquidDurationText
                             )
                         }
                     }
 
-                    Switch(
-                        checked = gaplessPlayback,
-                        onCheckedChange = { gaplessPlayback = it },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = FrostWhite,
-                            checkedTrackColor = LiquidAccentCyan,
-                            uncheckedThumbColor = FrostSilver,
-                            uncheckedTrackColor = LiquidPillBackground
-                        )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                        contentDescription = "Navigate",
+                        tint = LiquidDurationText,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+
+                HorizontalDivider(
+                    color = LiquidBorderSubtle,
+                    thickness = 1.dp,
+                    modifier = Modifier.padding(vertical = 12.dp)
+                )
+
+                // Row 3: Equalizer (Matching reference Image 4)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showSpatialSheet = true },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(LiquidPillBackground)
+                                .border(1.dp, LiquidBorderSubtle, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Equalizer,
+                                contentDescription = null,
+                                tint = FrostWhite,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = "Equalizer",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = FrostWhite
+                            )
+                            Text(
+                                text = "10-Band Graphic Parametric EQ & Bass Boost",
+                                fontSize = 11.sp,
+                                color = LiquidDurationText
+                            )
+                        }
+                    }
+
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                        contentDescription = "Navigate",
+                        tint = LiquidDurationText,
+                        modifier = Modifier.size(14.dp)
                     )
                 }
 
@@ -814,6 +875,14 @@ fun SettingsScreen(
             session = userSession,
             authRepository = authRepository,
             onDismiss = { showAccountSheet = false }
+        )
+    }
+
+    if (showSpatialSheet) {
+        SpatialSettingsSheet(
+            settings = spatialSettings,
+            onSettingsChanged = { onUpdateSpatialSettings(it) },
+            onDismiss = { showSpatialSheet = false }
         )
     }
 

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -107,7 +108,7 @@ fun NowPlayingScreen(
     shuffleEnabled: Boolean,
     repeatMode: Int,
     queue: List<Track> = emptyList(),
-    currentQuality: AudioQualityTier = AudioQualityTier.HIGH_QUALITY_OPUS,
+    currentQuality: AudioQualityTier = AudioQualityTier.MAX_QUALITY,
     onQualitySelected: (AudioQualityTier) -> Unit = {},
     onPlayPauseClick: () -> Unit,
     onNextClick: () -> Unit,
@@ -205,15 +206,16 @@ fun NowPlayingScreen(
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "PLAYING FROM",
+                        text = "NOW PLAYING",
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 1.6.sp,
                         color = LiquidDurationText
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = if (track.album.isNotBlank()) track.album else "Single",
-                        fontSize = 12.sp,
+                        text = if (track.album.isNotBlank()) track.album else "HikeMusic",
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = FrostWhite,
                         maxLines = 1,
@@ -230,8 +232,8 @@ fun NowPlayingScreen(
                         .border(1.dp, LiquidBorderSubtle, CircleShape)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.QueueMusic,
-                        contentDescription = "Queue",
+                        imageVector = Icons.Rounded.MoreVert,
+                        contentDescription = "Options & Queue",
                         tint = FrostWhite,
                         modifier = Modifier.size(20.dp)
                     )
@@ -322,14 +324,12 @@ fun NowPlayingScreen(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // 3. Scrubber / Progress Bar (Thick modern pill track: 8dp-10dp, bottom timestamps)
+            // 3. Scrubber / Progress Bar (Thick modern pill track: 8dp-10dp, vertical thumb, bottom timestamps)
             Column(modifier = Modifier.fillMaxWidth()) {
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(9.dp)
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(LiquidPillBackground)
+                        .height(20.dp)
                         .pointerInput(Unit) {
                             detectTapGestures { offset ->
                                 val fraction = (offset.x / size.width).coerceIn(0f, 1f)
@@ -353,17 +353,28 @@ fun NowPlayingScreen(
                                     scrubFraction = (change.position.x / size.width).coerceIn(0f, 1f)
                                 }
                             )
-                        }
+                        },
+                    contentAlignment = Alignment.CenterStart
                 ) {
                     val progressRatio = if (durationMs > 0) {
                         (effectivePosition.toFloat() / durationMs).coerceIn(0f, 1f)
                     } else 0f
 
+                    // Background Track Capsule
                     Box(
                         modifier = Modifier
-                            .fillMaxHeight()
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color(0x33FFFFFF))
+                    )
+
+                    // Active Progress Capsule
+                    Box(
+                        modifier = Modifier
+                            .height(8.dp)
                             .width(maxWidth * progressRatio)
-                            .clip(RoundedCornerShape(5.dp))
+                            .clip(RoundedCornerShape(4.dp))
                             .background(
                                 Brush.horizontalGradient(
                                     listOf(
@@ -373,9 +384,18 @@ fun NowPlayingScreen(
                                 )
                             )
                     )
+
+                    // Tactile Scrubber Thumb Indicator (Matching reference Image 2)
+                    Box(
+                        modifier = Modifier
+                            .offset(x = (maxWidth * progressRatio - 2.dp).coerceAtLeast(0.dp))
+                            .size(width = 4.dp, height = 18.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(Color.White)
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),

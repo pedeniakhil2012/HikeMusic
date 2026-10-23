@@ -157,10 +157,20 @@ class AudioPlayerManager(private val context: Context) {
             // Direct Video ID Resolution & Dynamic Stream URLs:
             val playableTrack = if (track.isDownloaded && !track.localFilePath.isNullOrBlank() && java.io.File(track.localFilePath).exists()) {
                 track
-            } else if (!track.streamUrl.isNullOrBlank() && track.streamUrl.startsWith("http")) {
-                track
             } else {
                 com.hikemusic.app.data.repository.MusicRepository.getInstance(context).resolveStreamUrl(track)
+            }
+
+            // Discard stale resolution if user tapped another track during async fetch
+            if (_currentTrack.value?.id != track.id) {
+                Log.w(TAG, "Discarding stale resolution for ${track.id} because current track is ${_currentTrack.value?.id}")
+                return@launch
+            }
+
+            if (playableTrack.playbackUri.isBlank()) {
+                Log.e(TAG, "Cannot play track ${track.id}: No valid playback URI")
+                _isBuffering.value = false
+                return@launch
             }
 
             _currentTrack.value = playableTrack
@@ -168,7 +178,7 @@ class AudioPlayerManager(private val context: Context) {
             ctrl.setMediaItem(mediaItem)
             ctrl.prepare()
             ctrl.play()
-            Log.d("PlaybackCheck", "Requested ID: ${track.id} | Now Playing: ${playableTrack.title}")
+            Log.d("PlaybackSync", "Requested ID: ${track.id} | MediaItem ID: ${mediaItem.mediaId} | Playing: ${playableTrack.title}")
 
             // Push current spatial settings to ensure active pipeline
             dispatchSpatialSettingsToService(_spatialSettings.value)

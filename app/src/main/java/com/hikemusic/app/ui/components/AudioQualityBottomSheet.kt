@@ -99,7 +99,7 @@ fun AudioQualityBottomSheet(
                             color = TextPureWhite
                         )
                         Text(
-                            text = "Select audiophile resolution and streaming bitrate",
+                            text = "Select preferred audio resolution & bit depth",
                             fontSize = 12.sp,
                             color = LiquidDurationText
                         )
@@ -122,7 +122,16 @@ fun AudioQualityBottomSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = "If a track is unavailable in the chosen quality, the highest available quality will be streamed automatically.",
+                fontSize = 12.sp,
+                color = FrostSilver.copy(alpha = 0.8f),
+                lineHeight = 16.sp
+            )
+
+            Spacer(modifier = Modifier.height(18.dp))
 
             // Quality Tiers Radio Cards
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

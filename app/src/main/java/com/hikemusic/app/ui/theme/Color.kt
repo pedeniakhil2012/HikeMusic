@@ -7,23 +7,24 @@ import androidx.compose.ui.graphics.Color
 // =========================================================================
 
 // Base Canvas: Deep pitch-black background
-val LiquidCanvas = Color(0xFF0A0A0C)
+val LiquidCanvas = Color(0xFF090A0D)
 val LiquidCanvasPure = Color(0xFF000000)
 
-// Card & Container Surfaces: Dark translucent tint with backdrop blur feel
-val LiquidSurfaceDark = Color(0xBF191B21)   // rgba(25, 27, 33, 0.75)
-val LiquidSurfaceLight = Color(0x9920242C)  // rgba(32, 36, 44, 0.60)
-val LiquidPillBackground = Color(0x14FFFFFF) // rgba(255, 255, 255, 0.08)
-val LiquidPillElevated = Color(0x1FFFFFFF)   // rgba(255, 255, 255, 0.12)
+// Card & Container Surfaces: Layered Frosted Glass ("Liquid Glass")
+val LiquidSurfaceDark = Color(0x1AFFFFFF)   // 10% translucent frosted glass card
+val LiquidSurfaceLight = Color(0x28FFFFFF)  // 16% translucent glass
+val LiquidSurfaceCard = Color(0x1E232E)     // Elevated card foundation
+val LiquidPillBackground = Color(0x1CFFFFFF) // 11% translucent pill
+val LiquidPillElevated = Color(0x2AFFFFFF)   // 16% elevated pill
 
 // Borders: Thin, crisp frosted outer stroke
-val LiquidBorderCrisp = Color(0x1FFFFFFF)    // rgba(255, 255, 255, 0.12)
-val LiquidBorderSubtle = Color(0x14FFFFFF)   // rgba(255, 255, 255, 0.08)
+val LiquidBorderCrisp = Color(0x2EFFFFFF)    // 18% crisp frosted glass stroke
+val LiquidBorderSubtle = Color(0x1CFFFFFF)   // 11% subtle frosted stroke
 
 // Accent / Active Glow: Soft slate/cyan-tinted highlight
 val LiquidAccentSlate = Color(0xFF4B7085)
 val LiquidAccentCyan = Color(0xFF6C94AC)
-val LiquidAccentGlow = Color(0x594B7085)     // rgba(75, 112, 133, 0.35)
+val LiquidAccentGlow = Color(0x3D4B7085)     // rgba(75, 112, 133, 0.24)
 
 // Control Elements
 val LiquidControlPlay = Color(0xFFD3D6E0)    // Solid light-accent squircle

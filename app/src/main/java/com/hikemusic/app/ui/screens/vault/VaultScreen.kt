@@ -22,14 +22,18 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Storage
@@ -76,6 +80,8 @@ import com.hikemusic.app.ui.theme.LiquidAccentGlow
 import com.hikemusic.app.ui.theme.LiquidBorderCrisp
 import com.hikemusic.app.ui.theme.LiquidBorderSubtle
 import com.hikemusic.app.ui.theme.LiquidCanvas
+import com.hikemusic.app.ui.theme.LiquidControlIconDark
+import com.hikemusic.app.ui.theme.LiquidControlPlay
 import com.hikemusic.app.ui.theme.LiquidDurationText
 import com.hikemusic.app.ui.theme.LiquidPillBackground
 import com.hikemusic.app.ui.theme.LiquidSurfaceDark
@@ -280,74 +286,111 @@ fun VaultScreen(
 
                             Spacer(modifier = Modifier.height(14.dp))
 
-                            // Shuffle and Play Pill Buttons
+                            // Shuffle and Play Action Row (Matching reference Image 5)
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
-                                // Play Pill Button (Highlighted)
+                                // Shuffle Circle Button
                                 Box(
                                     modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .background(LiquidAccentGlow)
-                                        .border(1.dp, LiquidAccentCyan.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
+                                        .size(46.dp)
+                                        .clip(CircleShape)
+                                        .background(LiquidPillBackground)
+                                        .border(1.dp, LiquidBorderCrisp, CircleShape)
+                                        .clickable {
+                                            if (playlist.tracks.isNotEmpty()) {
+                                                val shuffled = playlist.tracks.shuffled()
+                                                onTrackSelect(shuffled.first(), shuffled)
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Shuffle,
+                                        contentDescription = "Shuffle",
+                                        tint = FrostWhite,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+
+                                // Play Pill Button (Light Solid Capsule)
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(24.dp))
+                                        .background(LiquidControlPlay)
                                         .clickable {
                                             if (playlist.tracks.isNotEmpty()) {
                                                 onTrackSelect(playlist.tracks.first(), playlist.tracks)
                                             }
                                         }
-                                        .padding(vertical = 11.dp),
+                                        .padding(horizontal = 24.dp, vertical = 12.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
                                             imageVector = Icons.Rounded.PlayArrow,
                                             contentDescription = "Play",
-                                            tint = FrostWhite,
-                                            modifier = Modifier.size(18.dp)
+                                            tint = LiquidControlIconDark,
+                                            modifier = Modifier.size(20.dp)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
                                             text = "Play",
-                                            fontSize = 13.sp,
+                                            fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold,
+                                            color = LiquidControlIconDark
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            // Custom order & track count filter row (Matching reference Image 5)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .background(LiquidPillBackground)
+                                        .border(1.dp, LiquidBorderSubtle, RoundedCornerShape(20.dp))
+                                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = "Custom order",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
                                             color = FrostWhite
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.Sort,
+                                            contentDescription = null,
+                                            tint = FrostWhite,
+                                            modifier = Modifier.size(14.dp)
                                         )
                                     }
                                 }
 
-                                // Shuffle Pill Button
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .background(LiquidPillBackground)
-                                        .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(20.dp))
-                                        .clickable {
-                                            if (playlist.tracks.isNotEmpty()) {
-                                                val shuffled = playlist.tracks.shuffled()
-                                                onTrackSelect(shuffled.first(), shuffled)
-                                            }
-                                        }
-                                        .padding(vertical = 11.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Shuffle,
-                                            contentDescription = "Shuffle",
-                                            tint = FrostSilver,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = "Shuffle",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = FrostSilver
-                                        )
-                                    }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "${playlist.tracks.size} tracks",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = LiquidDurationText
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Icon(
+                                        imageVector = Icons.Rounded.Lock,
+                                        contentDescription = null,
+                                        tint = LiquidDurationText,
+                                        modifier = Modifier.size(14.dp)
+                                    )
                                 }
                             }
                         }
@@ -372,7 +415,8 @@ fun VaultScreen(
                 }
             }
         } else {
-            // Main Library & Vault Tabs View
+            // Main Library & Vault Tabs View (Matching reference Image 3)
+            val totalTracksCount = savedPlaylists.sumOf { it.tracks.size }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -382,32 +426,64 @@ fun VaultScreen(
             ) {
                 Column {
                     Text(
-                        text = "Playlists & Library",
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
+                        text = "Playlist",
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.ExtraBold,
                         color = TextPureWhite
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Offline vault and synced playlists",
-                        fontSize = 12.sp,
+                        text = "${savedPlaylists.size} Playlists • $totalTracksCount Tracks",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
                         color = LiquidDurationText
                     )
                 }
 
-                IconButton(
-                    onClick = { showCreateSheet = true },
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(LiquidPillBackground)
-                        .border(1.dp, LiquidBorderCrisp, CircleShape)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = "Add Playlist",
-                        tint = FrostWhite,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    IconButton(
+                        onClick = { showCreateSheet = true },
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(LiquidPillBackground)
+                            .border(1.dp, LiquidBorderCrisp, CircleShape)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = "Add Playlist",
+                            tint = FrostWhite,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(LiquidPillBackground)
+                            .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(20.dp))
+                            .clickable { /* Sort toggle */ }
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.Sort,
+                                contentDescription = "Sort",
+                                tint = FrostWhite,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Sort",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = FrostWhite
+                            )
+                        }
+                    }
                 }
             }
 
@@ -590,47 +666,93 @@ fun VaultScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                     ) {
                         items(savedPlaylists) { pl ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .clip(RoundedCornerShape(18.dp))
                                     .background(LiquidSurfaceDark)
-                                    .border(1.dp, LiquidBorderSubtle, RoundedCornerShape(16.dp))
+                                    .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(18.dp))
                                     .clickable { selectedPlaylistDetail = pl }
-                                    .padding(12.dp),
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 AsyncImage(
                                     model = pl.coverUrl,
                                     contentDescription = pl.title,
                                     modifier = Modifier
-                                        .size(52.dp)
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .size(56.dp)
+                                        .clip(RoundedCornerShape(14.dp))
                                         .background(LiquidSurfaceLight),
                                     contentScale = ContentScale.Crop
                                 )
                                 Spacer(modifier = Modifier.width(14.dp))
                                 Column(modifier = Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = pl.title,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = FrostWhite,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Icon(
+                                            imageVector = Icons.Rounded.PushPin,
+                                            contentDescription = "Pinned",
+                                            tint = FrostSilver.copy(alpha = 0.7f),
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(3.dp))
                                     Text(
-                                        text = pl.title,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = FrostWhite,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = "${pl.trackCount} Tracks • Synced Collection",
+                                        text = "${pl.trackCount} tracks • Synced Vault",
                                         fontSize = 12.sp,
                                         color = LiquidDurationText
                                     )
                                 }
+
+                                Spacer(modifier = Modifier.width(8.dp))
+
+                                // Direct Quick-Play Circle Button (Matching reference Image 3)
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0x33FFFFFF))
+                                        .clickable {
+                                            if (pl.tracks.isNotEmpty()) {
+                                                onTrackSelect(pl.tracks.first(), pl.tracks)
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PlayArrow,
+                                        contentDescription = "Play Playlist",
+                                        tint = FrostWhite,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.width(4.dp))
+
+                                IconButton(
+                                    onClick = { selectedPlaylistDetail = pl },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.MoreVert,
+                                        contentDescription = "More",
+                                        tint = LiquidDurationText,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
                         }
                     }
                 }
