@@ -49,7 +49,7 @@ fun UserAvatarHeader(
         )
         Spacer(modifier = Modifier.width(10.dp))
         Text(
-            text = userProfile.name, // Real Google Name (NOT static "Google")
+            text = userProfile.name, // Real User Name
             style = MaterialTheme.typography.titleMedium,
             color = Color(0xFF111827),
             fontWeight = FontWeight.SemiBold

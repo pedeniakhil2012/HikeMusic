@@ -337,7 +337,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    // Section 3: Google, TiDB & Hike Account Profile Modal
+                    // Section 3: Hike Account Profile Modal (TiDB)
                     if (showAccountSheet) {
                         UserProfileBottomSheet(
                             session = userSession,

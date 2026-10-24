@@ -154,13 +154,13 @@ fun ConnectYouTubeSheet(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = "Google Account & YouTube Sync",
+                            text = "Import YouTube Playlist",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextPureWhite
                         )
                         Text(
-                            text = "Direct Google connect or paste YouTube playlist",
+                            text = "Paste any YouTube or YouTube Music playlist link",
                             fontSize = 12.sp,
                             color = TextMuted
                         )
@@ -184,108 +184,6 @@ fun ConnectYouTubeSheet(
             }
 
             Spacer(modifier = Modifier.height(16.dp))
-
-            // Direct 1-Tap Google Connect Card (Optional Guest Mode)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(GlassSurface)
-                    .border(1.dp, GlassBorder, RoundedCornerShape(20.dp))
-                    .padding(16.dp)
-            ) {
-                Column {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(10.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFF34A853)) // Green status
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Guest Mode Active (100% Free)",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = FrostWhite
-                            )
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0x22FFFFFF))
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = "NO LOGIN REQ.",
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = FrostSilver
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = "You don't need to sign in to listen or download. All search, streaming, spatial audio, and offline downloads are fully available in guest mode.",
-                        fontSize = 11.sp,
-                        color = TextMuted,
-                        lineHeight = 16.sp
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // 1-Tap Connect Google Button
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Color(0xFF4285F4))
-                            .clickable {
-                                // 1-tap Google connect
-                                onDismiss()
-                            }
-                            .padding(vertical = 11.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(18.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("G", color = Color(0xFF4285F4), fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = "Connect Google Account Directly",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            Text(
-                text = "OR IMPORT YOUTUBE PLAYLIST",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.2.sp,
-                color = TextMuted
-            )
 
             Spacer(modifier = Modifier.height(10.dp))
 

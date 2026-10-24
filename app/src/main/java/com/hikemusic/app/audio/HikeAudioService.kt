@@ -104,17 +104,17 @@ class HikeAudioService : MediaSessionService() {
             DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
         )
 
-        // Adaptive Load Control: Aggressively buffer long audio tracks (keeping 60 seconds buffered ahead) and retain 30-second back-buffer
+        // Adaptive Load Control: Instantaneous audio startup (500ms initial buffer) with stable 30s forward buffer
         val aggressiveLoadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                /* minBufferMs = */ 30_000,          // 30 seconds min buffer
-                /* maxBufferMs = */ 60_000,          // Keep 60 seconds buffered ahead
-                /* bufferForPlaybackMs = */ 2_500,   // Start playback after 2.5s
-                /* bufferForPlaybackAfterRebufferMs = */ 5_000
+                /* minBufferMs = */ 4_000,           // 4 seconds min buffer
+                /* maxBufferMs = */ 30_000,          // Keep 30 seconds buffered ahead
+                /* bufferForPlaybackMs = */ 500,     // Start playback immediately after 0.5s!
+                /* bufferForPlaybackAfterRebufferMs = */ 1_000
             )
             .setPrioritizeTimeOverSizeThresholds(true)
             .setBackBuffer(
-                /* backBufferDurationMs = */ 30_000, // Retain 30s past audio for instant rewind
+                /* backBufferDurationMs = */ 15_000, // Retain 15s past audio for rewind
                 /* retainBackBufferFromKeyframe = */ true
             )
             .build()

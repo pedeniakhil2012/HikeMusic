@@ -130,6 +130,8 @@ fun SettingsScreen(
     var showSpatialSheet by remember { mutableStateOf(false) }
     var showEqualizerSheet by remember { mutableStateOf(false) }
     var showClearConfirmDialog by remember { mutableStateOf(false) }
+    var showAuthDialog by remember { mutableStateOf(false) }
+    var authDialogTab by remember { androidx.compose.runtime.mutableIntStateOf(0) }
 
     val isManualOffline by networkMonitor.isManualOffline.collectAsState()
 
@@ -176,7 +178,7 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // 1. Google / YouTube Music Account Section
+        // 1. Hike Cloud Account & Profile Section (TiDB Powered)
         GlassmorphicCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Row(
@@ -200,14 +202,14 @@ fun SettingsScreen(
                                 modifier = Modifier
                                     .size(64.dp)
                                     .clip(CircleShape)
-                                    .background(LiquidAccentGlow)
+                                    .background(if (userSession.isLoggedIn) com.hikemusic.app.ui.theme.AppleDynamicBlue.copy(alpha = 0.15f) else LiquidAccentGlow)
                                     .border(1.dp, LiquidBorderCrisp, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.AccountCircle,
-                                    contentDescription = "Guest",
-                                    tint = LiquidAccentCyan,
+                                    contentDescription = if (userSession.isLoggedIn) userSession.displayName else "Guest",
+                                    tint = if (userSession.isLoggedIn) com.hikemusic.app.ui.theme.AppleDynamicBlue else LiquidAccentCyan,
                                     modifier = Modifier.size(42.dp)
                                 )
                             }
@@ -217,7 +219,7 @@ fun SettingsScreen(
 
                         Column {
                             Text(
-                                text = if (userSession.isLoggedIn) userSession.displayName else "Guest User",
+                                text = if (userSession.isLoggedIn) userSession.displayName else "Guest Listener",
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = FrostWhite
@@ -226,7 +228,7 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.height(2.dp))
 
                             Text(
-                                text = if (userSession.isLoggedIn) (userSession.email ?: "Google Account Connected") else "Unlimited streaming & downloads (No login required)",
+                                text = if (userSession.isLoggedIn) (userSession.email ?: "Hike Cloud Connected") else "Local storage • Free streaming (No account required)",
                                 fontSize = 11.sp,
                                 color = Color(0xFF8E8E93)
                             )
@@ -237,23 +239,23 @@ fun SettingsScreen(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(Color(0x2E34A853))
-                                        .border(1.dp, Color(0x6634A853), RoundedCornerShape(10.dp))
+                                        .background(Color(0x2E10B981))
+                                        .border(1.dp, Color(0x6610B981), RoundedCornerShape(10.dp))
                                         .padding(horizontal = 8.dp, vertical = 2.dp)
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
                                             imageVector = Icons.Rounded.CloudDone,
                                             contentDescription = "Synced",
-                                            tint = Color(0xFF34A853),
+                                            tint = Color(0xFF10B981),
                                             modifier = Modifier.size(12.dp)
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(
-                                            text = "Synced with Google Cloud",
+                                            text = "Synced with Hike Cloud (TiDB)",
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF34A853)
+                                            color = Color(0xFF10B981)
                                         )
                                     }
                                 }
@@ -283,37 +285,86 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     if (!userSession.isLoggedIn) {
+                        // Sign In Button
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF4285F4))
-                                .clickable { showAccountSheet = true }
-                                .padding(vertical = 10.dp),
+                                .background(com.hikemusic.app.ui.theme.AppleDynamicBlue)
+                                .clickable {
+                                    authDialogTab = 0
+                                    showAuthDialog = true
+                                }
+                                .padding(vertical = 11.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Connect YouTube Music",
-                                fontSize = 12.sp,
+                                text = "Sign In",
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
                         }
+
+                        // Create Account Button
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color.White.copy(alpha = 0.08f))
+                                .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(12.dp))
+                                .clickable {
+                                    authDialogTab = 1
+                                    showAuthDialog = true
+                                }
+                                .padding(vertical = 11.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Create Account",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = FrostWhite
+                            )
+                        }
                     } else {
+                        // Profile & Cloud Details
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(com.hikemusic.app.ui.theme.AppleDynamicBlue.copy(alpha = 0.15f))
+                                .border(1.dp, com.hikemusic.app.ui.theme.AppleDynamicBlue.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                                .clickable { showAccountSheet = true }
+                                .padding(vertical = 11.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Profile & Cloud Sync",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = com.hikemusic.app.ui.theme.AppleDynamicBlue
+                            )
+                        }
+
+                        // Sign Out Button
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(Color(0x22F87171))
                                 .border(1.dp, Color(0x44F87171), RoundedCornerShape(12.dp))
-                            .clickable {
-                                scope.launch { authRepository.logout() }
-                            }
-                            .padding(vertical = 10.dp),
+                                .clickable {
+                                    scope.launch {
+                                        authRepository.logout()
+                                        android.widget.Toast.makeText(context, "Signed out of Hike Cloud", android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                                .padding(vertical = 11.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Disconnect / Revert to Guest",
+                                text = "Sign Out",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFFF87171)
@@ -820,6 +871,20 @@ fun SettingsScreen(
             authRepository = authRepository,
             onReplayOnboarding = onReplayOnboarding,
             onDismiss = { showAccountSheet = false }
+        )
+    }
+
+    if (showAuthDialog) {
+        com.hikemusic.app.ui.components.HikeAccountAuthDialog(
+            initialTab = authDialogTab,
+            onDismiss = { showAuthDialog = false },
+            onSuccess = { newUser ->
+                showAuthDialog = false
+                scope.launch {
+                    authRepository.loginHikeAccount(newUser)
+                    android.widget.Toast.makeText(context, "Welcome, ${newUser.fullName}!", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
         )
     }
 

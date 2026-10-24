@@ -48,6 +48,16 @@ class TiDBManager private constructor() {
     // User Authentication & Profile
     // =========================================================================
 
+    fun hashPassword(password: String): String {
+        return try {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            val hash = digest.digest(password.trim().toByteArray(Charsets.UTF_8))
+            hash.joinToString("") { "%02x".format(it) }
+        } catch (e: Exception) {
+            password.trim()
+        }
+    }
+
     suspend fun registerUser(
         username: String,
         fullName: String,
@@ -56,6 +66,37 @@ class TiDBManager private constructor() {
         passwordHash: String,
         profilePicUrl: String? = null
     ): Result<Long> = withContext(Dispatchers.IO) {
+        val cleanUsername = username.trim()
+        val cleanEmail = email.trim().lowercase()
+        val cleanFullName = fullName.trim()
+        val cleanPhone = phoneNumber?.trim()?.ifBlank { null }
+
+        if (cleanUsername.length < 3) {
+            return@withContext Result.failure(IllegalArgumentException("Username must be at least 3 characters"))
+        }
+        if (!cleanEmail.contains("@") || !cleanEmail.contains(".")) {
+            return@withContext Result.failure(IllegalArgumentException("Please enter a valid email address"))
+        }
+        if (passwordHash.trim().length < 4) {
+            return@withContext Result.failure(IllegalArgumentException("Password must be at least 4 characters"))
+        }
+
+        // Check if username or email already exists
+        val existingUsername = getUserByUsername(cleanUsername)
+        if (existingUsername != null) {
+            return@withContext Result.failure(IllegalStateException("Username '@$cleanUsername' is already taken. Please choose another."))
+        }
+        val existingEmail = getUserByEmail(cleanEmail)
+        if (existingEmail != null) {
+            return@withContext Result.failure(IllegalStateException("An account with email '$cleanEmail' already exists. Please sign in instead."))
+        }
+
+        val finalPasswordHash = if (passwordHash.length == 64 && passwordHash.all { it.isDigit() || it in 'a'..'f' }) {
+            passwordHash
+        } else {
+            hashPassword(passwordHash)
+        }
+
         runCatching {
             val sql = """
                 INSERT INTO users (username, full_name, email, phone_number, password_hash, profile_picture_url)
@@ -64,11 +105,11 @@ class TiDBManager private constructor() {
 
             openConnection().use { conn ->
                 conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS).use { stmt ->
-                    stmt.setString(1, username.trim())
-                    stmt.setString(2, fullName.trim())
-                    stmt.setString(3, email.trim().lowercase())
-                    stmt.setString(4, phoneNumber?.trim())
-                    stmt.setString(5, passwordHash)
+                    stmt.setString(1, cleanUsername)
+                    stmt.setString(2, cleanFullName)
+                    stmt.setString(3, cleanEmail)
+                    stmt.setString(4, cleanPhone)
+                    stmt.setString(5, finalPasswordHash)
                     stmt.setString(6, profilePicUrl)
                     stmt.executeUpdate()
 
@@ -77,6 +118,53 @@ class TiDBManager private constructor() {
                     }
                 }
             }
+        }
+    }
+
+    suspend fun loginUser(
+        identifier: String,
+        password: String
+    ): Result<TiDBUser> = withContext(Dispatchers.IO) {
+        val cleanId = identifier.trim()
+        val cleanPass = password.trim()
+        if (cleanId.isBlank() || cleanPass.isBlank()) {
+            return@withContext Result.failure(IllegalArgumentException("Please enter your username/email and password"))
+        }
+
+        try {
+            val sql = """
+                SELECT id, username, full_name, email, phone_number, password_hash, profile_picture_url, 
+                       UNIX_TIMESTAMP(created_at) * 1000 AS created_ms 
+                FROM users 
+                WHERE email = ? OR username = ? 
+                LIMIT 1;
+            """.trimIndent()
+
+            openConnection().use { conn ->
+                conn.prepareStatement(sql).use { stmt ->
+                    stmt.setString(1, cleanId.lowercase())
+                    stmt.setString(2, cleanId)
+                    stmt.executeQuery().use { rs ->
+                        if (rs.next()) {
+                            val storedHash = rs.getString("password_hash")
+                            val expectedHash = hashPassword(cleanPass)
+                            val passwordMatches = (storedHash == expectedHash || storedHash == cleanPass)
+
+                            if (passwordMatches) {
+                                val user = mapUser(rs)
+                                Result.success(user)
+                            } else {
+                                Result.failure(Exception("Incorrect password for '$cleanId'. Please try again."))
+                            }
+                        } else {
+                            Result.failure(Exception("No Hike account found matching '$cleanId'. Please register first."))
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Login failed for identifier $cleanId", e)
+            Result.failure(Exception("Unable to connect to Hike Cloud: ${e.message ?: "Network error"}"))
         }
     }
 

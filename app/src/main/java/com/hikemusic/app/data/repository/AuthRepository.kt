@@ -51,6 +51,23 @@ class AuthRepository(context: Context) {
         _session.value = session
     }
 
+    suspend fun loginHikeAccount(user: com.hikemusic.app.data.tidb.TiDBUser): Result<UserSession> = withContext(Dispatchers.IO) {
+        try {
+            val updated = UserSession(
+                isLoggedIn = true,
+                userId = user.id.toString(),
+                displayName = user.fullName.ifBlank { user.username },
+                email = user.email,
+                avatarUrl = user.profilePictureUrl?.takeIf { it.isNotBlank() },
+                isGoogleConnected = false
+            )
+            persistSession(updated)
+            Result.success(updated)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun connectGoogle(
         displayName: String = "Google User",
         email: String = "user@gmail.com",

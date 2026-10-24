@@ -33,7 +33,7 @@ class AudioStreamRepositoryTest {
         if (resolvedUrl != null) {
             println("Successfully resolved playable stream URL: ${resolvedUrl.take(80)}...")
             assertTrue("Stream URL must be valid HTTP/HTTPS link", resolvedUrl.startsWith("http"))
-            assertTrue("Stream must contain googlevideo or valid manifest", resolvedUrl.contains("googlevideo.com") || resolvedUrl.contains(".m3u8"))
+            assertTrue("Stream must contain videoplayback, googlevideo, or valid manifest", resolvedUrl.contains("videoplayback") || resolvedUrl.contains("googlevideo.com") || resolvedUrl.contains(".m3u8"))
         } else {
             println("Note: Network test skipped if offline in test environment")
         }

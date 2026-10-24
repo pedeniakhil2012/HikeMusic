@@ -436,28 +436,6 @@ fun UserProfileBottomSheet(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(text = "Sign In / Register Hike Account", fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                OutlinedButton(
-                    onClick = {
-                        scope.launch {
-                            authRepository.connectGoogle(
-                                displayName = "Google Listener",
-                                email = "listener@gmail.com",
-                                avatarUrl = null
-                            )
-                            Toast.makeText(context, "Connected with Google Account", Toast.LENGTH_SHORT).show()
-                            onDismiss()
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Text(text = "Connect Google Account", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF111827))
-                }
             } else {
                 // Logged In Options: Sign Out
                 Button(
@@ -534,11 +512,7 @@ fun UserProfileBottomSheet(
                 tiDBUser = newUser
                 showAuthModal = false
                 scope.launch {
-                    authRepository.connectGoogle(
-                        displayName = newUser.fullName,
-                        email = newUser.email,
-                        avatarUrl = newUser.profilePictureUrl
-                    )
+                    authRepository.loginHikeAccount(newUser)
                     Toast.makeText(context, "Welcome, ${newUser.fullName}!", Toast.LENGTH_SHORT).show()
                 }
             }
@@ -660,10 +634,12 @@ fun EditProfileDialog(
 
 @Composable
 fun HikeAccountAuthDialog(
+    initialTab: Int = 0,
     onDismiss: () -> Unit,
     onSuccess: (TiDBUser) -> Unit
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Sign In, 1 = Register
+    var selectedTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 1)) } // 0 = Sign In, 1 = Register
+    var identifier by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
     var fullName by remember { mutableStateOf("") }
@@ -726,6 +702,14 @@ fun HikeAccountAuthDialog(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it },
+                        label = { Text("Email Address") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
                         value = phone,
                         onValueChange = { phone = it },
                         label = { Text("Phone Number (Optional)") },
@@ -733,16 +717,16 @@ fun HikeAccountAuthDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(modifier = Modifier.height(8.dp))
+                } else {
+                    OutlinedTextField(
+                        value = identifier,
+                        onValueChange = { identifier = it },
+                        label = { Text("Email or Username") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
-
-                OutlinedTextField(
-                    value = email,
-                    onValueChange = { email = it },
-                    label = { Text("Email Address") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(8.dp))
 
                 OutlinedTextField(
                     value = password,
@@ -765,30 +749,32 @@ fun HikeAccountAuthDialog(
                     if (isLoading) return@Button
                     errorMessage = null
 
-                    if (email.isBlank() || password.isBlank()) {
-                        errorMessage = "Please enter email and password"
-                        return@Button
-                    }
+                    if (selectedTab == 0) {
+                        // Sign In
+                        if (identifier.isBlank() || password.isBlank()) {
+                            errorMessage = "Please enter your username/email and password"
+                            return@Button
+                        }
 
-                    scope.launch {
-                        isLoading = true
-                        if (selectedTab == 0) {
-                            // Sign In
-                            val user = tiDBManager.getUserByEmail(email.trim())
+                        scope.launch {
+                            isLoading = true
+                            val loginRes = tiDBManager.loginUser(identifier.trim(), password.trim())
                             isLoading = false
-                            if (user != null) {
+                            loginRes.onSuccess { user ->
                                 onSuccess(user)
-                            } else {
-                                errorMessage = "User not found with this email"
+                            }.onFailure { err ->
+                                errorMessage = err.localizedMessage ?: "Invalid credentials. Please try again."
                             }
-                        } else {
-                            // Register
-                            if (username.isBlank() || fullName.isBlank()) {
-                                isLoading = false
-                                errorMessage = "Please enter full name and username"
-                                return@launch
-                            }
+                        }
+                    } else {
+                        // Register
+                        if (fullName.isBlank() || username.isBlank() || email.isBlank() || password.isBlank()) {
+                            errorMessage = "Please fill in all required fields"
+                            return@Button
+                        }
 
+                        scope.launch {
+                            isLoading = true
                             val regRes = tiDBManager.registerUser(
                                 username = username.trim(),
                                 fullName = fullName.trim(),
