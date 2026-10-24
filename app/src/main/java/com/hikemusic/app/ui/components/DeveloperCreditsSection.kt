@@ -42,73 +42,7 @@ import com.hikemusic.app.util.SocialIntentHelper
 fun DeveloperCreditsSection(
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-
-    Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = "DEVELOPER & SOCIAL SUPPORT",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.2.sp,
-            color = LiquidDurationText,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
-        )
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(Color.White.copy(alpha = 0.75f))
-                .border(1.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(24.dp))
-                .padding(20.dp)
-        ) {
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Created by Pedeni Akhil",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF111827)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Icon(
-                        imageVector = Icons.Rounded.Favorite,
-                        contentDescription = "Love",
-                        tint = Color(0xFFEF4444),
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Follow & Support Ongoing Development",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF6B7280)
-                )
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                // Card 1: @pedeniakhil
-                DeveloperSocialCard(
-                    username = "pedeniakhil",
-                    subtitle = "Personal & Developer Updates",
-                    onClick = {
-                        SocialIntentHelper.openInstagramProfile(context, "pedeniakhil")
-                    }
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Card 2: @pslakhil
-                DeveloperSocialCard(
-                    username = "pslakhil",
-                    subtitle = "Creative & Official Support",
-                    onClick = {
-                        SocialIntentHelper.openInstagramProfile(context, "pslakhil")
-                    }
-                )
-            }
-        }
-    }
+    EnhancedAboutSection(modifier = modifier)
 }
 
 @Composable

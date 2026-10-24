@@ -83,6 +83,7 @@ import com.hikemusic.app.model.UserSession
 import com.hikemusic.app.ui.components.AccountProfileBottomSheet
 import com.hikemusic.app.ui.components.AudioQualityBottomSheet
 import com.hikemusic.app.ui.components.DeveloperCreditsSection
+import com.hikemusic.app.ui.components.EnhancedAboutSection
 import com.hikemusic.app.ui.components.EqualizerSheet
 import com.hikemusic.app.ui.components.GlassmorphicCard
 import com.hikemusic.app.ui.components.SpatialAudioVisualizer
@@ -797,8 +798,8 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Developer Credits & Social Support Module
-        DeveloperCreditsSection()
+        // Enhanced About & Developer Section with Live In-App Update Checker
+        EnhancedAboutSection()
     }
 
     if (showQualitySheet) {

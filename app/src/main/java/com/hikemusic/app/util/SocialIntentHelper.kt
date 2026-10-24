@@ -30,4 +30,15 @@ object SocialIntentHelper {
             Log.e("HikeMusic", "Failed to launch intent for $username", t)
         }
     }
+
+    fun openUrl(context: Context, url: String) {
+        try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        } catch (t: Throwable) {
+            Log.e("HikeMusic", "Failed to launch url intent for $url", t)
+        }
+    }
 }
