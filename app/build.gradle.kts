@@ -12,8 +12,8 @@ android {
         applicationId = "com.hikemusic.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 15
-        versionName = "1.5.2"
+        versionCode = 16
+        versionName = "1.5.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -119,6 +119,9 @@ dependencies {
 
     // Testing
     testImplementation("junit:junit:4.13.2")
+
+    // Dependency Injection Annotations
+    implementation("javax.inject:javax.inject:1")
 
     // Google Credential Manager & Play Services Auth
     implementation("androidx.credentials:credentials:1.3.0")

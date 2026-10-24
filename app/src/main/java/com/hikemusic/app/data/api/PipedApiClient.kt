@@ -658,117 +658,16 @@ class PipedApiClient(
     }
 
     suspend fun extractAudioStream(videoId: String): AudioStreamResult? = withContext(Dispatchers.IO) {
-        // 1. Primary: Direct YouTube InnerTube Native Extraction (fastest & highest quality)
-        val innerTubeStream = extractInnerTubeAudioStream(videoId)
-        if (innerTubeStream != null) {
-            return@withContext innerTubeStream
+        val streamUrl = com.hikemusic.app.data.repository.AudioStreamRepository.getInstance().getPlayableAudioUrl(videoId)
+        if (!streamUrl.isNullOrBlank()) {
+            val isOpus = streamUrl.contains("opus", ignoreCase = true) || streamUrl.contains("audio%2Fwebm", ignoreCase = true)
+            return@withContext AudioStreamResult(
+                url = streamUrl,
+                format = if (isOpus) "OPUS 160k" else "AAC 130k",
+                bitrate = if (isOpus) 160000 else 130000,
+                mimeType = if (isOpus) "audio/webm; codecs=\"opus\"" else "audio/mp4"
+            )
         }
-
-        // 2. Secondary: Top active Piped instances (strict 3-second timeout, max 2 attempts)
-        for (attempt in 0 until 2.coerceAtMost(PIPED_INSTANCES.size)) {
-            val url = "$currentBaseUrl/streams/$videoId"
-            try {
-                val request = Request.Builder()
-                    .url(url)
-                    .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
-                    .build()
-
-                client.newCall(request).execute().use { response ->
-                    if (response.isSuccessful) {
-                        val body = response.body?.string() ?: return@withContext null
-                        val root = gson.fromJson(body, JsonObject::class.java)
-                        val audioStreams = root.getAsJsonArray("audioStreams")
-
-                        if (audioStreams != null && audioStreams.size() > 0) {
-                            var bestStream: AudioStreamResult? = null
-                            var highestBitrate = 0
-
-                            for (i in 0 until audioStreams.size()) {
-                                val stream = audioStreams.get(i).asJsonObject
-                                val streamUrl = stream.get("url")?.asString ?: continue
-                                val bitrate = stream.get("bitrate")?.asInt ?: 0
-                                val mimeType = stream.get("mimeType")?.asString ?: ""
-                                val format = stream.get("format")?.asString ?: ""
-
-                                val isOpus = mimeType.contains("opus", ignoreCase = true) || format.contains("opus", ignoreCase = true)
-                                val score = bitrate + if (isOpus) 20000 else 0
-                                if (score > highestBitrate) {
-                                    highestBitrate = score
-                                    val badge = if (isOpus) "OPUS ${bitrate / 1000}k" else "AAC ${bitrate / 1000}k"
-                                    val unthrottledUrl = com.hikemusic.app.util.YouTubeCipherDeobfuscator.resolveNParameter(streamUrl)
-                                    bestStream = AudioStreamResult(
-                                        url = unthrottledUrl,
-                                        format = badge,
-                                        bitrate = bitrate,
-                                        mimeType = mimeType
-                                    )
-                                }
-                            }
-
-                            if (bestStream != null) {
-                                Log.i(TAG, "Piped stream resolved for $videoId: ${bestStream.format}")
-                                return@withContext bestStream
-                            }
-
-                            // If progressive streams were throttled or unavailable, check HLS
-                            val hlsUrl = root.get("hls")?.asString
-                            if (hlsUrl != null && hlsUrl.isNotBlank()) {
-                                Log.i(TAG, "Piped HLS stream resolved for $videoId")
-                                return@withContext AudioStreamResult(
-                                    url = hlsUrl,
-                                    format = "HLS AUTO",
-                                    bitrate = 160000,
-                                    mimeType = "application/x-mpegURL"
-                                )
-                            }
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                rotateInstance()
-            }
-        }
-
-        // 3. Tertiary: Invidious fallback (max 1 instance)
-        for (inst in INVIDIOUS_INSTANCES.take(1)) {
-            try {
-                val url = "$inst/api/v1/videos/$videoId"
-                val request = Request.Builder()
-                    .url(url)
-                    .header("User-Agent", "Mozilla/5.0")
-                    .build()
-
-                client.newCall(request).execute().use { response ->
-                    if (response.isSuccessful) {
-                        val body = response.body?.string().orEmpty()
-                        val root = gson.fromJson(body, JsonObject::class.java)
-                        val adaptiveFormats = root.getAsJsonArray("adaptiveFormats")
-                        if (adaptiveFormats != null) {
-                            for (f in adaptiveFormats) {
-                                val formatObj = f.asJsonObject
-                                val type = formatObj.get("type")?.asString.orEmpty()
-                                if (type.startsWith("audio/")) {
-                                    val streamUrl = formatObj.get("url")?.asString.orEmpty()
-                                    val bitrate = formatObj.get("bitrate")?.asInt ?: 128000
-                                    if (streamUrl.isNotBlank()) {
-                                        val unthrottledUrl = com.hikemusic.app.util.YouTubeCipherDeobfuscator.resolveNParameter(streamUrl)
-                                        return@withContext AudioStreamResult(
-                                            url = unthrottledUrl,
-                                            format = "AAC ${bitrate / 1000}k",
-                                            bitrate = bitrate,
-                                            mimeType = type
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                // Ignore
-            }
-        }
-
         null
     }
 

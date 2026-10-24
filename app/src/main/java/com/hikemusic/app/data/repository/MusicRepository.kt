@@ -116,17 +116,15 @@ class MusicRepository(
             return@withContext track
         }
 
-        // Extract fresh direct high-bitrate stream from InnerTube / YouTube API using exact track.id
-        val streamResult = apiClient.extractAudioStream(track.id)
-        if (streamResult != null && streamResult.url.isNotBlank()) {
-            val unthrottledUrl = com.hikemusic.app.util.YouTubeCipherDeobfuscator.resolveNParameter(streamResult.url)
+        // Extract fresh direct playable stream via AudioStreamRepository multi-backend failover
+        val playableUrl = AudioStreamRepository.getInstance().getPlayableAudioUrl(track.id)
+        if (!playableUrl.isNullOrBlank()) {
+            val isOpus = playableUrl.contains("opus", ignoreCase = true) || playableUrl.contains("audio%2Fwebm", ignoreCase = true)
             val updated = track.copy(
-                streamUrl = unthrottledUrl,
-                audioFormat = streamResult.format,
-                bitRate = streamResult.bitrate
+                streamUrl = playableUrl,
+                audioFormat = if (isOpus) "OPUS 160k" else "AAC 130k",
+                bitRate = if (isOpus) 160000 else 130000
             )
-            // Note: We do NOT persist expiring remote googlevideo stream URLs into Room SQLite,
-            // as they expire after a short time. Only metadata and local downloads are saved.
             return@withContext updated
         }
 
