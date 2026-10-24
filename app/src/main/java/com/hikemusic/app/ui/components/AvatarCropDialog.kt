@@ -452,7 +452,7 @@ private fun cropAndSaveBitmap(
             outputBitmap.compress(Bitmap.CompressFormat.JPEG, 92, out)
         }
 
-        destFile.toURI().toString()
+        Uri.fromFile(destFile).toString()
     } catch (e: Exception) {
         Log.e(TAG, "Crop and save failed", e)
         null

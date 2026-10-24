@@ -946,7 +946,7 @@ fun SettingsScreen(
                 showAuthDialog = false
                 scope.launch {
                     authRepository.loginHikeAccount(newUser)
-                    android.widget.Toast.makeText(context, "Welcome, ${newUser.fullName}!", android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(context, "Welcome, ${newUser.fullName}!", android.widget.Toast.LENGTH_LONG).show()
                 }
             }
         )

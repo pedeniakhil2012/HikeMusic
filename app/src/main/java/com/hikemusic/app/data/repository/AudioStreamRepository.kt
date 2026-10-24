@@ -17,8 +17,8 @@ import javax.inject.Singleton
 class AudioStreamRepository @Inject constructor() {
 
     private val httpClient = OkHttpClient.Builder()
-        .connectTimeout(4500, TimeUnit.MILLISECONDS)
-        .readTimeout(7000, TimeUnit.MILLISECONDS)
+        .connectTimeout(6000, TimeUnit.MILLISECONDS)
+        .readTimeout(10000, TimeUnit.MILLISECONDS)
         .followRedirects(true)
         .followSslRedirects(true)
         .retryOnConnectionFailure(true)
@@ -29,6 +29,8 @@ class AudioStreamRepository @Inject constructor() {
         "https://yt.chocolatemoo53.com",
         "https://inv.nadeko.net",
         "https://invidious.nerdvpn.de",
+        "https://invidious.jing.rocks",
+        "https://inv.tux.pizza",
         "https://invidious.privacyredirect.com",
         "https://invidious.projectsegfau.lt"
     ))
@@ -43,15 +45,26 @@ class AudioStreamRepository @Inject constructor() {
     /**
      * Resolves a direct, playable audio stream URL by videoId.
      * Uses resilient multi-tier failover:
-     * 1. Primary: Direct InnerTube Android client extraction (instant < 300ms, unthrottled 206 streamable URLs)
-     * 2. Secondary: Direct InnerTube US region fallback for geo-restricted tracks
-     * 3. Tertiary: Verified Invidious with ?local=true proxying
+     * 1. Primary: Verified Invidious with ?local=true proxying (full unthrottled streaming without 1MB SABR cutoff)
+     * 2. Secondary: Direct InnerTube Android client extraction (Target Region IN)
+     * 3. Tertiary: Direct InnerTube Android client extraction (Fallback Region US)
      * 4. Quaternary: Public Piped instances failover
      */
     suspend fun getPlayableAudioUrl(videoId: String): String? = withContext(Dispatchers.IO) {
         if (videoId.isBlank()) return@withContext null
 
-        // 1. Primary: Direct InnerTube Android client (Target Region IN)
+        // 1. Primary: Verified Invidious instance resolution with ?local=true (Streams 100% full songs without 1MB cutoff)
+        try {
+            val invidiousUrl = resolveViaInvidious(videoId)
+            if (!invidiousUrl.isNullOrBlank()) {
+                Log.d(TAG, "Resolved audio stream via Invidious (?local=true) for $videoId")
+                return@withContext invidiousUrl
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Invidious resolution failed for $videoId: ${e.message}")
+        }
+
+        // 2. Secondary: Direct InnerTube Android client (Target Region IN)
         try {
             val innerTubeUrl = resolveDirectInnerTubeAudioUrl(videoId, gl = "IN")
             if (!innerTubeUrl.isNullOrBlank()) {
@@ -62,7 +75,7 @@ class AudioStreamRepository @Inject constructor() {
             Log.w(TAG, "Direct InnerTube (IN) extraction failed for $videoId: ${e.message}")
         }
 
-        // 2. Secondary: Direct InnerTube Android client (Fallback Region US)
+        // 3. Tertiary: Direct InnerTube Android client (Fallback Region US)
         try {
             val innerTubeUrlUS = resolveDirectInnerTubeAudioUrl(videoId, gl = "US")
             if (!innerTubeUrlUS.isNullOrBlank()) {
@@ -71,17 +84,6 @@ class AudioStreamRepository @Inject constructor() {
             }
         } catch (e: Exception) {
             Log.w(TAG, "Direct InnerTube (US) extraction failed for $videoId: ${e.message}")
-        }
-
-        // 3. Tertiary: Verified Invidious instance resolution with ?local=true
-        try {
-            val invidiousUrl = resolveViaInvidious(videoId)
-            if (!invidiousUrl.isNullOrBlank()) {
-                Log.d(TAG, "Resolved audio stream via Invidious (?local=true) for $videoId")
-                return@withContext invidiousUrl
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "Invidious resolution failed for $videoId: ${e.message}")
         }
 
         // 4. Quaternary: Public Piped instances failover
@@ -249,7 +251,11 @@ class AudioStreamRepository @Inject constructor() {
                             invidiousInstances.remove(base)
                             invidiousInstances.add(0, base)
                         }
-                        return com.hikemusic.app.util.YouTubeCipherDeobfuscator.resolveNParameter(bestUrl)
+                        return if (bestUrl.contains("googlevideo.com")) {
+                            com.hikemusic.app.util.YouTubeCipherDeobfuscator.resolveNParameter(bestUrl)
+                        } else {
+                            bestUrl
+                        }
                     }
 
                     // Fallback to HLS manifest if present

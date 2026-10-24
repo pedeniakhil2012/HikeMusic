@@ -30,12 +30,19 @@ class TiDBManager private constructor() {
     }
 
     private fun openConnection(): Connection {
+        val props = java.util.Properties().apply {
+            put("user", TiDBConfig.USERNAME)
+            put("password", TiDBConfig.PASSWORD)
+            put("useSsl", "true")
+            put("trustServerCertificate", "true")
+            put("disableSslHostnameVerification", "true")
+            put("connectTimeout", "10000")
+            put("socketTimeout", "15000")
+        }
         return try {
-            DriverManager.getConnection(
-                TiDBConfig.JDBC_URL,
-                TiDBConfig.USERNAME,
-                TiDBConfig.PASSWORD
-            )
+            val driver = org.mariadb.jdbc.Driver()
+            driver.connect(TiDBConfig.JDBC_URL, props)
+                ?: DriverManager.getConnection(TiDBConfig.JDBC_URL, props)
         } catch (t: Throwable) {
             Log.e(TAG, "Failed to open TiDB connection: ${t.message}", t)
             throw java.sql.SQLException("TiDB Serverless Connection Failed: ${t.message}", t)
@@ -76,7 +83,7 @@ class TiDBManager private constructor() {
         passwordHash: String,
         profilePicUrl: String? = null
     ): Result<Long> = withContext(Dispatchers.IO) {
-        val cleanUsername = username.trim()
+        val cleanUsername = username.trim().replace("\\s+".toRegex(), "_")
         val cleanEmail = email.trim().lowercase()
         val cleanFullName = fullName.trim()
         val cleanPhone = phoneNumber?.trim()?.ifBlank { null }
@@ -635,9 +642,9 @@ class TiDBManager private constructor() {
     private fun mapUser(rs: ResultSet): TiDBUser {
         return TiDBUser(
             id = rs.getLong("id"),
-            username = rs.getString("username"),
-            fullName = rs.getString("full_name"),
-            email = rs.getString("email"),
+            username = rs.getString("username") ?: "",
+            fullName = rs.getString("full_name") ?: "",
+            email = rs.getString("email") ?: "",
             phoneNumber = rs.getString("phone_number"),
             profilePictureUrl = rs.getString("profile_picture_url"),
             createdAt = rs.getLong("created_ms")

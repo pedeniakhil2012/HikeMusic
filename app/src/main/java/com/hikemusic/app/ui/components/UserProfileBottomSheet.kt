@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mail
 import androidx.compose.material.icons.rounded.Person
@@ -520,7 +521,7 @@ fun UserProfileBottomSheet(
                 showAuthModal = false
                 scope.launch {
                     authRepository.loginHikeAccount(newUser)
-                    Toast.makeText(context, "Welcome, ${newUser.fullName}!", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Welcome, ${newUser.fullName}!", Toast.LENGTH_LONG).show()
                 }
             }
         )
@@ -577,7 +578,7 @@ private fun saveAvatarToInternalStorage(context: android.content.Context, uri: a
                 input.copyTo(output)
             }
         }
-        destFile.toURI().toString()
+        android.net.Uri.fromFile(destFile).toString()
     } catch (e: Exception) {
         uri.toString()
     }
@@ -769,7 +770,10 @@ fun EditProfileDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !isSaving
+            ) {
                 Text("Cancel", color = Color(0xFF64748B))
             }
         },
@@ -794,6 +798,7 @@ fun HikeAccountAuthDialog(
     var phone by remember { mutableStateOf("") }
     var avatarUrl by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var successMessage by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(false) }
     var cropTargetUri by remember { mutableStateOf<android.net.Uri?>(null) }
     var showCropDialog by remember { mutableStateOf(false) }
@@ -822,7 +827,7 @@ fun HikeAccountAuthDialog(
     }
 
     androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isLoading) onDismiss() },
         title = {
             Column {
                 Text(
@@ -841,12 +846,12 @@ fun HikeAccountAuthDialog(
                 ) {
                     Tab(
                         selected = selectedTab == 0,
-                        onClick = { selectedTab = 0; errorMessage = null },
+                        onClick = { if (!isLoading) { selectedTab = 0; errorMessage = null; successMessage = null } },
                         text = { Text("Sign In", fontWeight = FontWeight.Bold) }
                     )
                     Tab(
                         selected = selectedTab == 1,
-                        onClick = { selectedTab = 1; errorMessage = null },
+                        onClick = { if (!isLoading) { selectedTab = 1; errorMessage = null; successMessage = null } },
                         text = { Text("Register", fontWeight = FontWeight.Bold) }
                     )
                 }
@@ -858,6 +863,65 @@ fun HikeAccountAuthDialog(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
             ) {
+                // Prominent Error Banner
+                if (errorMessage != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFFFEE2E2))
+                            .border(1.dp, Color(0xFFFCA5A5), RoundedCornerShape(10.dp))
+                            .padding(10.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.Info,
+                                contentDescription = "Error",
+                                tint = Color(0xFFDC2626),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = errorMessage!!,
+                                color = Color(0xFFDC2626),
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+
+                // Prominent Success Banner
+                if (successMessage != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFFECFDF5))
+                            .border(1.dp, Color(0xFFA7F3D0), RoundedCornerShape(10.dp))
+                            .padding(10.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.Verified,
+                                contentDescription = "Success",
+                                tint = Color(0xFF10B981),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = successMessage!!,
+                                color = Color(0xFF065F46),
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
                 if (selectedTab == 1) {
                     // Avatar DP Selector & Preview
                     Column(
@@ -1032,7 +1096,11 @@ fun HikeAccountAuthDialog(
                                 val loginRes = tiDBManager.loginUser(identifier.trim(), password.trim())
                                 isLoading = false
                                 loginRes.onSuccess { user ->
-                                    onSuccess(user)
+                                    successMessage = "Signed in successfully! Connecting..."
+                                    scope.launch {
+                                        kotlinx.coroutines.delay(400)
+                                        onSuccess(user)
+                                    }
                                 }.onFailure { err ->
                                     errorMessage = err.localizedMessage ?: "Invalid credentials. Please try again."
                                 }
@@ -1070,7 +1138,11 @@ fun HikeAccountAuthDialog(
                                         phoneNumber = phone.ifBlank { null },
                                         profilePictureUrl = avatarUrl.ifBlank { null }
                                     )
-                                    onSuccess(newUser)
+                                    successMessage = "Account created successfully! Connecting..."
+                                    scope.launch {
+                                        kotlinx.coroutines.delay(400)
+                                        onSuccess(newUser)
+                                    }
                                 }.onFailure { err ->
                                     errorMessage = err.localizedMessage ?: "Registration failed. Please check network."
                                 }
@@ -1091,7 +1163,10 @@ fun HikeAccountAuthDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !isLoading
+            ) {
                 Text("Cancel", color = Color(0xFF64748B))
             }
         },
