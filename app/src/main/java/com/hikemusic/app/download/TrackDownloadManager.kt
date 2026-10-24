@@ -10,6 +10,7 @@ import com.hikemusic.app.data.local.entities.TrackEntity
 import com.hikemusic.app.model.DownloadItem
 import com.hikemusic.app.model.DownloadState
 import com.hikemusic.app.model.Track
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -18,7 +19,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -55,6 +58,7 @@ class TrackDownloadManager(
         .build()
 
     private val activeJobs = ConcurrentHashMap<String, Job>()
+    private val activeCalls = ConcurrentHashMap<String, Call>()
 
     private val _downloadStates = MutableStateFlow<Map<String, DownloadItem>>(emptyMap())
     val downloadStates: StateFlow<Map<String, DownloadItem>> = _downloadStates.asStateFlow()
@@ -66,13 +70,22 @@ class TrackDownloadManager(
     private fun loadExistingDownloads() {
         scope.launch {
             database.downloadDao().getAllDownloads().collect { list ->
-                val map = list.associate { it.trackId to it.toDownloadItem() }
+                val cleanedList = list.map { entity ->
+                    if (entity.state == DownloadState.DOWNLOADING.name || entity.state == DownloadState.QUEUED.name) {
+                        val failed = entity.copy(state = DownloadState.FAILED.name, error = "Interrupted")
+                        scope.launch { database.downloadDao().insertOrUpdate(failed) }
+                        failed
+                    } else {
+                        entity
+                    }
+                }
+                val map = cleanedList.associate { it.trackId to it.toDownloadItem() }
                 _downloadStates.value = map
             }
         }
     }
 
-    private fun getStorageDir(): File {
+    fun getStorageDir(): File {
         val base = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC)
             ?: File(context.filesDir, "Music")
         val dir = File(base, "HikeDownloads")
@@ -84,7 +97,7 @@ class TrackDownloadManager(
 
     fun startDownload(track: Track) {
         val existing = _downloadStates.value[track.id]
-        if (existing?.state == DownloadState.DOWNLOADING || existing?.state == DownloadState.COMPLETED) {
+        if (existing?.state == DownloadState.DOWNLOADING || existing?.state == DownloadState.QUEUED) {
             return
         }
 
@@ -99,35 +112,33 @@ class TrackDownloadManager(
         updateItemState(initialItem)
 
         val job = scope.launch {
+            val safeId = track.id.replace(Regex("[^a-zA-Z0-9_-]"), "_")
+            val storageDir = getStorageDir()
+            val downloadFile = File(storageDir, "$safeId.download")
+
             try {
-                // 1. Resolve Audio Stream URL
-                var streamUrl = track.streamUrl
-                var formatBadge = track.audioFormat
-
-                val expireMatch = Regex("[?&]expire=([0-9]+)").find(streamUrl.orEmpty())
-                val expireTime = expireMatch?.groupValues?.get(1)?.toLongOrNull() ?: 0L
-                val isExpired = expireTime > 0L && (System.currentTimeMillis() / 1000) > (expireTime - 300)
-
-                if (streamUrl.isNullOrBlank() || !streamUrl.startsWith("http") || isExpired) {
-                    val resolvedUrl = com.hikemusic.app.data.repository.AudioStreamRepository.getInstance().getPlayableAudioUrl(track.id)
-                    if (!resolvedUrl.isNullOrBlank()) {
-                        streamUrl = resolvedUrl
-                        val isOpus = resolvedUrl.contains("opus", ignoreCase = true) || resolvedUrl.contains("audio%2Fwebm", ignoreCase = true)
-                        formatBadge = if (isOpus) "OPUS 160k" else "AAC 130k"
-                    } else {
-                        failDownload(track.id, "Unable to resolve playable audio stream")
-                        return@launch
-                    }
+                // Delete previous stale download to prevent corrupted file append or 416 range error
+                if (downloadFile.exists()) {
+                    downloadFile.delete()
                 }
 
-                // 2. Prepare Target File in Permanent Scoped Storage (HikeDownloads/)
+                // 1. Resolve Audio Stream URL
+                val resolvedUrl = try {
+                    com.hikemusic.app.data.repository.AudioStreamRepository.getInstance().getPlayableAudioUrl(track.id)
+                } catch (t: Throwable) {
+                    null
+                }
+
+                var streamUrl = resolvedUrl ?: track.streamUrl
+                if (streamUrl.isNullOrBlank() || !streamUrl.startsWith("http")) {
+                    failDownload(track.id, "Unable to resolve playable audio stream")
+                    return@launch
+                }
+
                 val isOpus = streamUrl.contains("opus", ignoreCase = true) || streamUrl.contains("webm", ignoreCase = true)
                 val ext = if (isOpus) "webm" else "m4a"
-                val safeId = track.id.replace(Regex("[^a-zA-Z0-9_-]"), "_")
-                val targetFile = File(getStorageDir(), "$safeId.$ext")
-                val downloadFile = File(getStorageDir(), "$safeId.download")
-
-                val existingBytes = if (downloadFile.exists()) downloadFile.length() else 0L
+                val formatBadge = if (isOpus) "OPUS 160k" else "AAC 130k"
+                val targetFile = File(storageDir, "$safeId.$ext")
 
                 val requestBuilder = Request.Builder()
                     .url(streamUrl)
@@ -135,49 +146,59 @@ class TrackDownloadManager(
                     .header("Accept", "*/*")
                     .header("Connection", "keep-alive")
 
-                if (streamUrl.contains("googlevideo.com") || streamUrl.contains("youtube.com")) {
+                val host = try { java.net.URI(streamUrl).host ?: "" } catch (e: Exception) { "" }
+                if (host.contains("googlevideo.com") || host.contains("youtube.com")) {
                     requestBuilder.header("Origin", "https://music.youtube.com")
                     requestBuilder.header("Referer", "https://music.youtube.com/")
                 }
 
-                if (existingBytes > 0) {
-                    requestBuilder.header("Range", "bytes=$existingBytes-")
+                var request = requestBuilder.build()
+                var call = client.newCall(request)
+                activeCalls[track.id] = call
+
+                var response = call.execute()
+
+                // If initial URL returned 403 (token expired), retry once with fresh URL
+                if (response.code == 403) {
+                    response.close()
+                    val freshUrl = com.hikemusic.app.data.repository.AudioStreamRepository.getInstance().getPlayableAudioUrl(track.id)
+                    if (!freshUrl.isNullOrBlank()) {
+                        streamUrl = freshUrl
+                        val retryReq = requestBuilder.url(freshUrl).build()
+                        call = client.newCall(retryReq)
+                        activeCalls[track.id] = call
+                        response = call.execute()
+                    }
                 }
 
-                val request = requestBuilder.build()
-                client.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful && response.code != 206) {
-                        failDownload(track.id, "HTTP Error: ${response.code}")
+                response.use { resp ->
+                    if (!resp.isSuccessful) {
+                        failDownload(track.id, "HTTP Error: ${resp.code}")
                         return@launch
                     }
 
-                    val body = response.body ?: run {
+                    val body = resp.body ?: run {
                         failDownload(track.id, "Empty response body")
                         return@launch
                     }
 
-                    val responseContentLength = body.contentLength()
-                    val totalBytes = if (response.code == 206) {
-                        existingBytes + responseContentLength
-                    } else {
-                        responseContentLength
-                    }
-
-                    var downloaded = existingBytes
+                    val totalBytes = body.contentLength()
+                    var downloaded = 0L
                     val inputStream = body.byteStream()
-                    val outputStream = FileOutputStream(downloadFile, existingBytes > 0 && response.code == 206)
+                    val outputStream = FileOutputStream(downloadFile)
 
-                    val buffer = ByteArray(8192)
-                    var read: Int
+                    val buffer = ByteArray(16384)
+                    var read = 0
                     var lastUpdateTime = System.currentTimeMillis()
 
                     outputStream.use { out ->
-                        while (inputStream.read(buffer).also { read = it } != -1) {
+                        while (coroutineContext.isActive && inputStream.read(buffer).also { read = it } != -1) {
+                            if (!coroutineContext.isActive) break
                             out.write(buffer, 0, read)
                             downloaded += read
 
                             val now = System.currentTimeMillis()
-                            if (now - lastUpdateTime > 250 || downloaded == totalBytes) {
+                            if (now - lastUpdateTime > 200 || (totalBytes > 0 && downloaded == totalBytes)) {
                                 lastUpdateTime = now
                                 val progress = if (totalBytes > 0) downloaded.toFloat() / totalBytes else 0.5f
                                 updateItemState(
@@ -190,6 +211,11 @@ class TrackDownloadManager(
                                 )
                             }
                         }
+                    }
+
+                    if (!coroutineContext.isActive) {
+                        downloadFile.delete()
+                        return@launch
                     }
 
                     // 3. Atomic finalize: Safely handle existing file replace and cross-filesystem movements
@@ -239,9 +265,17 @@ class TrackDownloadManager(
                     }
                 }
             } catch (e: Exception) {
+                if (e is CancellationException || !coroutineContext.isActive) {
+                    Log.i(TAG, "Download cleanly cancelled for ${track.id}")
+                    if (downloadFile.exists()) downloadFile.delete()
+                    _downloadStates.update { it - track.id }
+                    scope.launch { database.downloadDao().deleteDownload(track.id) }
+                    return@launch
+                }
                 Log.e(TAG, "Download failed for ${track.id}", e)
                 failDownload(track.id, e.message ?: "Download interrupted")
             } finally {
+                activeCalls.remove(track.id)
                 activeJobs.remove(track.id)
             }
         }
@@ -263,14 +297,29 @@ class TrackDownloadManager(
     }
 
     fun cancelDownload(trackId: String) {
+        // 1. Immediately abort active network call
+        activeCalls[trackId]?.cancel()
+        activeCalls.remove(trackId)
+
+        // 2. Immediately cancel coroutine job
         activeJobs[trackId]?.cancel()
         activeJobs.remove(trackId)
-        val existing = _downloadStates.value[trackId]
-        if (existing != null && existing.state != DownloadState.COMPLETED) {
-            val idle = existing.copy(state = DownloadState.IDLE, progress = 0f)
-            updateItemState(idle)
-            scope.launch {
+
+        // 3. Immediately remove from UI state flow so banners/active cards dismiss instantly
+        _downloadStates.update { it - trackId }
+
+        // 4. Delete temp partial file and remove from DB
+        scope.launch {
+            try {
+                val safeBase = trackId.replace(Regex("[^a-zA-Z0-9_-]"), "_")
+                val storageDir = getStorageDir()
+                listOf("$safeBase.download", "$safeBase.part", "$safeBase.m4a.part", "$safeBase.webm.part", "$safeBase.opus.part").forEach { fname ->
+                    val f = File(storageDir, fname)
+                    if (f.exists()) f.delete()
+                }
                 database.downloadDao().deleteDownload(trackId)
+            } catch (t: Throwable) {
+                Log.w(TAG, "Error cleaning cancelled download: ${t.message}")
             }
         }
     }
@@ -284,8 +333,9 @@ class TrackDownloadManager(
                 if (file.exists()) file.delete()
             }
             val safeBase = trackId.replace(Regex("[^a-zA-Z0-9_-]"), "_")
-            listOf("$safeBase.m4a", "$safeBase.opus", "$safeBase.download", "$safeBase.part", "$safeBase.opus.part").forEach { fname ->
-                val f = File(getStorageDir(), fname)
+            val storageDir = getStorageDir()
+            listOf("$safeBase.m4a", "$safeBase.webm", "$safeBase.opus", "$safeBase.download", "$safeBase.part", "$safeBase.opus.part").forEach { fname ->
+                val f = File(storageDir, fname)
                 if (f.exists()) f.delete()
             }
             database.downloadDao().deleteDownload(trackId)

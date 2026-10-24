@@ -853,6 +853,7 @@ fun VaultScreen(
                                 index = index + 1,
                                 isCurrentTrack = currentTrack?.id == track.id,
                                 isPlaying = isPlaying,
+                                downloadItem = downloadStates[track.id],
                                 isSelectionMode = isSelectionMode,
                                 isSelected = isSelected,
                                 onTrackClick = {
