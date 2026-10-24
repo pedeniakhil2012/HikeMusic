@@ -3,22 +3,31 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Headphones & 3D Waveform Soundstage Icon -->
+
+    <!-- 5 Symmetrical White Waveform Bars Centered in 108dp Viewport -->
+    <!-- Bar 1 (Left Short) -->
     <path
-        android:strokeColor="#00E5FF"
-        android:strokeWidth="4"
-        android:strokeLineCap="round"
-        android:pathData="M32,54 C32,40 42,30 54,30 C66,30 76,40 76,54" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M37,49 C38.66,49 40,50.34 40,52 L40,56 C40,57.66 38.66,59 37,59 C35.34,59 34,57.66 34,56 L34,52 C34,50.34 35.34,49 37,49 Z" />
+
+    <!-- Bar 2 (Mid-Left Medium) -->
     <path
-        android:fillColor="#00E5FF"
-        android:pathData="M28,52 a4,4 0 0,1 4,-4 h4 a4,4 0 0,1 4,4 v16 a4,4 0 0,1 -4,4 h-4 a4,4 0 0,1 -4,-4 z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M46,40 C47.66,40 49,41.34 49,43 L49,65 C49,66.66 47.66,68 46,68 C44.34,68 43,66.66 43,65 L43,43 C43,41.34 44.34,40 46,40 Z" />
+
+    <!-- Bar 3 (Center Tall) -->
     <path
-        android:fillColor="#7C4DFF"
-        android:pathData="M68,52 a4,4 0 0,1 4,-4 h4 a4,4 0 0,1 4,4 v16 a4,4 0 0,1 -4,4 h-4 a4,4 0 0,1 -4,-4 z" />
-    <!-- Audio waves in center -->
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,31 C55.66,31 57,32.34 57,34 L57,74 C57,75.66 55.66,77 54,77 C52.34,77 51,75.66 51,74 L51,34 C51,32.34 52.34,31 54,31 Z" />
+
+    <!-- Bar 4 (Mid-Right Medium) -->
     <path
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="3"
-        android:strokeLineCap="round"
-        android:pathData="M46,58 v-8 M54,64 v-20 M62,58 v-8" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M62,40 C63.66,40 65,41.34 65,43 L65,65 C65,66.66 63.66,68 62,68 C60.34,68 59,66.66 59,65 L59,43 C59,41.34 60.34,40 62,40 Z" />
+
+    <!-- Bar 5 (Right Short) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M71,49 C72.66,49 74,50.34 74,52 L74,56 C74,57.66 72.66,59 71,59 C69.34,59 68,57.66 68,56 L68,52 C68,50.34 69.34,49 71,49 Z" />
+
 </vector>

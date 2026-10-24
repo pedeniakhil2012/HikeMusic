@@ -49,6 +49,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hikemusic.app.ui.components.HikeAppLogo
 import com.hikemusic.app.ui.theme.AppleDynamicBlue
 import com.hikemusic.app.ui.theme.CeramicCanvasLight
 import com.hikemusic.app.ui.theme.FrostSilver
@@ -100,12 +102,12 @@ fun OnboardingScreen(
     val pages = remember {
         listOf(
             OnboardingPageData(
-                title = "Liquid Audio Streaming",
-                subtitle = "Lossless sound resolution with instant InnerTube streaming and decentralized failover.",
+                title = "Welcome to HikeMusic",
+                subtitle = "Lossless sound resolution with instant InnerTube streaming, synchronized lyrics, and decentralized failover.",
                 highlightPill = "AUDIO ENGINE",
                 icon = Icons.Rounded.GraphicEq,
                 gradientColors = listOf(Color(0xFF007AFF), Color(0xFF00C6FF)),
-                tags = listOf("Chunked Opus", "Lossless AAC", "Zero Buffer")
+                tags = listOf("Lossless Audio", "Synced Lyrics", "3D Spatial")
             ),
             OnboardingPageData(
                 title = "3D Spatial Virtualizer",
@@ -165,20 +167,7 @@ fun OnboardingScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFF0F172A)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MusicNote,
-                            contentDescription = "HikeMusic",
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                    HikeAppLogo(size = 36.dp)
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
                         text = "HikeMusic",
@@ -211,7 +200,7 @@ fun OnboardingScreen(
                     .fillMaxWidth()
             ) { pageIndex ->
                 val page = pages[pageIndex]
-                OnboardingPageView(page = page)
+                OnboardingPageView(page = page, isFirstPage = pageIndex == 0)
             }
 
             // Bottom Navigation and Controls
@@ -316,14 +305,17 @@ fun OnboardingScreen(
 }
 
 @Composable
-fun OnboardingPageView(page: OnboardingPageData) {
+fun OnboardingPageView(
+    page: OnboardingPageData,
+    isFirstPage: Boolean = false
+) {
     // Pulse animation for soundwave/icons
     val scaleAnim = remember { Animatable(1f) }
     LaunchedEffect(Unit) {
         scaleAnim.animateTo(
-            targetValue = 1.06f,
+            targetValue = 1.05f,
             animationSpec = infiniteRepeatable(
-                animation = tween(1200, easing = LinearEasing),
+                animation = tween(1400, easing = LinearEasing),
                 repeatMode = RepeatMode.Reverse
             )
         )
@@ -355,25 +347,37 @@ fun OnboardingPageView(page: OnboardingPageData) {
 
         Spacer(modifier = Modifier.height(28.dp))
 
-        // Hero Icon with Liquid Glass Backdrop & Radial Gradient
-        Box(
-            modifier = Modifier
-                .size(140.dp)
-                .clip(RoundedCornerShape(36.dp))
-                .background(
-                    Brush.radialGradient(
-                        colors = page.gradientColors
+        if (isFirstPage) {
+            Box(
+                modifier = Modifier
+                    .size(150.dp)
+                    .scale(scaleAnim.value),
+                contentAlignment = Alignment.Center
+            ) {
+                HikeAppLogo(size = 150.dp)
+            }
+        } else {
+            // Hero Icon with Liquid Glass Backdrop & Radial Gradient
+            Box(
+                modifier = Modifier
+                    .size(140.dp)
+                    .scale(scaleAnim.value)
+                    .clip(RoundedCornerShape(36.dp))
+                    .background(
+                        Brush.radialGradient(
+                            colors = page.gradientColors
+                        )
                     )
+                    .border(1.5.dp, Color.White.copy(alpha = 0.90f), RoundedCornerShape(36.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = page.icon,
+                    contentDescription = page.title,
+                    tint = Color.White,
+                    modifier = Modifier.size(64.dp)
                 )
-                .border(1.5.dp, Color.White.copy(alpha = 0.90f), RoundedCornerShape(36.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = page.icon,
-                contentDescription = page.title,
-                tint = Color.White,
-                modifier = Modifier.size(64.dp)
-            )
+            }
         }
 
         Spacer(modifier = Modifier.height(32.dp))

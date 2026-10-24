@@ -131,21 +131,7 @@ fun EnhancedAboutSection(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Color(0xFF0F172A))
-                                .border(1.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(14.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.GraphicEq,
-                                contentDescription = "HikeMusic Logo",
-                                tint = Color.White,
-                                modifier = Modifier.size(26.dp)
-                            )
-                        }
+                        HikeAppLogo(size = 48.dp)
 
                         Spacer(modifier = Modifier.width(14.dp))
 

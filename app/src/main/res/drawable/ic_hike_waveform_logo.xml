@@ -1,0 +1,57 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="512dp"
+    android:height="512dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+
+    <!-- iOS-Style Squircle Vibrant Blue Gradient Container -->
+    <path
+        android:pathData="M120,0 L392,0 C458,0 512,54 512,120 L512,392 C512,458 458,512 392,512 L120,512 C54,512 0,458 0,392 L0,120 C0,54 54,0 120,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="60"
+                android:startY="60"
+                android:endX="452"
+                android:endY="452"
+                android:type="linear">
+                <item android:color="#00C8FF" android:offset="0.0" />
+                <item android:color="#00A2FF" android:offset="0.5" />
+                <item android:color="#007BFF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle Ceramic Edge Highlight -->
+    <path
+        android:pathData="M120,2 L392,2 C456,2 510,56 510,120 L510,392 C510,456 456,510 392,510 L120,510 C56,510 2,456 2,392 L2,120 C2,56 56,2 120,2 Z"
+        android:strokeWidth="2"
+        android:strokeColor="#40FFFFFF" />
+
+    <!-- 5 Pure White Symmetrical Audio Waveform Bars -->
+    <!-- Bar 1 (Left Short Pill) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M179,238 C183.97,238 188,242.03 188,247 L188,265 C188,269.97 183.97,274 179,274 C174.03,274 170,269.97 170,265 L170,247 C170,242.03 174.03,238 179,238 Z" />
+
+    <!-- Bar 2 (Mid-Left Medium Pill) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M218,199 C222.97,199 227,203.03 227,208 L227,305 C227,309.97 222.97,314 218,314 C213.03,314 209,309.97 209,305 L209,208 C209,203.03 213.03,199 218,199 Z" />
+
+    <!-- Bar 3 (Center Tall Pill) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M257,161 C261.97,161 266,165.03 266,170 L266,344 C266,348.97 261.97,353 257,353 C252.03,353 248,348.97 248,344 L248,170 C248,165.03 252.03,161 257,161 Z" />
+
+    <!-- Bar 4 (Mid-Right Medium Pill) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M295,199 C299.97,199 304,203.03 304,208 L304,305 C304,309.97 299.97,314 295,314 C290.03,314 286,309.97 286,305 L286,208 C286,203.03 290.03,199 295,199 Z" />
+
+    <!-- Bar 5 (Right Short Pill) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M334,238 C338.97,238 343,242.03 343,247 L343,265 C343,269.97 338.97,274 334,274 C329.03,274 325,269.97 325,265 L325,247 C325,242.03 329.03,238 334,238 Z" />
+
+</vector>
