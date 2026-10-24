@@ -26,7 +26,8 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Tour
+import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.CircularProgressIndicator
@@ -60,6 +61,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun EnhancedAboutSection(
+    onReplayOnboarding: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -385,6 +387,17 @@ fun EnhancedAboutSection(
                     }
                 )
 
+                Spacer(modifier = Modifier.height(8.dp))
+
+                AboutLinkRow(
+                    icon = Icons.Rounded.Tour,
+                    title = "Welcome Tour & Feature Guide",
+                    subtitle = "Replay the interactive onboarding walkthrough",
+                    onClick = {
+                        onReplayOnboarding()
+                    }
+                )
+
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // Architecture Specifications
@@ -405,6 +418,7 @@ fun EnhancedAboutSection(
                             color = Color(0xFF94A3B8)
                         )
                         Spacer(modifier = Modifier.height(6.dp))
+                        SpecItem(label = "Cloud Database", value = "TiDB Serverless Distributed SQL (MySQL 8.0)")
                         SpecItem(label = "Media Engine", value = "AndroidX Media3 ExoPlayer 1.3+")
                         SpecItem(label = "Audio DSP", value = "10-Band Hardware Equalizer & 3D Spatial Audio")
                         SpecItem(label = "Stream Resolver", value = "Native InnerTube ANDROID_VR & Piped Failover")

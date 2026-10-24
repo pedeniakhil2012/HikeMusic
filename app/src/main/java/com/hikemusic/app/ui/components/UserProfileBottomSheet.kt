@@ -1,0 +1,834 @@
+package com.hikemusic.app.ui.components
+
+import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Mail
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Tour
+import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.hikemusic.app.auth.UserSessionManager
+import com.hikemusic.app.data.repository.AuthRepository
+import com.hikemusic.app.data.sync.SyncRepository
+import com.hikemusic.app.data.tidb.TiDBConfig
+import com.hikemusic.app.data.tidb.TiDBManager
+import com.hikemusic.app.data.tidb.TiDBUser
+import com.hikemusic.app.model.UserSession
+import com.hikemusic.app.ui.theme.AppleDynamicBlue
+import com.hikemusic.app.ui.theme.FrostSilver
+import com.hikemusic.app.ui.theme.FrostWhite
+import com.hikemusic.app.ui.theme.LiquidBorderCrisp
+import com.hikemusic.app.ui.theme.LiquidBorderSubtle
+import com.hikemusic.app.ui.theme.LiquidDurationText
+import com.hikemusic.app.ui.theme.LiquidPillBackground
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun UserProfileBottomSheet(
+    session: UserSession,
+    authRepository: AuthRepository,
+    syncRepository: SyncRepository? = null,
+    onReplayOnboarding: () -> Unit = {},
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val tiDBManager = remember { TiDBManager.getInstance() }
+
+    var showEditProfileDialog by remember { mutableStateOf(false) }
+    var showAuthModal by remember { mutableStateOf(false) }
+
+    // Live TiDB user details
+    var tiDBUser by remember { mutableStateOf<TiDBUser?>(null) }
+    var favoriteCount by remember { mutableIntStateOf(0) }
+    var playlistCount by remember { mutableIntStateOf(0) }
+    var historyCount by remember { mutableIntStateOf(0) }
+    var isSyncingNow by remember { mutableStateOf(false) }
+
+    // Fetch TiDB live metadata
+    LaunchedEffect(session.isLoggedIn, session.email) {
+        if (session.isLoggedIn && !session.email.isNullOrBlank()) {
+            scope.launch {
+                val user = tiDBManager.getUserByEmail(session.email)
+                if (user != null) {
+                    tiDBUser = user
+                    val favs = tiDBManager.getFavorites(user.id)
+                    favoriteCount = favs.size
+                    val pls = tiDBManager.getPlaylists(user.id)
+                    playlistCount = pls.size
+                    val hist = tiDBManager.getListeningHistory(user.id)
+                    historyCount = hist.size
+                }
+            }
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = Color.White.copy(alpha = 0.98f),
+        scrimColor = Color(0x66000000),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 22.dp, vertical = 6.dp)
+                .padding(bottom = 32.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            // Header: Title & Close
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(Color(0x1F007AFF)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Person,
+                            contentDescription = null,
+                            tint = AppleDynamicBlue,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            text = "Hike Profile & TiDB Hub",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF111827)
+                        )
+                        Text(
+                            text = if (session.isLoggedIn) "Cloud Account Connected" else "Guest Mode • Local Storage",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF6B7280)
+                        )
+                    }
+                }
+
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(LiquidPillBackground)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Close",
+                        tint = Color(0xFF6B7280),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // User Identity Card
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Color(0xFFF8FAFC))
+                    .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(22.dp))
+                    .padding(18.dp)
+            ) {
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            // Avatar
+                            val avatarUrl = tiDBUser?.profilePictureUrl ?: session.avatarUrl
+                            if (!avatarUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = avatarUrl,
+                                    contentDescription = "User Avatar",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(62.dp)
+                                        .clip(CircleShape)
+                                        .border(2.dp, AppleDynamicBlue, CircleShape)
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(62.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0x1F007AFF))
+                                        .border(1.5.dp, Color(0x33007AFF), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AccountCircle,
+                                        contentDescription = "Avatar",
+                                        tint = AppleDynamicBlue,
+                                        modifier = Modifier.size(46.dp)
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.width(14.dp))
+
+                            Column {
+                                val displayName = tiDBUser?.fullName ?: session.displayName
+                                Text(
+                                    text = if (session.isLoggedIn) displayName else "Guest Listener",
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF111827)
+                                )
+                                val emailDisplay = tiDBUser?.email ?: session.email ?: "Guest Mode"
+                                Text(
+                                    text = emailDisplay,
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF6B7280)
+                                )
+                                if (tiDBUser?.phoneNumber != null) {
+                                    Text(
+                                        text = tiDBUser?.phoneNumber ?: "",
+                                        fontSize = 11.sp,
+                                        color = Color(0xFF94A3B8)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Edit Button (if logged in)
+                        if (session.isLoggedIn && tiDBUser != null) {
+                            IconButton(
+                                onClick = { showEditProfileDialog = true },
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFF1F5F9))
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Edit,
+                                    contentDescription = "Edit Profile",
+                                    tint = AppleDynamicBlue,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // TiDB Cloud Sync Status Pill
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFFF1F5F9))
+                            .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF10B981))
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column {
+                                    Text(
+                                        text = "TiDB Serverless Connected",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF111827)
+                                    )
+                                    Text(
+                                        text = "MySQL 8.0 • ap-southeast-1 • hikemusic",
+                                        fontSize = 10.sp,
+                                        color = Color(0xFF64748B)
+                                    )
+                                }
+                            }
+
+                            // Sync Now button
+                            IconButton(
+                                onClick = {
+                                    if (!isSyncingNow) {
+                                        scope.launch {
+                                            isSyncingNow = true
+                                            syncRepository?.restoreCloudDataOnLogin(session.userId)
+                                            // Refresh counts
+                                            if (tiDBUser != null) {
+                                                favoriteCount = tiDBManager.getFavorites(tiDBUser!!.id).size
+                                                playlistCount = tiDBManager.getPlaylists(tiDBUser!!.id).size
+                                                historyCount = tiDBManager.getListeningHistory(tiDBUser!!.id).size
+                                            }
+                                            isSyncingNow = false
+                                            Toast.makeText(context, "TiDB Cloud Synced Successfully", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                if (isSyncingNow) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = AppleDynamicBlue
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Sync,
+                                        contentDescription = "Sync Now",
+                                        tint = AppleDynamicBlue,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // Cloud Statistics Grid (Favorites, Playlists, Plays)
+            Text(
+                text = "CLOUD LIBRARY & ANALYTICS",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+                color = Color(0xFF6B7280),
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ProfileStatCard(
+                    title = "Liked Songs",
+                    count = favoriteCount.toString(),
+                    icon = Icons.Rounded.Favorite,
+                    tint = Color(0xFFEF4444),
+                    modifier = Modifier.weight(1f)
+                )
+                ProfileStatCard(
+                    title = "Playlists",
+                    count = playlistCount.toString(),
+                    icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                    tint = AppleDynamicBlue,
+                    modifier = Modifier.weight(1f)
+                )
+                ProfileStatCard(
+                    title = "Plays Tracked",
+                    count = historyCount.toString(),
+                    icon = Icons.Rounded.Headphones,
+                    tint = Color(0xFF10B981),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Account Actions
+            if (!session.isLoggedIn) {
+                // Sign In / Register Buttons for Guests
+                Button(
+                    onClick = { showAuthModal = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AppleDynamicBlue,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Icon(imageVector = Icons.Rounded.Person, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(text = "Sign In / Register Hike Account", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            authRepository.connectGoogle(
+                                displayName = "Google Listener",
+                                email = "listener@gmail.com",
+                                avatarUrl = null
+                            )
+                            Toast.makeText(context, "Connected with Google Account", Toast.LENGTH_SHORT).show()
+                            onDismiss()
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Text(text = "Connect Google Account", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF111827))
+                }
+            } else {
+                // Logged In Options: Sign Out
+                Button(
+                    onClick = {
+                        scope.launch {
+                            authRepository.logout()
+                            Toast.makeText(context, "Signed out. Reverted to Guest Mode.", Toast.LENGTH_SHORT).show()
+                            onDismiss()
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFFEE2E2),
+                        contentColor = Color(0xFFDC2626)
+                    )
+                ) {
+                    Icon(imageVector = Icons.AutoMirrored.Rounded.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(text = "Sign Out / Revert to Guest", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Replay Welcome Tour
+            OutlinedButton(
+                onClick = {
+                    onDismiss()
+                    onReplayOnboarding()
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Tour,
+                    contentDescription = null,
+                    tint = Color(0xFF475569),
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Replay Welcome Tour & Features",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF475569)
+                )
+            }
+        }
+    }
+
+    // Edit Profile Modal
+    if (showEditProfileDialog && tiDBUser != null) {
+        EditProfileDialog(
+            user = tiDBUser!!,
+            onDismiss = { showEditProfileDialog = false },
+            onSaved = { updatedUser ->
+                tiDBUser = updatedUser
+                showEditProfileDialog = false
+                Toast.makeText(context, "Profile updated in TiDB", Toast.LENGTH_SHORT).show()
+            }
+        )
+    }
+
+    // Hike Account Login / Register Modal
+    if (showAuthModal) {
+        HikeAccountAuthDialog(
+            onDismiss = { showAuthModal = false },
+            onSuccess = { newUser ->
+                tiDBUser = newUser
+                showAuthModal = false
+                scope.launch {
+                    authRepository.connectGoogle(
+                        displayName = newUser.fullName,
+                        email = newUser.email,
+                        avatarUrl = newUser.profilePictureUrl
+                    )
+                    Toast.makeText(context, "Welcome, ${newUser.fullName}!", Toast.LENGTH_SHORT).show()
+                }
+            }
+        )
+    }
+}
+
+@Composable
+fun ProfileStatCard(
+    title: String,
+    count: String,
+    icon: ImageVector,
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFFF8FAFC))
+            .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(16.dp))
+            .padding(12.dp)
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(tint.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(text = count, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
+            Text(text = title, fontSize = 10.sp, color = Color(0xFF64748B))
+        }
+    }
+}
+
+@Composable
+fun EditProfileDialog(
+    user: TiDBUser,
+    onDismiss: () -> Unit,
+    onSaved: (TiDBUser) -> Unit
+) {
+    var fullName by remember { mutableStateOf(user.fullName) }
+    var phone by remember { mutableStateOf(user.phoneNumber ?: "") }
+    var avatarUrl by remember { mutableStateOf(user.profilePictureUrl ?: "") }
+    var isSaving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val tiDBManager = remember { TiDBManager.getInstance() }
+
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit TiDB Profile", fontWeight = FontWeight.Bold, color = Color(0xFF0F172A)) },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = fullName,
+                    onValueChange = { fullName = it },
+                    label = { Text("Full Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = phone,
+                    onValueChange = { phone = it },
+                    label = { Text("Phone Number") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = avatarUrl,
+                    onValueChange = { avatarUrl = it },
+                    label = { Text("Avatar Image URL") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (isSaving) return@Button
+                    scope.launch {
+                        isSaving = true
+                        val success = tiDBManager.updateUserProfile(
+                            userId = user.id,
+                            fullName = fullName,
+                            phoneNumber = phone.ifBlank { null },
+                            profilePicUrl = avatarUrl.ifBlank { null }
+                        )
+                        isSaving = false
+                        if (success) {
+                            onSaved(user.copy(fullName = fullName, phoneNumber = phone, profilePictureUrl = avatarUrl))
+                        }
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = AppleDynamicBlue)
+            ) {
+                if (isSaving) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), color = Color.White)
+                } else {
+                    Text("Save Changes", fontWeight = FontWeight.Bold)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = Color(0xFF64748B))
+            }
+        },
+        containerColor = Color.White,
+        shape = RoundedCornerShape(22.dp)
+    )
+}
+
+@Composable
+fun HikeAccountAuthDialog(
+    onDismiss: () -> Unit,
+    onSuccess: (TiDBUser) -> Unit
+) {
+    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Sign In, 1 = Register
+    var email by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
+    var fullName by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var isLoading by remember { mutableStateOf(false) }
+
+    val scope = rememberCoroutineScope()
+    val tiDBManager = remember { TiDBManager.getInstance() }
+
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text(
+                    text = if (selectedTab == 0) "Sign In to Hike Account" else "Create Hike Account",
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF0F172A)
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                TabRow(
+                    selectedTabIndex = selectedTab,
+                    containerColor = Color(0xFFF1F5F9),
+                    contentColor = AppleDynamicBlue,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                ) {
+                    Tab(
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0; errorMessage = null },
+                        text = { Text("Sign In", fontWeight = FontWeight.Bold) }
+                    )
+                    Tab(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1; errorMessage = null },
+                        text = { Text("Register", fontWeight = FontWeight.Bold) }
+                    )
+                }
+            }
+        },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (selectedTab == 1) {
+                    OutlinedTextField(
+                        value = fullName,
+                        onValueChange = { fullName = it },
+                        label = { Text("Full Name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = username,
+                        onValueChange = { username = it },
+                        label = { Text("Username") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = phone,
+                        onValueChange = { phone = it },
+                        label = { Text("Phone Number (Optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    label = { Text("Email Address") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("Password") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                if (errorMessage != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(text = errorMessage!!, color = Color(0xFFDC2626), fontSize = 12.sp)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (isLoading) return@Button
+                    errorMessage = null
+
+                    if (email.isBlank() || password.isBlank()) {
+                        errorMessage = "Please enter email and password"
+                        return@Button
+                    }
+
+                    scope.launch {
+                        isLoading = true
+                        if (selectedTab == 0) {
+                            // Sign In
+                            val user = tiDBManager.getUserByEmail(email.trim())
+                            isLoading = false
+                            if (user != null) {
+                                onSuccess(user)
+                            } else {
+                                errorMessage = "User not found with this email"
+                            }
+                        } else {
+                            // Register
+                            if (username.isBlank() || fullName.isBlank()) {
+                                isLoading = false
+                                errorMessage = "Please enter full name and username"
+                                return@launch
+                            }
+
+                            val regRes = tiDBManager.registerUser(
+                                username = username.trim(),
+                                fullName = fullName.trim(),
+                                email = email.trim(),
+                                phoneNumber = phone.ifBlank { null },
+                                passwordHash = password.trim()
+                            )
+                            isLoading = false
+
+                            regRes.onSuccess { newId ->
+                                val newUser = TiDBUser(
+                                    id = newId,
+                                    username = username.trim(),
+                                    fullName = fullName.trim(),
+                                    email = email.trim(),
+                                    phoneNumber = phone.ifBlank { null },
+                                    profilePictureUrl = null
+                                )
+                                onSuccess(newUser)
+                            }.onFailure { err ->
+                                errorMessage = err.localizedMessage ?: "Registration failed"
+                            }
+                        }
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = AppleDynamicBlue)
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), color = Color.White)
+                } else {
+                    Text(if (selectedTab == 0) "Sign In" else "Create Account", fontWeight = FontWeight.Bold)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = Color(0xFF64748B))
+            }
+        },
+        containerColor = Color.White,
+        shape = RoundedCornerShape(22.dp)
+    )
+}

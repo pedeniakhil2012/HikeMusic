@@ -57,13 +57,17 @@ import androidx.core.content.ContextCompat
 import com.hikemusic.app.model.AppThemeMode
 import com.hikemusic.app.model.AudioQualityTier
 import com.hikemusic.app.model.Track
+import androidx.compose.ui.platform.LocalContext
 import com.hikemusic.app.ui.components.AccountProfileBottomSheet
 import com.hikemusic.app.ui.components.CreatePlaylistBottomSheet
 import com.hikemusic.app.ui.components.EqualizerSheet
 import com.hikemusic.app.ui.components.MiniPlayerBar
 import com.hikemusic.app.ui.components.SpatialSettingsSheet
+import com.hikemusic.app.ui.components.UserProfileBottomSheet
 import com.hikemusic.app.ui.navigation.Screen
 import com.hikemusic.app.ui.screens.home.HomeScreen
+import com.hikemusic.app.ui.screens.onboarding.OnboardingPreferences
+import com.hikemusic.app.ui.screens.onboarding.OnboardingScreen
 import com.hikemusic.app.ui.screens.player.NowPlayingScreen
 import com.hikemusic.app.ui.screens.settings.SettingsScreen
 import com.hikemusic.app.ui.screens.vault.VaultScreen
@@ -108,7 +112,11 @@ class MainActivity : ComponentActivity() {
             val authRepository = app.authRepository
             val downloadManager = app.downloadManager
             val networkMonitor = app.networkMonitor
+            val context = LocalContext.current
 
+            var showOnboarding by remember {
+                mutableStateOf(!OnboardingPreferences.hasCompletedOnboarding(context))
+            }
             var themeMode by remember { mutableStateOf(AppThemeMode.FROSTED_GLASSMORPHISM) }
             var currentScreen by remember { mutableStateOf<Screen>(Screen.Home) }
             var isPlayerExpanded by remember { mutableStateOf(false) }
@@ -150,11 +158,20 @@ class MainActivity : ComponentActivity() {
             }
 
             HikeMusicTheme(themeMode = themeMode) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(LiquidCanvas)
-                ) {
+                if (showOnboarding) {
+                    OnboardingScreen(
+                        onFinish = { showOnboarding = false },
+                        onOpenSignIn = {
+                            showOnboarding = false
+                            showAccountSheet = true
+                        }
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(LiquidCanvas)
+                    ) {
                     Scaffold(
                         bottomBar = {
                             Column(modifier = Modifier.navigationBarsPadding()) {
@@ -243,7 +260,8 @@ class MainActivity : ComponentActivity() {
                                         totalStorageMb = storageMb,
                                         onClearStorage = { downloadManager.clearAllOfflineStorage() },
                                         onOpenConnectYouTube = { showAccountSheet = true },
-                                        networkMonitor = networkMonitor
+                                        networkMonitor = networkMonitor,
+                                        onReplayOnboarding = { showOnboarding = true }
                                     )
                                 }
                                 else -> {
@@ -319,11 +337,12 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    // Section 3: Google & YouTube Music Account Profile Modal
+                    // Section 3: Google, TiDB & Hike Account Profile Modal
                     if (showAccountSheet) {
-                        AccountProfileBottomSheet(
+                        UserProfileBottomSheet(
                             session = userSession,
                             authRepository = authRepository,
+                            onReplayOnboarding = { showOnboarding = true },
                             onDismiss = { showAccountSheet = false }
                         )
                     }
@@ -341,6 +360,7 @@ class MainActivity : ComponentActivity() {
                             onDismiss = { showCreateSheet = false }
                         )
                     }
+                }
                 }
             }
         }

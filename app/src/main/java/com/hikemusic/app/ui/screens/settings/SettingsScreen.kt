@@ -85,6 +85,7 @@ import com.hikemusic.app.ui.components.AudioQualityBottomSheet
 import com.hikemusic.app.ui.components.DeveloperCreditsSection
 import com.hikemusic.app.ui.components.EnhancedAboutSection
 import com.hikemusic.app.ui.components.EqualizerSheet
+import com.hikemusic.app.ui.components.UserProfileBottomSheet
 import com.hikemusic.app.ui.components.GlassmorphicCard
 import com.hikemusic.app.ui.components.SpatialAudioVisualizer
 import com.hikemusic.app.ui.components.SpatialSettingsSheet
@@ -119,6 +120,7 @@ fun SettingsScreen(
     onClearStorage: () -> Unit,
     onOpenConnectYouTube: () -> Unit,
     networkMonitor: NetworkMonitor,
+    onReplayOnboarding: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
@@ -798,8 +800,8 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Enhanced About & Developer Section with Live In-App Update Checker
-        EnhancedAboutSection()
+        // Enhanced About & Developer Section with Live In-App Update Checker & Tour Replay
+        EnhancedAboutSection(onReplayOnboarding = onReplayOnboarding)
     }
 
     if (showQualitySheet) {
@@ -813,9 +815,10 @@ fun SettingsScreen(
     }
 
     if (showAccountSheet) {
-        AccountProfileBottomSheet(
+        UserProfileBottomSheet(
             session = userSession,
             authRepository = authRepository,
+            onReplayOnboarding = onReplayOnboarding,
             onDismiss = { showAccountSheet = false }
         )
     }
