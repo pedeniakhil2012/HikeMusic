@@ -54,6 +54,16 @@ class PlaylistAndEqualizerAuditTest {
 
         val mixId = "RDCLAK5uy_xyz987"
         assertEquals(mixId, PlaylistParser.parsePlaylistId(mixId))
+
+        val vlPrefixId = "VLPLyU7v80HvxU7C-R1fQc_9pS8w4qjN6v0V"
+        assertEquals(plId, PlaylistParser.parsePlaylistId(vlPrefixId))
+    }
+
+    @Test
+    fun testUrlEncodedPlaylistLink() {
+        val encodedUrl = "https%3A%2F%2Fmusic.youtube.com%2Fplaylist%3Flist%3DPLrAl5QvDxTfDqE_d0pS1wB_aP0r1F9zX"
+        val parsedId = PlaylistParser.parsePlaylistId(encodedUrl)
+        assertEquals("PLrAl5QvDxTfDqE_d0pS1wB_aP0r1F9zX", parsedId)
     }
 
     @Test

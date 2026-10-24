@@ -13,23 +13,23 @@ import androidx.compose.ui.unit.dp
 // Apple Light-Mode Liquid Glass Design System
 // =========================================================================
 
-// Base Canvas: Soft off-white / light ceramic background (#F6F8FA to #EDF1F7)
-val CeramicCanvasLight = Color(0xFFF6F8FA)
-val CeramicCanvasDark = Color(0xFFEDF1F7)
-val CeramicCanvasGlow = Color(0xFFE2E8F0)
+// Base Canvas: Pure ceramic / soft snow white (#F8FAFC to #FFFFFF)
+val CeramicCanvasLight = Color(0xFFF8FAFC)
+val CeramicCanvasDark = Color(0xFFFFFFFF)
+val CeramicCanvasGlow = Color(0xFFF1F5F9)
 
 val EmeraldCanvas = CeramicCanvasLight
 val EmeraldCanvasDark = CeramicCanvasDark
 val EmeraldCanvasGlow = CeramicCanvasGlow
 val LiquidCanvas = CeramicCanvasLight
-val LiquidCanvasPure = CeramicCanvasLight
+val LiquidCanvasPure = Color(0xFFFFFFFF)
 val ObsidianSpaceCanvas = CeramicCanvasLight
 val ObsidianSpaceDark = CeramicCanvasDark
 
 // Liquid Glass Cards: Translucent pure-white surfaces with frosted backdrop blur
-val AppleLiquidGlassSurface = Color(0xA6FFFFFF) // Color.White.copy(alpha = 0.65f)
+val AppleLiquidGlassSurface = Color(0xB3FFFFFF) // Color.White.copy(alpha = 0.70f)
 val AppleLiquidGlassSurfaceElevated = Color(0xCCFFFFFF) // Color.White.copy(alpha = 0.80f)
-val AppleLiquidGlassBorder = Color(0xD9FFFFFF) // Color.White.copy(alpha = 0.85f)
+val AppleLiquidGlassBorder = Color(0xE6FFFFFF) // Color.White.copy(alpha = 0.90f)
 val AppleLiquidGlassBorderCrisp = Color(0xE6FFFFFF) // Color.White.copy(alpha = 0.90f)
 
 val AppleMusicGlassSurface = AppleLiquidGlassSurface
@@ -40,12 +40,12 @@ val EmeraldSurfaceElevated = AppleLiquidGlassSurfaceElevated
 val LiquidSurfaceDark = AppleLiquidGlassSurface
 val LiquidSurfaceLight = AppleLiquidGlassSurfaceElevated
 val LiquidSurfaceCard = AppleLiquidGlassSurface
-val LiquidPillBackground = Color(0xBFFFFFFF) // Color.White.copy(alpha = 0.75f)
+val LiquidPillBackground = Color(0xB3FFFFFF) // Color.White.copy(alpha = 0.70f)
 val LiquidPillElevated = Color(0xE6FFFFFF)
 
 // Borders: Thin, crisp frosted outer stroke
 val LiquidBorderCrisp = AppleLiquidGlassBorder
-val LiquidBorderSubtle = Color(0x1F000000)
+val LiquidBorderSubtle = Color(0x1F0F172A)
 val EmeraldBorderFrosted = AppleLiquidGlassBorder
 val EmeraldBorderCrisp = AppleLiquidGlassBorderCrisp
 
@@ -65,25 +65,25 @@ val GlowingSearchBlue = AppleDynamicBlue
 val GlowingSearchEmerald = AppleDynamicBlue
 
 // Interactive Control Elements
-val PixelPlayButtonLight = Color(0xFF111827) // High-contrast dark pill play button on light canvas
+val PixelPlayButtonLight = Color(0xFF0F172A) // High-contrast deep charcoal pill play button on light canvas
 val PixelPlayIconDark = Color(0xFFFFFFFF)
-val LiquidControlPlay = Color(0xFF111827)
+val LiquidControlPlay = Color(0xFF0F172A)
 val LiquidControlIconDark = Color(0xFFFFFFFF)
-val EmeraldDockBackdrop = Color(0xBFFFFFFF) // Color.White.copy(alpha = 0.75f)
+val EmeraldDockBackdrop = Color(0xB3FFFFFF) // Color.White.copy(alpha = 0.70f)
 
-// Typography & Legibility (Dark graphite/black on white canvas)
-val TextPureWhite = Color(0xFF111827)
-val FrostWhite = Color(0xFF111827)
-val FrostSilver = Color(0xFF6B7280) // Muted slate
-val FrostIce = Color(0xFF374151)
-val IceMuted = Color(0xFF9CA3AF)
-val GlassTint = Color(0x1A000000)
-val LiquidDurationText = Color(0xFF6B7280)
+// Typography & Legibility (Deep charcoal/black #0F172A for titles, soft slate #475569 for metadata)
+val TextPureWhite = Color(0xFF0F172A)
+val FrostWhite = Color(0xFF0F172A)
+val FrostSilver = Color(0xFF475569) // Soft slate
+val FrostIce = Color(0xFF334155)
+val IceMuted = Color(0xFF64748B)
+val GlassTint = Color(0x1A0F172A)
+val LiquidDurationText = Color(0xFF475569)
 
-val TextPrimary = Color(0xFF111827)
-val TextSecondary = Color(0xFF6B7280)
-val TextMuted = Color(0xFF9CA3AF)
-val TextSubtle = Color(0xFF6B7280)
+val TextPrimary = Color(0xFF0F172A)
+val TextSecondary = Color(0xFF475569)
+val TextMuted = Color(0xFF64748B)
+val TextSubtle = Color(0xFF475569)
 
 // Backward-compatible obsidian & glass aliases
 val ObsidianBase = CeramicCanvasLight
@@ -122,12 +122,12 @@ val TextTertiary = TextMuted
  */
 fun Modifier.appleLiquidGlass(
     cornerRadius: Dp = 22.dp,
-    alpha: Float = 0.65f
+    alpha: Float = 0.70f
 ): Modifier = this
     .clip(RoundedCornerShape(cornerRadius))
     .background(Color.White.copy(alpha = alpha))
     .border(
         width = 1.dp,
-        color = Color.White.copy(alpha = 0.85f),
+        color = Color.White.copy(alpha = 0.90f),
         shape = RoundedCornerShape(cornerRadius)
     )

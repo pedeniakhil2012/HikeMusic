@@ -20,6 +20,9 @@ interface DownloadDao {
     suspend fun getDownload(trackId: String): DownloadEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertDownload(download: DownloadEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOrUpdate(download: DownloadEntity)
 
     @Query("DELETE FROM downloads WHERE trackId = :trackId")

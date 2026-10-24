@@ -70,8 +70,10 @@ class GoogleAuthManager(
         try {
             val googleIdToken = GoogleIdTokenCredential.createFrom(credential.data)
 
-            // Real Google User Claims:
-            val realDisplayName = googleIdToken.displayName ?: googleIdToken.givenName ?: "Account"
+            // Real Google User Claims from GoogleIdTokenCredential:
+            val realDisplayName = googleIdToken.displayName
+                ?: listOfNotNull(googleIdToken.givenName, googleIdToken.familyName).joinToString(" ").takeIf { it.isNotBlank() }
+                ?: googleIdToken.id.substringBefore("@")
             val realEmail = googleIdToken.id
             val realPhotoUrl = googleIdToken.profilePictureUri?.toString()
 
@@ -99,9 +101,14 @@ class GoogleAuthManager(
     suspend fun launchCredentialManagerSignIn(activity: android.app.Activity): Boolean = withContext(Dispatchers.Main) {
         try {
             val credentialManager = androidx.credentials.CredentialManager.create(activity)
+            val serverClientId = try {
+                activity.getString(com.hikemusic.app.R.string.server_client_id)
+            } catch (e: Exception) {
+                "812839958797-h7km5ikq276g4o00a187q2i224c3n930.apps.googleusercontent.com"
+            }
             val googleIdOption = com.google.android.libraries.identity.googleid.GetGoogleIdOption.Builder()
                 .setFilterByAuthorizedAccounts(false)
-                .setServerClientId("812839958797-h7km5ikq276g4o00a187q2i224c3n930.apps.googleusercontent.com")
+                .setServerClientId(serverClientId)
                 .setAutoSelectEnabled(false)
                 .build()
 

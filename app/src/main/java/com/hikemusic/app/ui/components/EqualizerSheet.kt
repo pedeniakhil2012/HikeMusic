@@ -252,9 +252,9 @@ fun EqualizerSheet(
                                 valueRange = range.first.toFloat()..range.last.toFloat(),
                                 enabled = state.isEnabled,
                                 colors = SliderDefaults.colors(
-                                    thumbColor = Color.White,
+                                    thumbColor = AppleDynamicBlue,
                                     activeTrackColor = AppleDynamicBlue,
-                                    inactiveTrackColor = Color(0x1F000000)
+                                    inactiveTrackColor = Color(0x26007AFF)
                                 ),
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -319,9 +319,9 @@ fun EqualizerSheet(
                             valueRange = 0f..1000f,
                             enabled = state.isEnabled,
                             colors = SliderDefaults.colors(
-                                thumbColor = Color.White,
+                                thumbColor = AppleDynamicBlue,
                                 activeTrackColor = AppleDynamicBlue,
-                                inactiveTrackColor = Color(0x1F000000)
+                                inactiveTrackColor = Color(0x26007AFF)
                             ),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -362,9 +362,9 @@ fun EqualizerSheet(
                             valueRange = 0f..1000f,
                             enabled = state.isEnabled,
                             colors = SliderDefaults.colors(
-                                thumbColor = Color.White,
+                                thumbColor = AppleDynamicBlue,
                                 activeTrackColor = AppleDynamicBlue,
-                                inactiveTrackColor = Color(0x1F000000)
+                                inactiveTrackColor = Color(0x26007AFF)
                             ),
                             modifier = Modifier.fillMaxWidth()
                         )

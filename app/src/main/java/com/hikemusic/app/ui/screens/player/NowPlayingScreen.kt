@@ -396,13 +396,13 @@ fun NowPlayingScreen(
                         },
                     contentAlignment = Alignment.CenterStart
                 ) {
-                    // Background Track Capsule (Translucent slate Color(0x1F000000))
+                    // Background Track Capsule (Translucent dynamic blue Color(0x26007AFF))
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(animatedScrubberHeight)
                             .clip(RoundedCornerShape(animatedScrubberHeight / 2))
-                            .background(Color(0x1F000000))
+                            .background(Color(0x26007AFF))
                     )
 
                     // Active Progress Capsule (Apple Dynamic Blue #007AFF)

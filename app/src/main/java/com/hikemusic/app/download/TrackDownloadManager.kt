@@ -193,7 +193,8 @@ class TrackDownloadManager(
                         updateItemState(completedItem)
 
                         // Strict verification: Insert into Room DB only after confirming file exists on disk
-                        database.downloadDao().insertOrUpdate(DownloadEntity.fromDownloadItem(completedItem))
+                        val downloadEntity = DownloadEntity.fromDownloadItem(completedItem)
+                        database.downloadDao().insertDownload(downloadEntity)
                         val updatedTrack = track.copy(
                             localFilePath = targetFile.absolutePath,
                             isDownloaded = true,

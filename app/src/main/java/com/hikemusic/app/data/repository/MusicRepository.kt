@@ -136,8 +136,40 @@ class MusicRepository(
     }
 
     fun getDownloadedTracksFlow(): Flow<List<Track>> {
-        return database.trackDao().getDownloadedTracks().map { list ->
-            list.map { it.toTrack() }
+        return kotlinx.coroutines.flow.combine(
+            database.downloadDao().getAllDownloads(),
+            database.trackDao().getDownloadedTracks()
+        ) { downloads, tracks ->
+            val trackMap = tracks.associate { it.id to it.toTrack() }
+            val downloadTracks = downloads
+                .filter { it.state == com.hikemusic.app.model.DownloadState.COMPLETED.name }
+                .filter { entity ->
+                    !entity.localFilePath.isNullOrBlank() && java.io.File(entity.localFilePath).exists()
+                }
+                .map { entity ->
+                    trackMap[entity.trackId]?.copy(
+                        localFilePath = entity.localFilePath,
+                        isDownloaded = true
+                    ) ?: Track(
+                        id = entity.trackId,
+                        title = entity.trackTitle,
+                        artist = entity.artist,
+                        album = "Downloaded",
+                        durationMs = 0L,
+                        artworkUrl = entity.artworkUrl,
+                        streamUrl = entity.localFilePath,
+                        localFilePath = entity.localFilePath,
+                        isDownloaded = true,
+                        audioFormat = "Offline Audio",
+                        bitRate = 320000
+                    )
+                }
+
+            val diskTracks = tracks.map { it.toTrack() }.filter {
+                it.isDownloaded && !it.localFilePath.isNullOrBlank() && java.io.File(it.localFilePath).exists()
+            }
+
+            (downloadTracks + diskTracks).distinctBy { it.id }
         }
     }
 

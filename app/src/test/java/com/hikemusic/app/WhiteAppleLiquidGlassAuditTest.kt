@@ -27,21 +27,21 @@ class WhiteAppleLiquidGlassAuditTest {
     fun testMilestone1_VisualThemeAndAppleLiquidGlassTokens() {
         println("[AUDIT 1] Verifying Apple Light-Mode Liquid Glass Tokens...")
 
-        // 1. Ceramic Base Canvas: #F6F8FA to #EDF1F7
-        assertEquals("Ceramic canvas light must match #F6F8FA", Color(0xFFF6F8FA), CeramicCanvasLight)
-        assertEquals("Ceramic canvas dark must match #EDF1F7", Color(0xFFEDF1F7), CeramicCanvasDark)
+        // 1. Ceramic Base Canvas: #F8FAFC to #FFFFFF
+        assertEquals("Ceramic canvas light must match #F8FAFC", Color(0xFFF8FAFC), CeramicCanvasLight)
+        assertEquals("Ceramic canvas dark must match #FFFFFF", Color(0xFFFFFFFF), CeramicCanvasDark)
         assertEquals("LiquidCanvas must resolve to ceramic light canvas", CeramicCanvasLight, LiquidCanvas)
 
         // 2. Liquid Glass Surfaces: Translucent pure white
-        assertEquals("LiquidSurfaceDark must be pure white with alpha 0.65f", Color.White.copy(alpha = 0.65f), LiquidSurfaceDark)
-        assertEquals("LiquidBorderCrisp must be frosted white border with alpha 0.85f", Color.White.copy(alpha = 0.85f), LiquidBorderCrisp)
+        assertEquals("LiquidSurfaceDark must be pure white with alpha 0.70f", Color.White.copy(alpha = 0.70f), LiquidSurfaceDark)
+        assertEquals("LiquidBorderCrisp must be frosted white border with alpha 0.90f", Color.White.copy(alpha = 0.90f), LiquidBorderCrisp)
 
-        // 3. Legible Typography: Dark graphite text (#111827) and muted slate (#6B7280)
-        assertEquals("Primary text must be deep graphite #111827", Color(0xFF111827), TextPrimary)
-        assertEquals("TextPureWhite alias must resolve to dark graphite for light readability", Color(0xFF111827), TextPureWhite)
-        assertEquals("FrostWhite alias must resolve to dark graphite #111827", Color(0xFF111827), FrostWhite)
-        assertEquals("Secondary text must be muted slate #6B7280", Color(0xFF6B7280), TextSecondary)
-        assertEquals("FrostSilver alias must resolve to slate #6B7280", Color(0xFF6B7280), FrostSilver)
+        // 3. Legible Typography: Deep charcoal text (#0F172A) and soft slate (#475569)
+        assertEquals("Primary text must be deep charcoal #0F172A", Color(0xFF0F172A), TextPrimary)
+        assertEquals("TextPureWhite alias must resolve to deep charcoal for light readability", Color(0xFF0F172A), TextPureWhite)
+        assertEquals("FrostWhite alias must resolve to deep charcoal #0F172A", Color(0xFF0F172A), FrostWhite)
+        assertEquals("Secondary text must be muted slate #475569", Color(0xFF475569), TextSecondary)
+        assertEquals("FrostSilver alias must resolve to slate #475569", Color(0xFF475569), FrostSilver)
 
         // 4. Apple Dynamic Blue Accent: #007AFF
         assertEquals("Apple dynamic blue must match #007AFF", Color(0xFF007AFF), AppleDynamicBlue)

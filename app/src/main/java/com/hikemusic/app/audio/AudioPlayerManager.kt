@@ -233,6 +233,7 @@ class AudioPlayerManager(private val context: Context) {
                     }
                     ctrl.prepare()
                 }
+                ctrl.playWhenReady = true
                 ctrl.play()
                 _isPlaying.value = true
                 startProgressTracker()
@@ -470,10 +471,18 @@ class AudioPlayerManager(private val context: Context) {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            val stateName = when (playbackState) {
+                Player.STATE_IDLE -> "STATE_IDLE"
+                Player.STATE_BUFFERING -> "STATE_BUFFERING"
+                Player.STATE_READY -> "STATE_READY"
+                Player.STATE_ENDED -> "STATE_ENDED"
+                else -> "UNKNOWN($playbackState)"
+            }
+            val currentPos = controller?.currentPosition ?: _playbackPosition.value
+            Log.i(TAG, "Controller onPlaybackStateChanged: $stateName at ${currentPos}ms (playWhenReady=${controller?.playWhenReady}, isPlaying=${controller?.isPlaying})")
+
             _isBuffering.value = (playbackState == Player.STATE_BUFFERING)
             if (playbackState == Player.STATE_BUFFERING) {
-                val currentPos = controller?.currentPosition ?: _playbackPosition.value
-                Log.d("HikeAudio", "Buffering at position: ${currentPos}ms")
                 lastReportedPosition = currentPos
             } else if (playbackState == Player.STATE_ENDED) {
                 next()

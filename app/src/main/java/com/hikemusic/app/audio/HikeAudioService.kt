@@ -68,6 +68,7 @@ class HikeAudioService : MediaSessionService() {
             .build()
 
         // 1. Configure dedicated high-performance OkHttpClient for audio streaming
+        val androidChromeUserAgent = "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/UQ1A.240205.004) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
         val streamingHttpClient = OkHttpClient.Builder()
             .connectionPool(ConnectionPool(8, 5, TimeUnit.MINUTES))
             .connectTimeout(15, TimeUnit.SECONDS)
@@ -75,9 +76,9 @@ class HikeAudioService : MediaSessionService() {
             .retryOnConnectionFailure(true)
             .addInterceptor { chain ->
                 val request = chain.request().newBuilder()
-                    .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
-                    .header("Origin", "https://www.youtube.com")
-                    .header("Referer", "https://www.youtube.com/")
+                    .header("User-Agent", androidChromeUserAgent)
+                    .header("Origin", "https://music.youtube.com")
+                    .header("Referer", "https://music.youtube.com/")
                     .header("Accept", "*/*")
                     .header("Connection", "keep-alive")
                     .build()
@@ -87,9 +88,10 @@ class HikeAudioService : MediaSessionService() {
 
         // 2. Wrap in OkHttpDataSource with cross-protocol redirect support and explicit headers
         val okHttpDataSourceFactory = OkHttpDataSource.Factory(streamingHttpClient)
+            .setUserAgent(androidChromeUserAgent)
             .setDefaultRequestProperties(mapOf(
-                "Origin" to "https://www.youtube.com",
-                "Referer" to "https://www.youtube.com/",
+                "Origin" to "https://music.youtube.com",
+                "Referer" to "https://music.youtube.com/",
                 "Accept" to "*/*"
             ))
 
@@ -181,9 +183,17 @@ class HikeAudioService : MediaSessionService() {
             private var lastReportedPosition = 0L
 
             override fun onPlaybackStateChanged(playbackState: Int) {
+                val stateName = when (playbackState) {
+                    Player.STATE_IDLE -> "STATE_IDLE"
+                    Player.STATE_BUFFERING -> "STATE_BUFFERING"
+                    Player.STATE_READY -> "STATE_READY"
+                    Player.STATE_ENDED -> "STATE_ENDED"
+                    else -> "UNKNOWN($playbackState)"
+                }
+                val currentPos = exoPlayer.currentPosition
+                Log.i("HikeAudioService", "onPlaybackStateChanged: $stateName at pos ${currentPos}ms | playWhenReady=${exoPlayer.playWhenReady} | isPlaying=${exoPlayer.isPlaying}")
+
                 if (playbackState == Player.STATE_BUFFERING) {
-                    val currentPos = exoPlayer.currentPosition
-                    Log.d("HikeAudio", "Buffering at position: ${currentPos}ms")
                     lastReportedPosition = currentPos
                 } else if (playbackState == Player.STATE_READY) {
                     val sessionId = exoPlayer.audioSessionId
@@ -195,6 +205,7 @@ class HikeAudioService : MediaSessionService() {
             }
 
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                Log.d("HikeAudioService", "onAudioSessionIdChanged: $audioSessionId")
                 if (audioSessionId != C.AUDIO_SESSION_ID_UNSET && audioSessionId != 0) {
                     audioEffectManager?.attachToAudioSession(audioSessionId)
                     spatialAudioEngine?.attachToAudioSession(audioSessionId)
@@ -203,6 +214,11 @@ class HikeAudioService : MediaSessionService() {
 
             override fun onPlayerError(error: PlaybackException) {
                 val cause = error.cause
+                Log.e("HikeAudioService", "onPlayerError: [${error.errorCodeName}] code=${error.errorCode} msg=${error.message}", error)
+                if (cause != null) {
+                    Log.e("HikeAudioService", "Player root cause: ${cause.javaClass.simpleName}: ${cause.message}", cause)
+                }
+
                 val isNetworkIssue = cause is androidx.media3.datasource.HttpDataSource.HttpDataSourceException ||
                         error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
                         error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
@@ -214,11 +230,11 @@ class HikeAudioService : MediaSessionService() {
                         // Re-prepare player at the exact paused timestamp without resetting the track
                         exoPlayer.seekTo(lastReportedPosition)
                         exoPlayer.prepare()
+                        exoPlayer.playWhenReady = true
                         exoPlayer.play()
                         return
                     }
                 }
-                Log.e("HikeAudioService", "ExoPlayer playback error: ${error.errorCodeName} (${error.errorCode})", error)
             }
         })
     }

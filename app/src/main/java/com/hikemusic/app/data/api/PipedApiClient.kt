@@ -530,10 +530,10 @@ class PipedApiClient(
      */
     private suspend fun extractInnerTubeAudioStream(videoId: String): AudioStreamResult? = withContext(Dispatchers.IO) {
         val clientConfigs = listOf(
+            Triple("ANDROID_VR", "1.60.19", "Mozilla/5.0 (Linux; Android 14; Quest 3) AppleWebKit/537.36"),
+            Triple("WEB_REMIX", "1.20241001.01.00", "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/UQ1A.240205.004) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"),
             Triple("ANDROID", "19.29.1", "com.google.android.youtube/19.29.1 (Linux; U; Android 14) gzip"),
-            Triple("ANDROID_MUSIC", "6.42.52", "com.google.android.apps.youtube.music/6.42.52 (Linux; U; Android 14) gzip"),
-            Triple("IOS", "19.29.1", "com.google.ios.youtube/19.29.1 (iPhone14,5; U; CPU iOS 17_5_1 like Mac OS X)"),
-            Triple("WEB_REMIX", "1.20240401.01.00", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
+            Triple("IOS", "19.29.1", "com.google.ios.youtube/19.29.1 (iPhone14,5; U; CPU iOS 17_5_1 like Mac OS X)")
         )
 
         for ((clientName, clientVersion, userAgent) in clientConfigs) {
@@ -549,7 +549,9 @@ class PipedApiClient(
                                 "gl": "US"
                             }
                         },
-                        "videoId": "$videoId"
+                        "videoId": "$videoId",
+                        "contentCheckOk": true,
+                        "racyCheckOk": true
                     }
                     """.trimIndent()
                 } else {
@@ -564,13 +566,21 @@ class PipedApiClient(
                                 "gl": "US"
                             }
                         },
-                        "videoId": "$videoId"
+                        "videoId": "$videoId",
+                        "contentCheckOk": true,
+                        "racyCheckOk": true
                     }
                     """.trimIndent()
                 }
 
+                val endpoint = if (clientName == "WEB_REMIX") {
+                    "https://music.youtube.com/youtubei/v1/player"
+                } else {
+                    "https://www.youtube.com/youtubei/v1/player"
+                }
+
                 val reqBuilder = Request.Builder()
-                    .url("https://www.youtube.com/youtubei/v1/player")
+                    .url(endpoint)
                     .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
                     .header("User-Agent", userAgent)
                     .header("Content-Type", "application/json")
@@ -600,13 +610,18 @@ class PipedApiClient(
                             val streamUrl = formatObj.get("url")?.asString
                             if (streamUrl.isNullOrBlank()) continue
 
+                            val itag = formatObj.get("itag")?.asInt ?: 0
                             val bitrate = formatObj.get("bitrate")?.asInt ?: 0
+                            val isItag251 = (itag == 251)
+                            val isItag140 = (itag == 140)
                             val isOpus = mimeType.contains("opus", ignoreCase = true)
-                            val score = bitrate + if (isOpus) 30000 else 0
+
+                            // Prioritize chunked Opus (itag 251) and AAC (itag 140)
+                            val score = bitrate + if (isItag251) 60000 else if (isOpus) 30000 else if (isItag140) 20000 else 0
 
                             if (score > highestScore) {
                                 highestScore = score
-                                val badge = if (isOpus) "OPUS ${bitrate / 1000}k" else "AAC ${bitrate / 1000}k"
+                                val badge = if (isItag251 || isOpus) "OPUS ${bitrate / 1000}k" else "AAC ${bitrate / 1000}k"
                                 val unthrottledUrl = com.hikemusic.app.util.YouTubeCipherDeobfuscator.resolveNParameter(streamUrl)
                                 bestStream = AudioStreamResult(
                                     url = unthrottledUrl,
