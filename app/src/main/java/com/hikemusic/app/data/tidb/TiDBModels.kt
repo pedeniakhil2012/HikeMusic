@@ -5,8 +5,8 @@ data class TiDBUser(
     val username: String,
     val fullName: String,
     val email: String,
-    val phoneNumber: String?,
-    val profilePictureUrl: String?,
+    val phoneNumber: String? = null,
+    val profilePictureUrl: String? = null,
     val createdAt: Long = System.currentTimeMillis()
 )
 

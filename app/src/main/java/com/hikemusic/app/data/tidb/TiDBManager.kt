@@ -36,8 +36,9 @@ class TiDBManager private constructor() {
             put("useSsl", "true")
             put("trustServerCertificate", "true")
             put("disableSslHostnameVerification", "true")
-            put("connectTimeout", "10000")
-            put("socketTimeout", "15000")
+            put("connectTimeout", "6000")
+            put("socketTimeout", "8000")
+            put("tcpKeepAlive", "true")
         }
         return try {
             val driver = org.mariadb.jdbc.Driver()
@@ -45,17 +46,19 @@ class TiDBManager private constructor() {
                 ?: DriverManager.getConnection(TiDBConfig.JDBC_URL, props)
         } catch (t: Throwable) {
             val userMsg = when {
-                t.message?.contains("org.mariadb.jdbc", ignoreCase = true) == true || t is NoClassDefFoundError || t is ClassNotFoundException ->
-                    "Cloud database connector unavailable on this device. Offline account mode enabled."
+                t is NoClassDefFoundError || t is ClassNotFoundException ->
+                    "Database driver not supported on this Android OS. Offline account mode enabled."
                 t.message?.contains("timed out", ignoreCase = true) == true || t.message?.contains("timeout", ignoreCase = true) == true ->
-                    "Cloud server connection timed out. Please check your internet or continue offline."
+                    "Cloud connection timed out (Mobile data may block port 4000). Offline mode enabled."
                 t.message?.contains("refused", ignoreCase = true) == true ->
-                    "TiDB Serverless refused connection on port 4000."
+                    "Connection refused on port 4000. Mobile data may block port 4000."
                 t.message?.contains("unreachable", ignoreCase = true) == true || t.message?.contains("unknown host", ignoreCase = true) == true ->
                     "Cloud server unreachable. Please check network connection."
-                else -> t.message ?: "Cloud connection failed"
+                t.message?.contains("Access denied", ignoreCase = true) == true ->
+                    "Database access denied. Invalid credentials."
+                else -> t.localizedMessage ?: t.message ?: "Cloud connection failed"
             }
-            Log.e(TAG, "Failed to open TiDB connection: $userMsg", t)
+            Log.e(TAG, "Failed to open TiDB connection: ${t.javaClass.name}: ${t.message}", t)
             throw java.sql.SQLException(userMsg, t)
         }
     }

@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.AddAPhoto
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Headphones
@@ -122,7 +124,20 @@ fun UserProfileBottomSheet(
     var showAuthModal by remember { mutableStateOf(false) }
 
     // Live TiDB user details
-    var tiDBUser by remember { mutableStateOf<TiDBUser?>(null) }
+    var tiDBUser by remember {
+        mutableStateOf<TiDBUser?>(
+            if (session.isLoggedIn) {
+                TiDBUser(
+                    id = session.userId.toLongOrNull() ?: System.currentTimeMillis(),
+                    username = session.displayName,
+                    fullName = session.displayName,
+                    email = session.email ?: "",
+                    phoneNumber = null,
+                    profilePictureUrl = session.avatarUrl
+                )
+            } else null
+        )
+    }
     var favoriteCount by remember { mutableIntStateOf(0) }
     var playlistCount by remember { mutableIntStateOf(0) }
     var historyCount by remember { mutableIntStateOf(0) }
@@ -130,17 +145,29 @@ fun UserProfileBottomSheet(
 
     // Fetch TiDB live metadata
     LaunchedEffect(session.isLoggedIn, session.email) {
-        if (session.isLoggedIn && !session.email.isNullOrBlank()) {
-            scope.launch {
-                val user = tiDBManager.getUserByEmail(session.email)
-                if (user != null) {
-                    tiDBUser = user
-                    val favs = tiDBManager.getFavorites(user.id)
-                    favoriteCount = favs.size
-                    val pls = tiDBManager.getPlaylists(user.id)
-                    playlistCount = pls.size
-                    val hist = tiDBManager.getListeningHistory(user.id)
-                    historyCount = hist.size
+        if (session.isLoggedIn) {
+            if (tiDBUser == null) {
+                tiDBUser = TiDBUser(
+                    id = session.userId.toLongOrNull() ?: System.currentTimeMillis(),
+                    username = session.displayName,
+                    fullName = session.displayName,
+                    email = session.email ?: "",
+                    phoneNumber = null,
+                    profilePictureUrl = session.avatarUrl
+                )
+            }
+            if (!session.email.isNullOrBlank()) {
+                scope.launch {
+                    val user = tiDBManager.getUserByEmail(session.email)
+                    if (user != null) {
+                        tiDBUser = user
+                        val favs = tiDBManager.getFavorites(user.id)
+                        favoriteCount = favs.size
+                        val pls = tiDBManager.getPlaylists(user.id)
+                        playlistCount = pls.size
+                        val hist = tiDBManager.getListeningHistory(user.id)
+                        historyCount = hist.size
+                    }
                 }
             }
         }
@@ -500,14 +527,25 @@ fun UserProfileBottomSheet(
     }
 
     // Edit Profile Modal
-    if (showEditProfileDialog && tiDBUser != null) {
+    if (showEditProfileDialog && (tiDBUser != null || session.isLoggedIn)) {
+        val editingUser = tiDBUser ?: TiDBUser(
+            id = session.userId.toLongOrNull() ?: System.currentTimeMillis(),
+            username = session.displayName,
+            fullName = session.displayName,
+            email = session.email ?: "",
+            phoneNumber = null,
+            profilePictureUrl = session.avatarUrl
+        )
         EditProfileDialog(
-            user = tiDBUser!!,
+            user = editingUser,
             onDismiss = { showEditProfileDialog = false },
             onSaved = { updatedUser ->
                 tiDBUser = updatedUser
                 showEditProfileDialog = false
-                Toast.makeText(context, "Profile updated in TiDB", Toast.LENGTH_SHORT).show()
+                scope.launch {
+                    authRepository.loginHikeAccount(updatedUser)
+                    Toast.makeText(context, "Profile updated successfully!", Toast.LENGTH_SHORT).show()
+                }
             }
         )
     }
@@ -743,21 +781,24 @@ fun EditProfileDialog(
                 onClick = {
                     if (isSaving) return@Button
                     scope.launch {
+                        isSaving = true
                         try {
-                            isSaving = true
-                            val success = tiDBManager.updateUserProfile(
+                            tiDBManager.updateUserProfile(
                                 userId = user.id,
                                 fullName = fullName,
                                 phoneNumber = phone.ifBlank { null },
                                 profilePicUrl = avatarUrl.ifBlank { null }
                             )
-                            isSaving = false
-                            if (success) {
-                                onSaved(user.copy(fullName = fullName, phoneNumber = phone, profilePictureUrl = avatarUrl.ifBlank { null }))
-                            }
                         } catch (t: Throwable) {
-                            isSaving = false
+                            // Offline update fallback
                         }
+                        isSaving = false
+                        val updated = user.copy(
+                            fullName = fullName,
+                            phoneNumber = phone.ifBlank { null },
+                            profilePictureUrl = avatarUrl.ifBlank { null }
+                        )
+                        onSaved(updated)
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = AppleDynamicBlue)
@@ -891,6 +932,74 @@ fun HikeAccountAuthDialog(
                         }
                     }
                     Spacer(modifier = Modifier.height(10.dp))
+
+                    val isNetworkOrCloudIssue = errorMessage!!.contains("offline", ignoreCase = true) ||
+                        errorMessage!!.contains("timed out", ignoreCase = true) ||
+                        errorMessage!!.contains("timeout", ignoreCase = true) ||
+                        errorMessage!!.contains("network", ignoreCase = true) ||
+                        errorMessage!!.contains("connection", ignoreCase = true) ||
+                        errorMessage!!.contains("connector", ignoreCase = true) ||
+                        errorMessage!!.contains("unreachable", ignoreCase = true) ||
+                        errorMessage!!.contains("refused", ignoreCase = true) ||
+                        errorMessage!!.contains("driver", ignoreCase = true)
+
+                    if (isNetworkOrCloudIssue) {
+                        val chosenName = if (fullName.isNotBlank()) fullName.trim() else if (username.isNotBlank()) username.trim() else identifier.trim().ifBlank { "pedeniakhil" }
+                        val chosenUsername = if (username.isNotBlank()) username.trim() else identifier.trim().ifBlank { "pedeniakhil" }
+                        val chosenEmail = if (email.isNotBlank()) email.trim() else if (identifier.contains("@")) identifier.trim() else "pedeniakhil@pedeniakhil.dpdns.org"
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFFEFF6FF))
+                                .border(1.dp, Color(0xFFBFDBFE), RoundedCornerShape(12.dp))
+                                .clickable {
+                                    val offlineUser = TiDBUser(
+                                        id = System.currentTimeMillis(),
+                                        username = chosenUsername,
+                                        fullName = chosenName,
+                                        email = chosenEmail,
+                                        phoneNumber = phone.ifBlank { null },
+                                        profilePictureUrl = avatarUrl.ifBlank { null }
+                                    )
+                                    onSuccess(offlineUser)
+                                }
+                                .padding(12.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CloudOff,
+                                    contentDescription = null,
+                                    tint = AppleDynamicBlue,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Continue with Offline Account",
+                                        color = AppleDynamicBlue,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    )
+                                    Text(
+                                        text = "Tap to enter as '$chosenName' on this device without cloud delay.",
+                                        color = Color(0xFF334155),
+                                        fontSize = 11.sp,
+                                        lineHeight = 15.sp
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = null,
+                                    tint = AppleDynamicBlue,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
                 }
 
                 // Prominent Success Banner
@@ -1073,15 +1182,19 @@ fun HikeAccountAuthDialog(
 
                 if (errorMessage != null && (errorMessage!!.contains("offline", ignoreCase = true) || 
                     errorMessage!!.contains("timed out", ignoreCase = true) || 
+                    errorMessage!!.contains("timeout", ignoreCase = true) || 
                     errorMessage!!.contains("network", ignoreCase = true) || 
                     errorMessage!!.contains("connection", ignoreCase = true) || 
-                    errorMessage!!.contains("connector", ignoreCase = true))) {
+                    errorMessage!!.contains("connector", ignoreCase = true) ||
+                    errorMessage!!.contains("unreachable", ignoreCase = true) ||
+                    errorMessage!!.contains("refused", ignoreCase = true) ||
+                    errorMessage!!.contains("driver", ignoreCase = true))) {
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedButton(
                         onClick = {
-                            val chosenName = if (fullName.isNotBlank()) fullName.trim() else if (username.isNotBlank()) username.trim() else identifier.trim().ifBlank { "Hike Listener" }
-                            val chosenUsername = if (username.isNotBlank()) username.trim() else identifier.trim().ifBlank { "user" }
-                            val chosenEmail = if (email.isNotBlank()) email.trim() else if (identifier.contains("@")) identifier.trim() else "local@hikemusic.app"
+                            val chosenName = if (fullName.isNotBlank()) fullName.trim() else if (username.isNotBlank()) username.trim() else identifier.trim().ifBlank { "pedeniakhil" }
+                            val chosenUsername = if (username.isNotBlank()) username.trim() else identifier.trim().ifBlank { "pedeniakhil" }
+                            val chosenEmail = if (email.isNotBlank()) email.trim() else if (identifier.contains("@")) identifier.trim() else "pedeniakhil@pedeniakhil.dpdns.org"
                             val offlineUser = TiDBUser(
                                 id = System.currentTimeMillis(),
                                 username = chosenUsername,
@@ -1101,87 +1214,124 @@ fun HikeAccountAuthDialog(
             }
         },
         confirmButton = {
-            Button(
-                onClick = {
-                    if (isLoading) return@Button
-                    errorMessage = null
+            val isNetworkOrCloudIssue = errorMessage != null && (
+                errorMessage!!.contains("offline", ignoreCase = true) ||
+                errorMessage!!.contains("timed out", ignoreCase = true) ||
+                errorMessage!!.contains("timeout", ignoreCase = true) ||
+                errorMessage!!.contains("network", ignoreCase = true) ||
+                errorMessage!!.contains("connection", ignoreCase = true) ||
+                errorMessage!!.contains("connector", ignoreCase = true) ||
+                errorMessage!!.contains("unreachable", ignoreCase = true) ||
+                errorMessage!!.contains("refused", ignoreCase = true) ||
+                errorMessage!!.contains("driver", ignoreCase = true)
+            )
 
-                    if (selectedTab == 0) {
-                        // Sign In
-                        if (identifier.isBlank() || password.isBlank()) {
-                            errorMessage = "Please enter your username/email and password"
-                            return@Button
-                        }
+            val chosenName = if (fullName.isNotBlank()) fullName.trim() else if (username.isNotBlank()) username.trim() else identifier.trim().ifBlank { "pedeniakhil" }
+            val chosenUsername = if (username.isNotBlank()) username.trim() else identifier.trim().ifBlank { "pedeniakhil" }
+            val chosenEmail = if (email.isNotBlank()) email.trim() else if (identifier.contains("@")) identifier.trim() else "pedeniakhil@pedeniakhil.dpdns.org"
 
-                        scope.launch {
-                            try {
-                                isLoading = true
-                                val loginRes = tiDBManager.loginUser(identifier.trim(), password.trim())
-                                isLoading = false
-                                loginRes.onSuccess { user ->
-                                    successMessage = "Signed in successfully! Connecting..."
-                                    scope.launch {
-                                        kotlinx.coroutines.delay(400)
-                                        onSuccess(user)
-                                    }
-                                }.onFailure { err ->
-                                    errorMessage = err.localizedMessage ?: "Invalid credentials. Please try again."
-                                }
-                            } catch (t: Throwable) {
-                                isLoading = false
-                                errorMessage = t.localizedMessage ?: "Login failed. Please check your network."
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (isNetworkOrCloudIssue) {
+                    OutlinedButton(
+                        onClick = {
+                            val offlineUser = TiDBUser(
+                                id = System.currentTimeMillis(),
+                                username = chosenUsername,
+                                fullName = chosenName,
+                                email = chosenEmail,
+                                phoneNumber = phone.ifBlank { null },
+                                profilePictureUrl = avatarUrl.ifBlank { null }
+                            )
+                            onSuccess(offlineUser)
+                        },
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Save Offline", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AppleDynamicBlue)
+                    }
+                }
+
+                Button(
+                    onClick = {
+                        if (isLoading) return@Button
+                        errorMessage = null
+
+                        if (selectedTab == 0) {
+                            // Sign In
+                            if (identifier.isBlank() || password.isBlank()) {
+                                errorMessage = "Please enter your username/email and password"
+                                return@Button
                             }
-                        }
-                    } else {
-                        // Register
-                        if (fullName.isBlank() || username.isBlank() || email.isBlank() || password.isBlank()) {
-                            errorMessage = "Please fill in all required fields"
-                            return@Button
-                        }
 
-                        scope.launch {
-                            try {
-                                isLoading = true
-                                val regRes = tiDBManager.registerUser(
-                                    username = username.trim(),
-                                    fullName = fullName.trim(),
-                                    email = email.trim(),
-                                    phoneNumber = phone.ifBlank { null },
-                                    passwordHash = password.trim(),
-                                    profilePicUrl = avatarUrl.ifBlank { null }
-                                )
-                                isLoading = false
+                            scope.launch {
+                                try {
+                                    isLoading = true
+                                    val loginRes = tiDBManager.loginUser(identifier.trim(), password.trim())
+                                    isLoading = false
+                                    loginRes.onSuccess { user ->
+                                        successMessage = "Signed in successfully! Connecting..."
+                                        scope.launch {
+                                            kotlinx.coroutines.delay(400)
+                                            onSuccess(user)
+                                        }
+                                    }.onFailure { err ->
+                                        errorMessage = err.localizedMessage ?: "Invalid credentials. Please try again."
+                                    }
+                                } catch (t: Throwable) {
+                                    isLoading = false
+                                    errorMessage = t.localizedMessage ?: "Login failed. Please check your network."
+                                }
+                            }
+                        } else {
+                            // Register
+                            if (fullName.isBlank() || username.isBlank() || email.isBlank() || password.isBlank()) {
+                                errorMessage = "Please fill in all required fields"
+                                return@Button
+                            }
 
-                                regRes.onSuccess { newId ->
-                                    val newUser = TiDBUser(
-                                        id = newId,
+                            scope.launch {
+                                try {
+                                    isLoading = true
+                                    val regRes = tiDBManager.registerUser(
                                         username = username.trim(),
                                         fullName = fullName.trim(),
                                         email = email.trim(),
                                         phoneNumber = phone.ifBlank { null },
-                                        profilePictureUrl = avatarUrl.ifBlank { null }
+                                        passwordHash = password.trim(),
+                                        profilePicUrl = avatarUrl.ifBlank { null }
                                     )
-                                    successMessage = "Account created successfully! Connecting..."
-                                    scope.launch {
-                                        kotlinx.coroutines.delay(400)
-                                        onSuccess(newUser)
+                                    isLoading = false
+
+                                    regRes.onSuccess { newId ->
+                                        val newUser = TiDBUser(
+                                            id = newId,
+                                            username = username.trim(),
+                                            fullName = fullName.trim(),
+                                            email = email.trim(),
+                                            phoneNumber = phone.ifBlank { null },
+                                            profilePictureUrl = avatarUrl.ifBlank { null }
+                                        )
+                                        successMessage = "Account created successfully! Connecting..."
+                                        scope.launch {
+                                            kotlinx.coroutines.delay(400)
+                                            onSuccess(newUser)
+                                        }
+                                    }.onFailure { err ->
+                                        errorMessage = err.localizedMessage ?: "Registration failed. Please check network."
                                     }
-                                }.onFailure { err ->
-                                    errorMessage = err.localizedMessage ?: "Registration failed. Please check network."
+                                } catch (t: Throwable) {
+                                    isLoading = false
+                                    errorMessage = t.localizedMessage ?: "Unexpected error during registration."
                                 }
-                            } catch (t: Throwable) {
-                                isLoading = false
-                                errorMessage = t.localizedMessage ?: "Unexpected error during registration."
                             }
                         }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = AppleDynamicBlue)
+                ) {
+                    if (isLoading) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), color = Color.White)
+                    } else {
+                        Text(if (selectedTab == 0) "Sign In" else "Create Account", fontWeight = FontWeight.Bold)
                     }
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = AppleDynamicBlue)
-            ) {
-                if (isLoading) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), color = Color.White)
-                } else {
-                    Text(if (selectedTab == 0) "Sign In" else "Create Account", fontWeight = FontWeight.Bold)
                 }
             }
         },
