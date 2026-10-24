@@ -65,6 +65,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.hikemusic.app.ui.components.AccountProfileBottomSheet
 import com.hikemusic.app.ui.components.AddToPlaylistBottomSheet
 import com.hikemusic.app.ui.components.CreatePlaylistBottomSheet
+import com.hikemusic.app.ui.components.DownloadProgressBanner
 import com.hikemusic.app.ui.components.EqualizerSheet
 import com.hikemusic.app.ui.components.MiniPlayerBar
 import com.hikemusic.app.ui.components.SpatialSettingsSheet
@@ -164,6 +165,10 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
 
             fun handleTrackSelection(track: Track, newQueue: List<Track>) {
+                if (track.id == currentTrack?.id) {
+                    isPlayerExpanded = true
+                    return
+                }
                 if (newQueue.size == 1) {
                     playerManager.loadAndPlayExactTrack(track)
                 } else {
@@ -198,6 +203,13 @@ class MainActivity : ComponentActivity() {
                     Scaffold(
                         bottomBar = {
                             Column(modifier = Modifier.navigationBarsPadding()) {
+                                // Floating Glass Download Progress Banner (active downloads)
+                                DownloadProgressBanner(
+                                    downloadStates = downloadStates,
+                                    onOpenVault = { currentScreen = Screen.Vault },
+                                    onCancelDownload = { trackId -> downloadManager.cancelDownload(trackId) }
+                                )
+
                                 // Floating Glass Mini Player docked directly above bottom nav dock
                                 MiniPlayerBar(
                                     track = currentTrack,
@@ -266,6 +278,7 @@ class MainActivity : ComponentActivity() {
                                         downloadManager = downloadManager,
                                         currentTrack = currentTrack,
                                         isPlaying = isPlaying,
+                                        downloadStates = downloadStates,
                                         networkMonitor = networkMonitor,
                                         onTrackSelect = { trk, q -> handleTrackSelection(trk, q) }
                                     )

@@ -44,8 +44,19 @@ class TiDBManager private constructor() {
             driver.connect(TiDBConfig.JDBC_URL, props)
                 ?: DriverManager.getConnection(TiDBConfig.JDBC_URL, props)
         } catch (t: Throwable) {
-            Log.e(TAG, "Failed to open TiDB connection: ${t.message}", t)
-            throw java.sql.SQLException("TiDB Serverless Connection Failed: ${t.message}", t)
+            val userMsg = when {
+                t.message?.contains("org.mariadb.jdbc", ignoreCase = true) == true || t is NoClassDefFoundError || t is ClassNotFoundException ->
+                    "Cloud database connector unavailable on this device. Offline account mode enabled."
+                t.message?.contains("timed out", ignoreCase = true) == true || t.message?.contains("timeout", ignoreCase = true) == true ->
+                    "Cloud server connection timed out. Please check your internet or continue offline."
+                t.message?.contains("refused", ignoreCase = true) == true ->
+                    "TiDB Serverless refused connection on port 4000."
+                t.message?.contains("unreachable", ignoreCase = true) == true || t.message?.contains("unknown host", ignoreCase = true) == true ->
+                    "Cloud server unreachable. Please check network connection."
+                else -> t.message ?: "Cloud connection failed"
+            }
+            Log.e(TAG, "Failed to open TiDB connection: $userMsg", t)
+            throw java.sql.SQLException(userMsg, t)
         }
     }
 

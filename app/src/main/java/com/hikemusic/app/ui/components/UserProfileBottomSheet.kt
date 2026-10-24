@@ -1071,9 +1071,32 @@ fun HikeAccountAuthDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                if (errorMessage != null) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(text = errorMessage!!, color = Color(0xFFDC2626), fontSize = 12.sp)
+                if (errorMessage != null && (errorMessage!!.contains("offline", ignoreCase = true) || 
+                    errorMessage!!.contains("timed out", ignoreCase = true) || 
+                    errorMessage!!.contains("network", ignoreCase = true) || 
+                    errorMessage!!.contains("connection", ignoreCase = true) || 
+                    errorMessage!!.contains("connector", ignoreCase = true))) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = {
+                            val chosenName = if (fullName.isNotBlank()) fullName.trim() else if (username.isNotBlank()) username.trim() else identifier.trim().ifBlank { "Hike Listener" }
+                            val chosenUsername = if (username.isNotBlank()) username.trim() else identifier.trim().ifBlank { "user" }
+                            val chosenEmail = if (email.isNotBlank()) email.trim() else if (identifier.contains("@")) identifier.trim() else "local@hikemusic.app"
+                            val offlineUser = TiDBUser(
+                                id = System.currentTimeMillis(),
+                                username = chosenUsername,
+                                fullName = chosenName,
+                                email = chosenEmail,
+                                phoneNumber = phone.ifBlank { null },
+                                profilePictureUrl = avatarUrl.ifBlank { null }
+                            )
+                            onSuccess(offlineUser)
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Continue with Offline Account", color = AppleDynamicBlue, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
                 }
             }
         },

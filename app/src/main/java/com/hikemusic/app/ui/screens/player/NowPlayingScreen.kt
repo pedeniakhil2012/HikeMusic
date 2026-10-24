@@ -37,6 +37,13 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import android.content.Intent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import com.hikemusic.app.data.lyrics.LyricLine
+import com.hikemusic.app.data.lyrics.LyricsRepository
+import com.hikemusic.app.data.lyrics.TrackLyrics
+import com.hikemusic.app.ui.theme.AppleDynamicBlue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -308,7 +315,12 @@ fun NowPlayingScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { showLyricsSheet = true }
+                ) {
                     Text(
                         text = track.title,
                         fontSize = 22.sp,
@@ -672,6 +684,9 @@ fun NowPlayingScreen(
         if (showLyricsSheet) {
             LyricsBottomSheet(
                 track = track,
+                positionMs = effectivePosition,
+                isPlaying = isPlaying,
+                onSeekTo = onSeekTo,
                 onDismiss = { showLyricsSheet = false }
             )
         }
@@ -747,9 +762,25 @@ fun NowPlayingScreen(
 @Composable
 private fun LyricsBottomSheet(
     track: Track,
+    positionMs: Long,
+    isPlaying: Boolean,
+    onSeekTo: (Long) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    var trackLyrics by remember(track.id) { mutableStateOf<TrackLyrics?>(null) }
+    var isLoadingLyrics by remember(track.id) { mutableStateOf(true) }
+    var loadAttempt by remember(track.id) { mutableStateOf(0) }
+
+    LaunchedEffect(track.id, loadAttempt) {
+        isLoadingLyrics = true
+        val repo = LyricsRepository.getInstance(context)
+        val fetched = repo.getLyrics(track)
+        trackLyrics = fetched
+        isLoadingLyrics = false
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -761,26 +792,48 @@ private fun LyricsBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.85f)
+                .fillMaxHeight(0.88f)
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp)
         ) {
+            // Header Row: Track Info + Synced Badge + Close Button
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    Text(
-                        text = "Lyrics",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = FrostWhite
-                    )
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "Lyrics",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = FrostWhite
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        if (trackLyrics?.isSynced == true) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(AppleDynamicBlue.copy(alpha = 0.25f))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "SYNCED",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = AppleDynamicBlue,
+                                    letterSpacing = 0.5.sp
+                                )
+                            }
+                        }
+                    }
                     Text(
                         text = "${track.title} • ${track.artist}",
                         fontSize = 12.sp,
-                        color = LiquidDurationText
+                        color = LiquidDurationText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -800,34 +853,146 @@ private fun LyricsBottomSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-            val sampleLyrics = listOf(
-                "I've been wondering why I'm walking this wire",
-                "Holding every note like an electric fire",
-                "Out here in the night, the bass starts to climb",
-                "Can you feel the frequency moving through time?",
-                "Yeah we chosen, we chosen tonight",
-                "Breaking the silence into liquid white light",
-                "No hesitation, surrender the sound",
-                "Hear the 3D dimensions echoing round",
-                "Chosen, never looking back again",
-                "This melody running through my veins"
-            )
+            when {
+                isLoadingLyrics -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CircularProgressIndicator(
+                                color = AppleDynamicBlue,
+                                strokeWidth = 2.5.dp,
+                                modifier = Modifier.size(36.dp)
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Text(
+                                text = "Finding & Syncing Lyrics...",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = FrostWhite
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Connecting with LRCLIB & Offline Cache",
+                                fontSize = 12.sp,
+                                color = LiquidDurationText
+                            )
+                        }
+                    }
+                }
+                trackLyrics == null || (trackLyrics!!.lines.isEmpty() && trackLyrics!!.plainLyrics.isNullOrBlank()) -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = Icons.Rounded.Lyrics,
+                                contentDescription = null,
+                                tint = LiquidDurationText,
+                                modifier = Modifier.size(48.dp)
+                            )
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Text(
+                                text = "No Lyrics Available",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = FrostWhite
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Couldn't locate synced lyrics for '${track.title}'.",
+                                fontSize = 12.sp,
+                                color = LiquidDurationText,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(AppleDynamicBlue)
+                                    .clickable { loadAttempt++ }
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = "Retry Search",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+                }
+                trackLyrics!!.isSynced && trackLyrics!!.lines.isNotEmpty() -> {
+                    val lines = trackLyrics!!.lines
+                    val activeIndex = lines.indexOfLast { it.timestampMs <= positionMs }.coerceAtLeast(0)
+                    val listState = rememberLazyListState()
 
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
-            ) {
-                itemsIndexed(sampleLyrics) { index, line ->
-                    val isActive = index == 4 || index == 5
-                    Text(
-                        text = line,
-                        fontSize = if (isActive) 22.sp else 18.sp,
-                        fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.SemiBold,
-                        color = if (isActive) FrostWhite else LiquidDurationText.copy(alpha = 0.6f),
-                        lineHeight = 28.sp
-                    )
+                    LaunchedEffect(activeIndex) {
+                        if (activeIndex in lines.indices) {
+                            listState.animateScrollToItem(index = activeIndex, scrollOffset = -220)
+                        }
+                    }
+
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        itemsIndexed(lines, key = { idx, line -> "${line.timestampMs}_$idx" }) { index, line ->
+                            val isActive = index == activeIndex
+                            val animatedColor by animateColorAsState(
+                                targetValue = if (isActive) FrostWhite else LiquidDurationText.copy(alpha = 0.4f),
+                                label = "lyric_color"
+                            )
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        if (isActive) Color(0x26007AFF) else Color.Transparent
+                                    )
+                                    .clickable { onSeekTo(line.timestampMs) }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = line.text,
+                                    fontSize = if (isActive) 22.sp else 17.sp,
+                                    fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                    color = animatedColor,
+                                    lineHeight = if (isActive) 30.sp else 24.sp
+                                )
+                            }
+                        }
+                    }
+                }
+                else -> {
+                    // Plain text lyrics
+                    val plain = trackLyrics!!.plainLyrics.orEmpty()
+                    val plainLines = plain.lines()
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        itemsIndexed(plainLines) { _, line ->
+                            Text(
+                                text = line,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = FrostWhite,
+                                lineHeight = 24.sp
+                            )
+                        }
+                    }
                 }
             }
         }

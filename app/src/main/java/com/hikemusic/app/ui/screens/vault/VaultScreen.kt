@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.Downloading
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Lock
@@ -45,6 +46,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -78,6 +80,8 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.hikemusic.app.data.repository.MusicRepository
 import com.hikemusic.app.download.TrackDownloadManager
+import com.hikemusic.app.model.DownloadItem
+import com.hikemusic.app.model.DownloadState
 import com.hikemusic.app.model.Playlist
 import com.hikemusic.app.model.Track
 import com.hikemusic.app.ui.components.AddSongsToPlaylistSheet
@@ -97,7 +101,8 @@ fun VaultScreen(
     isPlaying: Boolean,
     networkMonitor: NetworkMonitor,
     onTrackSelect: (Track, List<Track>) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    downloadStates: Map<String, DownloadItem> = emptyMap()
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -644,9 +649,15 @@ fun VaultScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
+            val activeDownloads = remember(downloadStates) {
+                downloadStates.values.filter {
+                    it.state == DownloadState.DOWNLOADING || it.state == DownloadState.QUEUED
+                }
+            }
+
             if (selectedTab == 0) {
                 // DOWNLOADED VAULT
-                if (downloadedTracks.isEmpty()) {
+                if (downloadedTracks.isEmpty() && activeDownloads.isEmpty()) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -786,7 +797,56 @@ fun VaultScreen(
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        itemsIndexed(downloadedTracks) { index, track ->
+                        // In-Progress Live Downloads
+                        if (activeDownloads.isNotEmpty()) {
+                            item(key = "active_downloads_header") {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Downloading,
+                                        contentDescription = null,
+                                        tint = AppleDynamicBlue,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "DOWNLOADING (${activeDownloads.size})",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = AppleDynamicBlue,
+                                        letterSpacing = 1.sp
+                                    )
+                                }
+                            }
+
+                            items(activeDownloads, key = { "dl_${it.trackId}" }) { dlItem ->
+                                ActiveDownloadCard(
+                                    item = dlItem,
+                                    onCancel = { downloadManager.cancelDownload(dlItem.trackId) }
+                                )
+                            }
+
+                            if (downloadedTracks.isNotEmpty()) {
+                                item(key = "downloaded_vault_header") {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "OFFLINE VAULT (${downloadedTracks.size})",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF6B7280),
+                                        letterSpacing = 1.sp,
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Completed Offline Tracks
+                        itemsIndexed(downloadedTracks, key = { _, track -> track.id }) { index, track ->
                             val isSelected = selectedTrackIds.contains(track.id)
                             TrackListItem(
                                 track = track,
@@ -1401,5 +1461,148 @@ fun VaultScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun ActiveDownloadCard(
+    item: DownloadItem,
+    onCancel: () -> Unit
+) {
+    val percent = (item.progress * 100).toInt().coerceIn(0, 100)
+    val downloadedMb = item.bytesDownloaded.toFloat() / (1024f * 1024f)
+    val totalMb = item.totalBytes.toFloat() / (1024f * 1024f)
+    val isQueued = item.state == DownloadState.QUEUED
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White.copy(alpha = 0.85f))
+            .border(1.dp, Color(0xFFE5E7EB), RoundedCornerShape(16.dp))
+            .padding(12.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFFF3F4F6))
+                ) {
+                    if (item.artworkUrl.isNotBlank()) {
+                        AsyncImage(
+                            model = item.artworkUrl,
+                            contentDescription = item.trackTitle,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.MusicNote,
+                            contentDescription = null,
+                            tint = AppleDynamicBlue,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .align(Alignment.Center)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = item.trackTitle.ifBlank { "Downloading Song" },
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF111827),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isQueued) "Queued" else "$percent%",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = AppleDynamicBlue
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(2.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = item.artist.ifBlank { "High-Quality Audio" },
+                            fontSize = 12.sp,
+                            color = Color(0xFF6B7280),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (!isQueued && totalMb > 0f) {
+                            Text(
+                                text = "${"%.1f".format(downloadedMb)} / ${"%.1f".format(totalMb)} MB",
+                                fontSize = 11.sp,
+                                color = Color(0xFF9CA3AF)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                IconButton(
+                    onClick = onCancel,
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFF3F4F6))
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Cancel Download",
+                        tint = Color(0xFF6B7280),
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            if (isQueued) {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp)),
+                    color = AppleDynamicBlue,
+                    trackColor = Color(0xFFE5E7EB)
+                )
+            } else {
+                LinearProgressIndicator(
+                    progress = { item.progress.coerceIn(0f, 1f) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp)),
+                    color = AppleDynamicBlue,
+                    trackColor = Color(0xFFE5E7EB)
+                )
+            }
+        }
     }
 }

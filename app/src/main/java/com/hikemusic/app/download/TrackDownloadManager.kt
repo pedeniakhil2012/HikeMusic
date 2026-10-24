@@ -226,6 +226,13 @@ class TrackDownloadManager(
                         )
                         database.trackDao().insertTrack(TrackEntity.fromTrack(updatedTrack))
                         Log.i(TAG, "Track saved to permanent scoped storage: ${targetFile.absolutePath}")
+
+                        // Fetch and cache synchronized lyrics for offline playback
+                        try {
+                            com.hikemusic.app.data.lyrics.LyricsRepository.getInstance(context).downloadAndCacheLyrics(track)
+                        } catch (t: Throwable) {
+                            Log.w(TAG, "Offline lyrics caching failed: ${t.message}")
+                        }
                     } else {
                         downloadFile.delete()
                         failDownload(track.id, "Failed to finalize downloaded file in permanent storage.")
