@@ -69,6 +69,7 @@ class HikeAudioService : MediaSessionService() {
 
         // 1. Configure dedicated high-performance OkHttpClient for audio streaming
         val androidChromeUserAgent = "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/UQ1A.240205.004) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
+        val youtubeAndroidUserAgent = "com.google.android.youtube/20.10.38 (Linux; U; Android 14; Pixel 8)"
         val streamingHttpClient = OkHttpClient.Builder()
             .connectionPool(ConnectionPool(8, 5, TimeUnit.MINUTES))
             .connectTimeout(15, TimeUnit.SECONDS)
@@ -79,15 +80,15 @@ class HikeAudioService : MediaSessionService() {
             .addInterceptor { chain ->
                 val origReq = chain.request()
                 val host = origReq.url.host
+                val isYouTubeHost = host.contains("googlevideo.com") || host.contains("youtube.com")
                 val reqBuilder = origReq.newBuilder()
-                    .header("User-Agent", androidChromeUserAgent)
                     .header("Accept", "*/*")
                     .header("Connection", "keep-alive")
 
-                // Only attach YouTube Origin/Referer to direct Google video streams
-                if (host.contains("googlevideo.com") || host.contains("youtube.com")) {
-                    reqBuilder.header("Origin", "https://music.youtube.com")
-                    reqBuilder.header("Referer", "https://music.youtube.com/")
+                if (isYouTubeHost) {
+                    reqBuilder.header("User-Agent", youtubeAndroidUserAgent)
+                } else {
+                    reqBuilder.header("User-Agent", androidChromeUserAgent)
                 }
                 chain.proceed(reqBuilder.build())
             }
@@ -183,6 +184,7 @@ class HikeAudioService : MediaSessionService() {
 
         exoPlayer.addListener(object : Player.Listener {
             private var lastReportedPosition = 0L
+            private var consecutiveErrorRetries = 0
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 val stateName = when (playbackState) {
@@ -198,6 +200,7 @@ class HikeAudioService : MediaSessionService() {
                 if (playbackState == Player.STATE_BUFFERING) {
                     lastReportedPosition = currentPos
                 } else if (playbackState == Player.STATE_READY) {
+                    consecutiveErrorRetries = 0
                     val sessionId = exoPlayer.audioSessionId
                     if (sessionId != C.AUDIO_SESSION_ID_UNSET && sessionId != 0) {
                         audioEffectManager?.attachToAudioSession(sessionId)
@@ -227,11 +230,12 @@ class HikeAudioService : MediaSessionService() {
                 val isNetworkStall = !isBadHttpStatus && (cause is androidx.media3.datasource.HttpDataSource.HttpDataSourceException ||
                         error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
 
-                if (isNetworkStall) {
-                    Log.w("HikeAudio", "Network chunk stalled at ${lastReportedPosition}ms. Resuming connection...")
+                // If playback stalled mid-track (> 5000ms), attempt at most ONE quick resume
+                if (isNetworkStall && lastReportedPosition > 5000L && consecutiveErrorRetries < 1) {
+                    consecutiveErrorRetries++
+                    Log.w("HikeAudio", "Mid-track network stall at ${lastReportedPosition}ms. Fast-retrying connection (attempt $consecutiveErrorRetries)...")
                     val currentItem = exoPlayer.currentMediaItem
                     if (currentItem != null) {
-                        // Re-prepare player at the exact paused timestamp without resetting the track
                         exoPlayer.seekTo(lastReportedPosition)
                         exoPlayer.prepare()
                         exoPlayer.playWhenReady = true
@@ -239,6 +243,8 @@ class HikeAudioService : MediaSessionService() {
                         return
                     }
                 }
+                // At 0ms or after 1 retry, DO NOT intercept or swallow the error!
+                // Let the error reach MediaController / AudioPlayerManager to trigger full format failover and unthrottled recovery!
             }
         })
     }

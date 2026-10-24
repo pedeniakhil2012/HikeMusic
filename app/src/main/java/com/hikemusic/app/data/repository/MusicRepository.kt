@@ -133,7 +133,12 @@ class MusicRepository(
         savePlaylist(updated)
     }
 
-    suspend fun resolveStreamUrl(track: Track, forceRefresh: Boolean = false): Track = withContext(Dispatchers.IO) {
+    suspend fun resolveStreamUrl(
+        track: Track,
+        forceRefresh: Boolean = false,
+        preferAac: Boolean = true,
+        excludeUrl: String? = null
+    ): Track = withContext(Dispatchers.IO) {
         // 1. If track has a local file that exists, use it directly!
         if (track.isDownloaded && !track.localFilePath.isNullOrBlank()) {
             val localFile = java.io.File(track.localFilePath)
@@ -143,7 +148,7 @@ class MusicRepository(
         }
 
         // 2. Direct Audio Streams (MP3, OGG, AAC, HTTP streams) that are not googlevideo URLs don't expire
-        if (!forceRefresh && !track.streamUrl.isNullOrBlank()) {
+        if (!forceRefresh && excludeUrl == null && !track.streamUrl.isNullOrBlank()) {
             if (!track.streamUrl.contains("googlevideo.com")) {
                 return@withContext track
             }
@@ -157,19 +162,25 @@ class MusicRepository(
         }
 
         // 3. Extract fresh direct playable stream via AudioStreamRepository multi-backend failover
-        val playableUrl = AudioStreamRepository.getInstance().getPlayableAudioUrl(track.id)
+        val targetExcludeUrl = excludeUrl ?: if (forceRefresh) track.streamUrl else null
+        val playableUrl = AudioStreamRepository.getInstance().getPlayableAudioUrl(
+            videoId = track.id,
+            preferAac = preferAac,
+            excludeUrl = targetExcludeUrl
+        )
         if (!playableUrl.isNullOrBlank()) {
-            val isOpus = playableUrl.contains("opus", ignoreCase = true) || playableUrl.contains("audio%2Fwebm", ignoreCase = true)
+            val isOpus = playableUrl.contains("opus", ignoreCase = true) || playableUrl.contains("audio%2Fwebm", ignoreCase = true) || playableUrl.contains("itag=251")
+            val isAac = playableUrl.contains("audio%2Fmp4", ignoreCase = true) || playableUrl.contains("itag=140") || playableUrl.contains("itag=139")
             val updated = track.copy(
                 streamUrl = playableUrl,
-                audioFormat = if (isOpus) "OPUS 160k" else "AAC 130k",
+                audioFormat = if (isOpus) "OPUS 160k" else if (isAac) "AAC 130k" else "HQ AUDIO",
                 bitRate = if (isOpus) 160000 else 130000
             )
             return@withContext updated
         }
 
         // 4. Safe fallback: If resolution failed but the track already has a streamUrl (e.g. curated audio), retain it!
-        if (!track.streamUrl.isNullOrBlank()) {
+        if (!track.streamUrl.isNullOrBlank() && track.streamUrl != targetExcludeUrl) {
             android.util.Log.w("MusicRepository", "Falling back to existing streamUrl for track ${track.id} (${track.title})")
             return@withContext track
         }

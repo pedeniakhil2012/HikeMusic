@@ -27,12 +27,12 @@ class AudioStreamRepository @Inject constructor() {
     // Verified public Invidious instances supporting ?local=true proxying
     private val invidiousInstances = CopyOnWriteArrayList(listOf(
         "https://yt.chocolatemoo53.com",
+        "https://invidious.projectsegfau.lt",
         "https://inv.nadeko.net",
         "https://invidious.nerdvpn.de",
         "https://invidious.jing.rocks",
         "https://inv.tux.pizza",
-        "https://invidious.privacyredirect.com",
-        "https://invidious.projectsegfau.lt"
+        "https://invidious.privacyredirect.com"
     ))
 
     private val pipedInstances = listOf(
@@ -47,17 +47,22 @@ class AudioStreamRepository @Inject constructor() {
      * Uses resilient multi-tier failover:
      * 1. Primary: Direct InnerTube Android client extraction (Target Region IN - Instant <200ms latency, zero proxy delays)
      * 2. Secondary: Direct InnerTube Android client extraction (Fallback Region US)
-     * 3. Tertiary: Verified Invidious with ?local=true proxying
-     * 4. Quaternary: Public Piped instances failover
+     * 3. Alternate: Inverted format (AAC <-> Opus) extraction to bypass codec stalls
+     * 4. Tertiary: Verified Invidious with ?local=true proxying
+     * 5. Quaternary: Public Piped instances failover
      */
-    suspend fun getPlayableAudioUrl(videoId: String): String? = withContext(Dispatchers.IO) {
+    suspend fun getPlayableAudioUrl(
+        videoId: String,
+        preferAac: Boolean = true,
+        excludeUrl: String? = null
+    ): String? = withContext(Dispatchers.IO) {
         if (videoId.isBlank()) return@withContext null
 
         // 1. Primary: Direct InnerTube Android client (Target Region IN - unthrottled direct stream)
         try {
-            val innerTubeUrl = resolveDirectInnerTubeAudioUrl(videoId, gl = "IN")
-            if (!innerTubeUrl.isNullOrBlank()) {
-                Log.d(TAG, "Resolved audio stream via Direct InnerTube (IN) for $videoId")
+            val innerTubeUrl = resolveDirectInnerTubeAudioUrl(videoId, gl = "IN", preferAac = preferAac, excludeUrl = excludeUrl)
+            if (!innerTubeUrl.isNullOrBlank() && innerTubeUrl != excludeUrl) {
+                Log.d(TAG, "Resolved audio stream via Direct InnerTube (IN) for $videoId (preferAac=$preferAac)")
                 return@withContext innerTubeUrl
             }
         } catch (e: Exception) {
@@ -66,8 +71,8 @@ class AudioStreamRepository @Inject constructor() {
 
         // 2. Secondary: Direct InnerTube Android client (Fallback Region US)
         try {
-            val innerTubeUrlUS = resolveDirectInnerTubeAudioUrl(videoId, gl = "US")
-            if (!innerTubeUrlUS.isNullOrBlank()) {
+            val innerTubeUrlUS = resolveDirectInnerTubeAudioUrl(videoId, gl = "US", preferAac = preferAac, excludeUrl = excludeUrl)
+            if (!innerTubeUrlUS.isNullOrBlank() && innerTubeUrlUS != excludeUrl) {
                 Log.d(TAG, "Resolved audio stream via Direct InnerTube (US) for $videoId")
                 return@withContext innerTubeUrlUS
             }
@@ -75,10 +80,23 @@ class AudioStreamRepository @Inject constructor() {
             Log.w(TAG, "Direct InnerTube (US) extraction failed for $videoId: ${e.message}")
         }
 
-        // 3. Tertiary: Verified Invidious instance resolution with ?local=true
+        // 3. Alternate format fallback: Invert AAC <-> Opus preference to bypass potential container/codec stall
+        if (excludeUrl != null) {
+            try {
+                val alternateUrl = resolveDirectInnerTubeAudioUrl(videoId, gl = "IN", preferAac = !preferAac, excludeUrl = excludeUrl)
+                if (!alternateUrl.isNullOrBlank() && alternateUrl != excludeUrl) {
+                    Log.d(TAG, "Resolved audio stream via alternate format for $videoId (preferAac=${!preferAac})")
+                    return@withContext alternateUrl
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Direct InnerTube alternate format extraction failed for $videoId: ${e.message}")
+            }
+        }
+
+        // 4. Tertiary: Verified Invidious instance resolution with ?local=true
         try {
             val invidiousUrl = resolveViaInvidious(videoId)
-            if (!invidiousUrl.isNullOrBlank()) {
+            if (!invidiousUrl.isNullOrBlank() && invidiousUrl != excludeUrl) {
                 Log.d(TAG, "Resolved audio stream via Invidious (?local=true) for $videoId")
                 return@withContext invidiousUrl
             }
@@ -86,10 +104,10 @@ class AudioStreamRepository @Inject constructor() {
             Log.w(TAG, "Invidious resolution failed for $videoId: ${e.message}")
         }
 
-        // 4. Quaternary: Public Piped instances failover
+        // 5. Quaternary: Public Piped instances failover
         try {
             val pipedUrl = resolveViaPiped(videoId)
-            if (!pipedUrl.isNullOrBlank()) {
+            if (!pipedUrl.isNullOrBlank() && pipedUrl != excludeUrl) {
                 Log.d(TAG, "Resolved audio stream via Piped for $videoId")
                 return@withContext pipedUrl
             }
@@ -105,7 +123,12 @@ class AudioStreamRepository @Inject constructor() {
      * Extracts direct, unthrottled audio streams using YouTube's Android mobile client endpoint.
      * Bypasses botguard challenges and yields direct googlevideo.com URLs with status 206 partial content support.
      */
-    private fun resolveDirectInnerTubeAudioUrl(videoId: String, gl: String = "IN"): String? {
+    private fun resolveDirectInnerTubeAudioUrl(
+        videoId: String,
+        gl: String = "IN",
+        preferAac: Boolean = true,
+        excludeUrl: String? = null
+    ): String? {
         val clientVersion = "20.10.38"
         val payload = """
             {
@@ -167,7 +190,7 @@ class AudioStreamRepository @Inject constructor() {
             for (formatObj in formatsToInspect) {
                 val mimeType = formatObj.get("mimeType")?.asString ?: ""
                 val streamUrl = formatObj.get("url")?.asString ?: ""
-                if (streamUrl.isBlank()) continue
+                if (streamUrl.isBlank() || streamUrl == excludeUrl) continue
 
                 val itag = formatObj.get("itag")?.asInt ?: 0
                 val bitrate = formatObj.get("bitrate")?.asInt ?: 0
@@ -179,8 +202,13 @@ class AudioStreamRepository @Inject constructor() {
                 // Must contain audio track
                 if (!isAudioOnly && !isMuxed && !mimeType.contains("audio", ignoreCase = true)) continue
 
-                // Priority: 1. Opus 160k (itag 251) -> 2. AAC 130k (itag 140) -> 3. Audio-only -> 4. Muxed streams
-                val score = bitrate + if (isOpus251) 60000 else if (isAac140) 40000 else if (isAudioOnly) 30000 else 10000
+                // When preferAac is true, prioritize AAC 130k (itag 140) for universal hardware decoding
+                val formatBonus = if (preferAac) {
+                    if (isAac140) 80000 else if (isOpus251) 40000 else if (isAudioOnly) 20000 else 10000
+                } else {
+                    if (isOpus251) 80000 else if (isAac140) 40000 else if (isAudioOnly) 20000 else 10000
+                }
+                val score = bitrate + formatBonus
                 if (score > bestScore) {
                     bestScore = score
                     bestUrl = streamUrl

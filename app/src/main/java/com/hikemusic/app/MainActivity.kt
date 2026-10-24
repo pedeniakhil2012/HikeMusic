@@ -165,7 +165,7 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
 
             fun handleTrackSelection(track: Track, newQueue: List<Track>) {
-                if (track.id == currentTrack?.id) {
+                if (track.id == currentTrack?.id && isPlaying) {
                     isPlayerExpanded = true
                     return
                 }
@@ -174,6 +174,7 @@ class MainActivity : ComponentActivity() {
                 } else {
                     playerManager.playTrack(track, newQueue)
                 }
+                isPlayerExpanded = true
                 scope.launch {
                     repository.recordTrackPlayed(track)
                     repository.savePlaybackState(

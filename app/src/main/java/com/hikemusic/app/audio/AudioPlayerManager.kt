@@ -146,6 +146,8 @@ class AudioPlayerManager(private val context: Context) {
         _duration.value = if (track.durationMs > 0L) track.durationMs else 180_000L
         _isBuffering.value = true
 
+        startPlaybackWatchdog(track)
+
         scope.launch {
             val ctrl = getController() ?: run {
                 Log.w(TAG, "Controller not ready yet, queuing track")
@@ -391,11 +393,106 @@ class AudioPlayerManager(private val context: Context) {
             Uri.parse(track.playbackUri)
         }
 
-        return MediaItem.Builder()
+        val mimeType = when {
+            track.playbackUri.contains("mime=audio%2Fwebm") || track.playbackUri.contains("audio/webm") || track.playbackUri.contains("itag=251") -> androidx.media3.common.MimeTypes.AUDIO_WEBM
+            track.playbackUri.contains("mime=audio%2Fmp4") || track.playbackUri.contains("audio/mp4") || track.playbackUri.contains("itag=140") || track.playbackUri.contains("itag=139") -> androidx.media3.common.MimeTypes.AUDIO_MP4
+            track.playbackUri.endsWith(".opus", ignoreCase = true) -> androidx.media3.common.MimeTypes.AUDIO_OPUS
+            track.playbackUri.endsWith(".m4a", ignoreCase = true) || track.playbackUri.endsWith(".mp4", ignoreCase = true) -> androidx.media3.common.MimeTypes.AUDIO_MP4
+            track.playbackUri.endsWith(".mp3", ignoreCase = true) -> androidx.media3.common.MimeTypes.AUDIO_MPEG
+            else -> null
+        }
+
+        val builder = MediaItem.Builder()
             .setMediaId(track.id)
             .setUri(uri)
             .setMediaMetadata(metadata)
-            .build()
+
+        if (mimeType != null) {
+            builder.setMimeType(mimeType)
+        }
+
+        return builder.build()
+    }
+
+    private var playbackWatchdogJob: Job? = null
+    private var isRecoveringPlayback = false
+
+    private fun startPlaybackWatchdog(targetTrack: Track) {
+        playbackWatchdogJob?.cancel()
+        playbackWatchdogJob = scope.launch {
+            // Monitor startup for up to 4.4 seconds (22 * 200ms)
+            var ticks = 0
+            while (isActive && ticks < 22) {
+                delay(200)
+                ticks++
+                val ctrl = controller ?: continue
+                if (ctrl.isPlaying && ctrl.playbackState == Player.STATE_READY) {
+                    _isBuffering.value = false
+                    return@launch
+                }
+            }
+
+            // If still buffering after 4.4s and track is active
+            val current = _currentTrack.value
+            if (current != null && current.id == targetTrack.id && !current.isDownloaded && !isRecoveringPlayback) {
+                val ctrl = controller
+                if (ctrl != null && (ctrl.playbackState == Player.STATE_BUFFERING || !ctrl.isPlaying)) {
+                    Log.w(TAG, "Playback startup stall watchdog triggered for ${targetTrack.id} (${targetTrack.title}). Executing automatic format failover...")
+                    triggerStreamRecovery(targetTrack, targetPosition = 0L)
+                }
+            }
+        }
+    }
+
+    private fun triggerStreamRecovery(stalledTrack: Track, targetPosition: Long = 0L) {
+        if (isRecoveringPlayback) return
+        isRecoveringPlayback = true
+        _isBuffering.value = true
+
+        scope.launch {
+            try {
+                val previousUrl = stalledTrack.streamUrl
+                val wasOpus = previousUrl?.contains("opus", ignoreCase = true) == true || previousUrl?.contains("itag=251") == true
+                val preferAac = wasOpus // Invert format preference: if Opus stalled, try AAC; if AAC stalled, try Opus
+
+                Log.i(TAG, "Triggering stream recovery for ${stalledTrack.id} (${stalledTrack.title}), preferAac=$preferAac, excluding failed URL")
+
+                val refreshed = com.hikemusic.app.data.repository.MusicRepository.getInstance(context)
+                    .resolveStreamUrl(
+                        track = stalledTrack,
+                        forceRefresh = true,
+                        preferAac = preferAac,
+                        excludeUrl = previousUrl
+                    )
+
+                if (refreshed.playbackUri.isNotBlank() && refreshed.playbackUri != previousUrl) {
+                    val ctrl = getController() ?: run {
+                        isRecoveringPlayback = false
+                        _isBuffering.value = false
+                        return@launch
+                    }
+                    _currentTrack.value = refreshed
+                    val mediaItem = buildMediaItem(refreshed)
+                    ctrl.setMediaItem(mediaItem, targetPosition)
+                    ctrl.prepare()
+                    ctrl.playWhenReady = true
+                    ctrl.play()
+                    Log.i(TAG, "Stream recovery succeeded for ${refreshed.id} with ${refreshed.audioFormat}")
+
+                    isRecoveringPlayback = false
+                    // Start new watchdog to confirm recovered stream is playing
+                    startPlaybackWatchdog(refreshed)
+                    return@launch
+                } else {
+                    Log.e(TAG, "Stream recovery returned no valid alternate stream for ${stalledTrack.id}")
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Stream recovery failed for ${stalledTrack.id}", e)
+            } finally {
+                isRecoveringPlayback = false
+            }
+            _isBuffering.value = false
+        }
     }
 
     private fun startProgressTracker() {
@@ -427,23 +524,8 @@ class AudioPlayerManager(private val context: Context) {
                             // If still stuck at 7 seconds, refresh unthrottled stream token from API
                             val current = _currentTrack.value
                             if (current != null && !current.isDownloaded) {
-                                Log.w("HikeAudio", "Persistent buffering stall at ${pos}ms. Refreshing unthrottled stream...")
-                                scope.launch {
-                                    try {
-                                        val refreshed = com.hikemusic.app.data.repository.MusicRepository.getInstance(context)
-                                            .resolveStreamUrl(current, forceRefresh = true)
-                                        if (refreshed.playbackUri.isNotBlank()) {
-                                            _currentTrack.value = refreshed
-                                            val mediaItem = buildMediaItem(refreshed)
-                                            c.setMediaItem(mediaItem, pos)
-                                            c.prepare()
-                                            c.play()
-                                            Log.i("HikeAudio", "Unthrottled stream re-established at ${pos}ms")
-                                        }
-                                    } catch (e: Exception) {
-                                        Log.e("HikeAudio", "Stream re-establishment failed", e)
-                                    }
-                                }
+                                Log.w("HikeAudio", "Persistent buffering stall at ${pos}ms. Triggering stream recovery...")
+                                triggerStreamRecovery(current, pos)
                             }
                         }
                     } else {
@@ -494,9 +576,13 @@ class AudioPlayerManager(private val context: Context) {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _isPlaying.value = isPlaying
             if (isPlaying) {
+                _isBuffering.value = false
+                playbackWatchdogJob?.cancel()
                 startProgressTracker()
             } else {
-                stopProgressTracker()
+                if (controller?.playbackState != Player.STATE_BUFFERING) {
+                    stopProgressTracker()
+                }
             }
         }
 
@@ -515,6 +601,8 @@ class AudioPlayerManager(private val context: Context) {
             if (playbackState == Player.STATE_BUFFERING) {
                 lastReportedPosition = currentPos
             } else if (playbackState == Player.STATE_READY) {
+                _isBuffering.value = false
+                playbackWatchdogJob?.cancel()
                 val dur = controller?.duration ?: 0L
                 if (dur > 0L) {
                     _duration.value = dur
@@ -542,59 +630,12 @@ class AudioPlayerManager(private val context: Context) {
         override fun onPlayerError(error: PlaybackException) {
             Log.e(TAG, "MediaController playback error: ${error.errorCodeName} (${error.errorCode})", error)
 
-            // Detect HTTP 403 Forbidden, IO network errors, or throttled connection drop
-            val cause = error.cause
-            val isBadHttpStatus = error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
-                    (cause is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException && cause.responseCode in 400..499) ||
-                    cause?.message?.contains("403") == true
-
-            val isNetworkIssue = isBadHttpStatus ||
-                    cause is androidx.media3.datasource.HttpDataSource.HttpDataSourceException ||
-                    error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
-
-            if (isNetworkIssue) {
+            val current = _currentTrack.value
+            if (current != null && !current.isDownloaded) {
                 val resumePos = if (lastReportedPosition > 0L) lastReportedPosition else _playbackPosition.value
-                Log.w("HikeAudio", "Network chunk stalled at ${resumePos}ms (badHttp=$isBadHttpStatus). Resuming connection...")
-                val current = _currentTrack.value
-                val ctrl = controller
-
-                // Only fast-seek retry if it is NOT a permanent HTTP error (403/404)
-                if (!isBadHttpStatus && ctrl != null) {
-                    try {
-                        ctrl.seekTo(resumePos)
-                        ctrl.prepare()
-                        ctrl.play()
-                    } catch (e: Exception) {
-                        Log.w("HikeAudio", "Fast resume failed: ${e.message}")
-                    }
-                }
-
-                if (current != null && !current.isDownloaded) {
-                    Log.i(TAG, "Attempting automatic stream refresh recovery for ${current.id} at ${resumePos}ms")
-                    _isBuffering.value = true
-                    scope.launch {
-                        try {
-                            val refreshed = com.hikemusic.app.data.repository.MusicRepository.getInstance(context)
-                                .resolveStreamUrl(current, forceRefresh = true)
-                            if (refreshed.playbackUri.isNotBlank()) {
-                                val c = getController() ?: return@launch
-                                _currentTrack.value = refreshed
-                                val mediaItem = buildMediaItem(refreshed)
-                                c.setMediaItem(mediaItem, resumePos)
-                                c.prepare()
-                                c.play()
-                                Log.i("HikeAudio", "Successfully refreshed YouTube stream after chunk stall at ${resumePos}ms")
-                                return@launch
-                            }
-                        } catch (e: Exception) {
-                            Log.e(TAG, "Chunk stall stream recovery failed: ${e.message}", e)
-                        }
-                        _isPlaying.value = false
-                        _isBuffering.value = false
-                        stopProgressTracker()
-                    }
-                    return
-                }
+                Log.w(TAG, "Player error caught at ${resumePos}ms. Executing stream recovery...")
+                triggerStreamRecovery(current, resumePos)
+                return
             }
 
             _isPlaying.value = false
