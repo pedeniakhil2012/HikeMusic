@@ -45,26 +45,15 @@ class AudioStreamRepository @Inject constructor() {
     /**
      * Resolves a direct, playable audio stream URL by videoId.
      * Uses resilient multi-tier failover:
-     * 1. Primary: Verified Invidious with ?local=true proxying (full unthrottled streaming without 1MB SABR cutoff)
-     * 2. Secondary: Direct InnerTube Android client extraction (Target Region IN)
-     * 3. Tertiary: Direct InnerTube Android client extraction (Fallback Region US)
+     * 1. Primary: Direct InnerTube Android client extraction (Target Region IN - Instant <200ms latency, zero proxy delays)
+     * 2. Secondary: Direct InnerTube Android client extraction (Fallback Region US)
+     * 3. Tertiary: Verified Invidious with ?local=true proxying
      * 4. Quaternary: Public Piped instances failover
      */
     suspend fun getPlayableAudioUrl(videoId: String): String? = withContext(Dispatchers.IO) {
         if (videoId.isBlank()) return@withContext null
 
-        // 1. Primary: Verified Invidious instance resolution with ?local=true (Streams 100% full songs without 1MB cutoff)
-        try {
-            val invidiousUrl = resolveViaInvidious(videoId)
-            if (!invidiousUrl.isNullOrBlank()) {
-                Log.d(TAG, "Resolved audio stream via Invidious (?local=true) for $videoId")
-                return@withContext invidiousUrl
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "Invidious resolution failed for $videoId: ${e.message}")
-        }
-
-        // 2. Secondary: Direct InnerTube Android client (Target Region IN)
+        // 1. Primary: Direct InnerTube Android client (Target Region IN - unthrottled direct stream)
         try {
             val innerTubeUrl = resolveDirectInnerTubeAudioUrl(videoId, gl = "IN")
             if (!innerTubeUrl.isNullOrBlank()) {
@@ -75,7 +64,7 @@ class AudioStreamRepository @Inject constructor() {
             Log.w(TAG, "Direct InnerTube (IN) extraction failed for $videoId: ${e.message}")
         }
 
-        // 3. Tertiary: Direct InnerTube Android client (Fallback Region US)
+        // 2. Secondary: Direct InnerTube Android client (Fallback Region US)
         try {
             val innerTubeUrlUS = resolveDirectInnerTubeAudioUrl(videoId, gl = "US")
             if (!innerTubeUrlUS.isNullOrBlank()) {
@@ -84,6 +73,17 @@ class AudioStreamRepository @Inject constructor() {
             }
         } catch (e: Exception) {
             Log.w(TAG, "Direct InnerTube (US) extraction failed for $videoId: ${e.message}")
+        }
+
+        // 3. Tertiary: Verified Invidious instance resolution with ?local=true
+        try {
+            val invidiousUrl = resolveViaInvidious(videoId)
+            if (!invidiousUrl.isNullOrBlank()) {
+                Log.d(TAG, "Resolved audio stream via Invidious (?local=true) for $videoId")
+                return@withContext invidiousUrl
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Invidious resolution failed for $videoId: ${e.message}")
         }
 
         // 4. Quaternary: Public Piped instances failover

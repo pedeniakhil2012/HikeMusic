@@ -117,7 +117,10 @@ class AudioPlayerManager(private val context: Context) {
     private fun syncControllerState(c: MediaController) {
         _isPlaying.value = c.isPlaying
         _isBuffering.value = c.playbackState == Player.STATE_BUFFERING
-        _duration.value = c.duration.coerceAtLeast(0L)
+        val dur = c.duration
+        if (dur > 0L) {
+            _duration.value = dur
+        }
         _playbackPosition.value = c.currentPosition.coerceAtLeast(0L)
         _shuffleMode.value = c.shuffleModeEnabled
         _repeatMode.value = c.repeatMode
@@ -140,7 +143,7 @@ class AudioPlayerManager(private val context: Context) {
         }
 
         _currentTrack.value = track
-        _duration.value = track.durationMs
+        _duration.value = if (track.durationMs > 0L) track.durationMs else 180_000L
         _isBuffering.value = true
 
         scope.launch {
@@ -461,6 +464,33 @@ class AudioPlayerManager(private val context: Context) {
     private inner class PlayerEventListener : Player.Listener {
         private var lastReportedPosition = 0L
 
+        override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+            val dur = controller?.duration ?: 0L
+            if (dur > 0L) {
+                _duration.value = dur
+            }
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            val dur = controller?.duration ?: 0L
+            if (dur > 0L) {
+                _duration.value = dur
+            }
+        }
+
+        override fun onEvents(player: Player, events: Player.Events) {
+            val dur = player.duration
+            if (dur > 0L && _duration.value != dur) {
+                _duration.value = dur
+            }
+            val pos = player.currentPosition
+            if (pos >= 0L) {
+                _playbackPosition.value = pos
+            }
+            _isPlaying.value = player.isPlaying
+            _isBuffering.value = (player.playbackState == Player.STATE_BUFFERING)
+        }
+
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _isPlaying.value = isPlaying
             if (isPlaying) {
@@ -484,8 +514,28 @@ class AudioPlayerManager(private val context: Context) {
             _isBuffering.value = (playbackState == Player.STATE_BUFFERING)
             if (playbackState == Player.STATE_BUFFERING) {
                 lastReportedPosition = currentPos
+            } else if (playbackState == Player.STATE_READY) {
+                val dur = controller?.duration ?: 0L
+                if (dur > 0L) {
+                    _duration.value = dur
+                }
             } else if (playbackState == Player.STATE_ENDED) {
-                next()
+                val dur = _duration.value
+                val pos = _playbackPosition.value
+                // Only advance to next track if track actually reached near its end (within 3 seconds or duration unknown)
+                if (dur <= 0L || pos >= (dur - 3000L).coerceAtLeast(0L)) {
+                    next()
+                } else {
+                    Log.w(TAG, "STATE_ENDED received prematurely at ${pos}ms / ${dur}ms, attempting to resume")
+                    try {
+                        controller?.seekTo(pos)
+                        controller?.prepare()
+                        controller?.play()
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Resume after premature STATE_ENDED failed", e)
+                        next()
+                    }
+                }
             }
         }
 

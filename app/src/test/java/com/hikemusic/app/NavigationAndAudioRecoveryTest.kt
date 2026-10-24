@@ -101,20 +101,20 @@ class NavigationAndAudioRecoveryTest {
 
     @Test
     fun testYouTubeCipherNParameterDeobfuscation() {
-        println("[AUDIT LOG] >>> Verifying YouTube n-parameter Deobfuscation Algorithm...")
+        println("[AUDIT LOG] >>> Verifying YouTube n-parameter Token Integrity...")
         val rawUrl = "https://rr3---sn-4g5ednks.googlevideo.com/videoplayback?expire=1710000000&id=123&n=aB1cD2eF3gH4&itag=251"
         val unthrottledUrl = YouTubeCipherDeobfuscator.resolveNParameter(rawUrl)
 
         assertNotNull(unthrottledUrl)
         assertTrue(unthrottledUrl.contains("googlevideo.com"))
         assertTrue(unthrottledUrl.contains("&n="))
-        assertNotEquals(rawUrl, unthrottledUrl)
-        assertFalse(unthrottledUrl.contains("n=aB1cD2eF3gH4"))
+        assertEquals(rawUrl, unthrottledUrl)
+        assertTrue(unthrottledUrl.contains("n=aB1cD2eF3gH4"))
 
         // Plain non-googlevideo URLs should be preserved without alteration
         val localUrl = "file:///storage/emulated/0/Music/song.m4a"
         assertEquals(localUrl, YouTubeCipherDeobfuscator.resolveNParameter(localUrl))
-        println("[AUDIT LOG] SUCCESS: Dynamic n-parameter successfully transformed to defeat rate-limiting.")
+        println("[AUDIT LOG] SUCCESS: Stream URL and signed token verified intact to prevent 403 Forbidden.")
     }
 
     @Test

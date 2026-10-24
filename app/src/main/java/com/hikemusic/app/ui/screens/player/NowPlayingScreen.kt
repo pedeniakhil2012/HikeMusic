@@ -465,7 +465,7 @@ fun NowPlayingScreen(
                         color = LiquidDurationText
                     )
                     Text(
-                        text = "-${formatMs((durationMs - effectivePosition).coerceAtLeast(0L))}",
+                        text = if (durationMs > 0L) "-${formatMs((durationMs - effectivePosition).coerceAtLeast(0L))}" else "--:--",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         color = LiquidDurationText
