@@ -1,6 +1,7 @@
 package com.hikemusic.app.ui.screens.player
 
 import android.view.HapticFeedbackConstants
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -139,6 +140,7 @@ fun NowPlayingScreen(
     onToggleRepeat: () -> Unit,
     onSelectQueueTrack: (Track) -> Unit = {},
     onOpenEqualizer: () -> Unit = {},
+    onAddToPlaylist: () -> Unit = {},
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -152,6 +154,19 @@ fun NowPlayingScreen(
     var showEqualizerSheet by remember { mutableStateOf(false) }
     var showLyricsSheet by remember { mutableStateOf(false) }
     var showQueueSheet by remember { mutableStateOf(false) }
+
+    // Android Back Handler: If sub-sheets are open, close them; otherwise collapse NowPlayingScreen back to home/vault!
+    BackHandler(enabled = true) {
+        when {
+            showOptionsMenu -> showOptionsMenu = false
+            showQualitySheet -> showQualitySheet = false
+            showSpatialSheet -> showSpatialSheet = false
+            showEqualizerSheet -> showEqualizerSheet = false
+            showLyricsSheet -> showLyricsSheet = false
+            showQueueSheet -> showQueueSheet = false
+            else -> onDismiss()
+        }
+    }
 
     // Breathing artwork animation
     val infiniteTransition = rememberInfiniteTransition(label = "liquidArtworkBreathing")
@@ -702,6 +717,10 @@ fun NowPlayingScreen(
                     context.startActivity(Intent.createChooser(shareIntent, "Share Track"))
                     showOptionsMenu = false
                 },
+                onAddToPlaylist = {
+                    showOptionsMenu = false
+                    onAddToPlaylist()
+                },
                 onDismiss = { showOptionsMenu = false }
             )
         }
@@ -1018,6 +1037,7 @@ private fun NowPlayingOptionsBottomSheet(
     onOpenQuality: () -> Unit,
     onOpenEqualizer: () -> Unit,
     onShare: () -> Unit,
+    onAddToPlaylist: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -1110,7 +1130,10 @@ private fun NowPlayingOptionsBottomSheet(
                 title = "Add to Playlist",
                 subtitle = "Save to your custom personal playlists",
                 iconTint = FrostWhite,
-                onClick = onDismiss
+                onClick = {
+                    onDismiss()
+                    onAddToPlaylist()
+                }
             )
 
             // Action 4: Audio Quality Info

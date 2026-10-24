@@ -99,6 +99,40 @@ class MusicRepository(
         }
     }
 
+    suspend fun addTrackToPlaylist(playlistId: String, track: Track) = withContext(Dispatchers.IO) {
+        val entity = database.playlistDao().getPlaylistById(playlistId) ?: return@withContext
+        val currentPlaylist = entity.toPlaylist(gson)
+        if (!currentPlaylist.tracks.any { it.id == track.id }) {
+            val updatedTracks = currentPlaylist.tracks + track
+            val updated = currentPlaylist.copy(
+                tracks = updatedTracks,
+                trackCount = updatedTracks.size,
+                coverUrl = if (currentPlaylist.coverUrl.isBlank()) track.artworkUrl else currentPlaylist.coverUrl
+            )
+            savePlaylist(updated)
+        }
+    }
+
+    suspend fun removeTrackFromPlaylist(playlistId: String, trackId: String) = withContext(Dispatchers.IO) {
+        val entity = database.playlistDao().getPlaylistById(playlistId) ?: return@withContext
+        val currentPlaylist = entity.toPlaylist(gson)
+        val updatedTracks = currentPlaylist.tracks.filter { it.id != trackId }
+        val updated = currentPlaylist.copy(
+            tracks = updatedTracks,
+            trackCount = updatedTracks.size
+        )
+        savePlaylist(updated)
+    }
+
+    suspend fun updatePlaylistTitle(playlistId: String, newTitle: String) = withContext(Dispatchers.IO) {
+        val trimmed = newTitle.trim()
+        if (trimmed.isBlank()) return@withContext
+        val entity = database.playlistDao().getPlaylistById(playlistId) ?: return@withContext
+        val currentPlaylist = entity.toPlaylist(gson)
+        val updated = currentPlaylist.copy(title = trimmed)
+        savePlaylist(updated)
+    }
+
     suspend fun resolveStreamUrl(track: Track, forceRefresh: Boolean = false): Track = withContext(Dispatchers.IO) {
         // If track has a local file that exists, use it directly!
         if (track.isDownloaded && !track.localFilePath.isNullOrBlank()) {

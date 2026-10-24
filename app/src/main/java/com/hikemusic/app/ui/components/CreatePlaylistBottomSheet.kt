@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,17 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hikemusic.app.data.repository.MusicRepository
 import com.hikemusic.app.model.Playlist
-import com.hikemusic.app.ui.theme.FrostSilver
-import com.hikemusic.app.ui.theme.FrostWhite
-import com.hikemusic.app.ui.theme.LiquidAccentCyan
-import com.hikemusic.app.ui.theme.LiquidAccentGlow
-import com.hikemusic.app.ui.theme.LiquidBorderCrisp
-import com.hikemusic.app.ui.theme.LiquidBorderSubtle
-import com.hikemusic.app.ui.theme.LiquidCanvas
-import com.hikemusic.app.ui.theme.LiquidDurationText
-import com.hikemusic.app.ui.theme.LiquidPillBackground
-import com.hikemusic.app.ui.theme.LiquidSurfaceDark
-import com.hikemusic.app.ui.theme.TextPureWhite
+import com.hikemusic.app.ui.theme.AppleDynamicBlue
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -116,8 +105,8 @@ fun CreatePlaylistBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = LiquidCanvas.copy(alpha = 0.98f),
-        scrimColor = Color(0xB3000000),
+        containerColor = Color.White.copy(alpha = 0.98f),
+        scrimColor = Color(0x66000000),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
         Column(
@@ -137,14 +126,13 @@ fun CreatePlaylistBottomSheet(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background(LiquidAccentGlow)
-                            .border(1.dp, LiquidBorderCrisp, CircleShape),
+                            .background(Color(0x14007AFF)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = if (isImportMode) Icons.Rounded.Link else Icons.Rounded.Add,
                             contentDescription = null,
-                            tint = LiquidAccentCyan,
+                            tint = AppleDynamicBlue,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -154,12 +142,12 @@ fun CreatePlaylistBottomSheet(
                             text = if (isImportMode) "Import YouTube Playlist" else "Create New Playlist",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
-                            color = TextPureWhite
+                            color = Color(0xFF111827)
                         )
                         Text(
                             text = if (isImportMode) "Sync existing playlist by URL" else "Organize your favorite music",
                             fontSize = 12.sp,
-                            color = LiquidDurationText
+                            color = Color(0xFF6B7280)
                         )
                     }
                 }
@@ -169,12 +157,12 @@ fun CreatePlaylistBottomSheet(
                     modifier = Modifier
                         .size(32.dp)
                         .clip(CircleShape)
-                        .background(LiquidPillBackground)
+                        .background(Color(0xFFF3F4F6))
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Close",
-                        tint = FrostSilver,
+                        tint = Color(0xFF6B7280),
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -182,19 +170,19 @@ fun CreatePlaylistBottomSheet(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // Switch Mode Tabs (Create New vs Import YouTube)
+            // Switch Mode Tabs (Apple Segmented Pill)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(LiquidPillBackground)
+                    .background(Color(0xFFF3F4F6))
                     .padding(4.dp)
             ) {
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(if (!isImportMode) LiquidAccentGlow else Color.Transparent)
+                        .background(if (!isImportMode) AppleDynamicBlue else Color.Transparent)
                         .clickable {
                             isImportMode = false
                             errorMessage = null
@@ -206,7 +194,7 @@ fun CreatePlaylistBottomSheet(
                         text = "New Playlist",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (!isImportMode) FrostWhite else LiquidDurationText
+                        color = if (!isImportMode) Color.White else Color(0xFF6B7280)
                     )
                 }
 
@@ -214,7 +202,7 @@ fun CreatePlaylistBottomSheet(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(if (isImportMode) LiquidAccentGlow else Color.Transparent)
+                        .background(if (isImportMode) AppleDynamicBlue else Color.Transparent)
                         .clickable {
                             isImportMode = true
                             errorMessage = null
@@ -226,7 +214,7 @@ fun CreatePlaylistBottomSheet(
                         text = "Import YouTube",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (isImportMode) FrostWhite else LiquidDurationText
+                        color = if (isImportMode) Color.White else Color(0xFF6B7280)
                     )
                 }
             }
@@ -240,19 +228,18 @@ fun CreatePlaylistBottomSheet(
                         playlistTitle = it
                         errorMessage = null
                     },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp)),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
                     placeholder = {
-                        Text("Playlist Name (e.g., Midnight Vibes)", color = LiquidDurationText, fontSize = 13.sp)
+                        Text("Playlist Name (e.g., Midnight Vibes)", color = Color(0xFF9CA3AF), fontSize = 13.sp)
                     },
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = FrostWhite,
-                        unfocusedTextColor = FrostSilver,
-                        focusedContainerColor = LiquidSurfaceDark,
-                        unfocusedContainerColor = LiquidSurfaceDark,
-                        focusedBorderColor = LiquidAccentCyan,
-                        unfocusedBorderColor = LiquidBorderSubtle
+                        focusedTextColor = Color(0xFF111827),
+                        unfocusedTextColor = Color(0xFF111827),
+                        focusedContainerColor = Color(0xFFF9FAFB),
+                        unfocusedContainerColor = Color(0xFFF9FAFB),
+                        focusedBorderColor = AppleDynamicBlue,
+                        unfocusedBorderColor = Color(0xFFE5E7EB)
                     ),
                     singleLine = true
                 )
@@ -263,19 +250,18 @@ fun CreatePlaylistBottomSheet(
                         youtubeUrl = it
                         errorMessage = null
                     },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp)),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
                     placeholder = {
-                        Text("Paste YouTube playlist URL or ID...", color = LiquidDurationText, fontSize = 13.sp)
+                        Text("Paste YouTube playlist URL or ID...", color = Color(0xFF9CA3AF), fontSize = 13.sp)
                     },
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = FrostWhite,
-                        unfocusedTextColor = FrostSilver,
-                        focusedContainerColor = LiquidSurfaceDark,
-                        unfocusedContainerColor = LiquidSurfaceDark,
-                        focusedBorderColor = LiquidAccentCyan,
-                        unfocusedBorderColor = LiquidBorderSubtle
+                        focusedTextColor = Color(0xFF111827),
+                        unfocusedTextColor = Color(0xFF111827),
+                        focusedContainerColor = Color(0xFFF9FAFB),
+                        unfocusedContainerColor = Color(0xFFF9FAFB),
+                        focusedBorderColor = AppleDynamicBlue,
+                        unfocusedBorderColor = Color(0xFFE5E7EB)
                     ),
                     singleLine = true
                 )
@@ -285,8 +271,9 @@ fun CreatePlaylistBottomSheet(
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = errorMessage!!,
-                    color = Color(0xFFF87171),
-                    fontSize = 12.sp
+                    color = Color(0xFFEF4444),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
                 )
             }
 
@@ -297,15 +284,14 @@ fun CreatePlaylistBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(LiquidAccentGlow)
-                    .border(1.dp, LiquidAccentCyan.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                    .background(AppleDynamicBlue)
                     .clickable(enabled = !isLoading) { executeCreate() }
                     .padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center
             ) {
                 if (isLoading) {
                     CircularProgressIndicator(
-                        color = FrostWhite,
+                        color = Color.White,
                         strokeWidth = 2.5.dp,
                         modifier = Modifier.size(20.dp)
                     )
@@ -314,7 +300,7 @@ fun CreatePlaylistBottomSheet(
                         text = if (isImportMode) "Import Playlist" else "Create Playlist",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = FrostWhite
+                        color = Color.White
                     )
                 }
             }

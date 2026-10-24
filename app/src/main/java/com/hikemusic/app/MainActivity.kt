@@ -5,11 +5,13 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -48,6 +50,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -59,6 +63,7 @@ import com.hikemusic.app.model.AudioQualityTier
 import com.hikemusic.app.model.Track
 import androidx.compose.ui.platform.LocalContext
 import com.hikemusic.app.ui.components.AccountProfileBottomSheet
+import com.hikemusic.app.ui.components.AddToPlaylistBottomSheet
 import com.hikemusic.app.ui.components.CreatePlaylistBottomSheet
 import com.hikemusic.app.ui.components.EqualizerSheet
 import com.hikemusic.app.ui.components.MiniPlayerBar
@@ -124,7 +129,25 @@ class MainActivity : ComponentActivity() {
             var showEqualizerSheet by remember { mutableStateOf(false) }
             var showAccountSheet by remember { mutableStateOf(false) }
             var showCreateSheet by remember { mutableStateOf(false) }
+            var trackToAddToPlaylist by remember { mutableStateOf<Track?>(null) }
             var selectedAudioQuality by remember { mutableStateOf(AudioQualityTier.MAX_QUALITY) }
+
+            // Root Android Back Handler: Handles sheets, NowPlaying collapse, tab navigation back to Home, and graceful backgrounding
+            BackHandler(enabled = true) {
+                when {
+                    trackToAddToPlaylist != null -> trackToAddToPlaylist = null
+                    showSpatialConfigSheet -> showSpatialConfigSheet = false
+                    showEqualizerSheet -> showEqualizerSheet = false
+                    showAccountSheet -> showAccountSheet = false
+                    showCreateSheet -> showCreateSheet = false
+                    isPlayerExpanded -> isPlayerExpanded = false
+                    currentScreen != Screen.Home -> currentScreen = Screen.Home
+                    else -> {
+                        // Smoothly minimize app so music continues playing uninterrupted
+                        moveTaskToBack(true)
+                    }
+                }
+            }
 
             val userSession by authRepository.session.collectAsState()
             val currentTrack by playerManager.currentTrack.collectAsState()
@@ -216,7 +239,8 @@ class MainActivity : ComponentActivity() {
                                         initialSearchFocus = false,
                                         onTrackSelect = { trk, q -> handleTrackSelection(trk, q) },
                                         onOpenAccount = { showAccountSheet = true },
-                                        onOpenSpatialSheet = { showSpatialConfigSheet = true }
+                                        onOpenSpatialSheet = { showSpatialConfigSheet = true },
+                                        onAddToPlaylist = { trackToAddToPlaylist = it }
                                     )
                                 }
                                 Screen.Search -> {
@@ -232,7 +256,8 @@ class MainActivity : ComponentActivity() {
                                         initialSearchFocus = true,
                                         onTrackSelect = { trk, q -> handleTrackSelection(trk, q) },
                                         onOpenAccount = { showAccountSheet = true },
-                                        onOpenSpatialSheet = { showSpatialConfigSheet = true }
+                                        onOpenSpatialSheet = { showSpatialConfigSheet = true },
+                                        onAddToPlaylist = { trackToAddToPlaylist = it }
                                     )
                                 }
                                 Screen.Browse, Screen.Favorites, Screen.Library, Screen.Vault -> {
@@ -316,9 +341,19 @@ class MainActivity : ComponentActivity() {
                                 onToggleRepeat = { playerManager.toggleRepeat() },
                                 onSelectQueueTrack = { nextTrk -> handleTrackSelection(nextTrk, queue) },
                                 onOpenEqualizer = { showEqualizerSheet = true },
+                                onAddToPlaylist = { trackToAddToPlaylist = trk },
                                 onDismiss = { isPlayerExpanded = false }
                             )
                         }
+                    }
+
+                    // Add to Playlist Bottom Sheet (Modal for selected track)
+                    if (trackToAddToPlaylist != null) {
+                        AddToPlaylistBottomSheet(
+                            track = trackToAddToPlaylist!!,
+                            repository = repository,
+                            onDismiss = { trackToAddToPlaylist = null }
+                        )
                     }
 
                     // 3D Spatial Audio Settings Modal
@@ -397,77 +432,124 @@ fun FloatingIslandBottomNavigation(
 ) {
     val items = listOf(Screen.Home, Screen.Browse, Screen.Favorites, Screen.Profile, Screen.Search)
 
+    // Outer transparent container
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .background(Color.Transparent)
             .padding(horizontal = 16.dp)
-            .padding(bottom = 16.dp)
-            .clip(RoundedCornerShape(36.dp))
-            .border(
-                1.dp,
-                Color.White.copy(alpha = 0.85f),
-                RoundedCornerShape(36.dp)
-            )
-            .background(Color.White.copy(alpha = 0.75f))
-            .padding(horizontal = 6.dp, vertical = 6.dp)
+            .padding(bottom = 12.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            items.forEach { screen ->
-                val isSelected = when (screen) {
-                    Screen.Home -> currentScreen == Screen.Home
-                    Screen.Browse -> currentScreen == Screen.Browse
-                    Screen.Favorites -> currentScreen == Screen.Favorites || currentScreen == Screen.Library || currentScreen == Screen.Vault
-                    Screen.Profile -> currentScreen == Screen.Profile || currentScreen == Screen.Settings
-                    Screen.Search -> currentScreen == Screen.Search
-                    else -> currentScreen == screen
-                }
-
-                val animatedPadding by animateDpAsState(
-                    targetValue = if (isSelected) 14.dp else 10.dp,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessLow
-                    ),
-                    label = "TabPadding"
+        // Floating Liquid Glass Dock
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(
+                    elevation = 16.dp,
+                    shape = RoundedCornerShape(36.dp),
+                    spotColor = Color(0x33007AFF),
+                    ambientColor = Color(0x1A000000)
                 )
+                .clip(RoundedCornerShape(36.dp))
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.88f),
+                            Color.White.copy(alpha = 0.72f)
+                        )
+                    )
+                )
+                .border(
+                    width = 1.2.dp,
+                    color = Color.White.copy(alpha = 0.95f),
+                    shape = RoundedCornerShape(36.dp)
+                )
+                .padding(horizontal = 6.dp, vertical = 6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceAround,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items.forEach { screen ->
+                    val isSelected = when (screen) {
+                        Screen.Home -> currentScreen == Screen.Home
+                        Screen.Browse -> currentScreen == Screen.Browse
+                        Screen.Favorites -> currentScreen == Screen.Favorites || currentScreen == Screen.Library || currentScreen == Screen.Vault
+                        Screen.Profile -> currentScreen == Screen.Profile || currentScreen == Screen.Settings
+                        Screen.Search -> currentScreen == Screen.Search
+                        else -> currentScreen == screen
+                    }
 
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(if (isSelected) Color(0x1A007AFF) else Color.Transparent)
-                        .border(
-                            1.dp,
-                            if (isSelected) Color(0x33007AFF) else Color.Transparent,
-                            RoundedCornerShape(24.dp)
-                        )
-                        .debouncedClickable(intervalMs = 300L) {
-                            onScreenSelected(screen)
-                        }
-                        .padding(horizontal = animatedPadding, vertical = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = screen.icon,
-                            contentDescription = screen.title,
-                            tint = if (isSelected) Color(0xFF007AFF) else Color(0xFF6B7280),
-                            modifier = Modifier.size(20.dp)
-                        )
-                        if (isSelected) {
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = screen.title,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF007AFF)
+                    // Apple Spring Physics on Pill Padding & Icon Scale
+                    val animatedPadding by animateDpAsState(
+                        targetValue = if (isSelected) 14.dp else 9.dp,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessLow
+                        ),
+                        label = "TabPadding"
+                    )
+
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (isSelected) 1.15f else 1.0f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessLow
+                        ),
+                        label = "IconScale"
+                    )
+
+                    // Navigation Button with Lite Blur & Spring Animation
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(
+                                if (isSelected) {
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            Color(0x26007AFF),
+                                            Color(0x14007AFF)
+                                        )
+                                    )
+                                } else {
+                                    Brush.horizontalGradient(
+                                        listOf(Color.Transparent, Color.Transparent)
+                                    )
+                                }
                             )
+                            .border(
+                                width = 1.dp,
+                                color = if (isSelected) Color(0x33007AFF) else Color.Transparent,
+                                shape = RoundedCornerShape(24.dp)
+                            )
+                            .debouncedClickable(intervalMs = 300L) {
+                                onScreenSelected(screen)
+                            }
+                            .padding(horizontal = animatedPadding, vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = screen.icon,
+                                contentDescription = screen.title,
+                                tint = if (isSelected) Color(0xFF007AFF) else Color(0xFF6B7280),
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .scale(iconScale)
+                            )
+                            if (isSelected) {
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = screen.title,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF007AFF)
+                                )
+                            }
                         }
                     }
                 }

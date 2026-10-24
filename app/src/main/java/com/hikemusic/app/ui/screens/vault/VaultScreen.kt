@@ -1,5 +1,7 @@
 package com.hikemusic.app.ui.screens.vault
 
+import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,26 +31,30 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -64,6 +70,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -73,27 +80,15 @@ import com.hikemusic.app.data.repository.MusicRepository
 import com.hikemusic.app.download.TrackDownloadManager
 import com.hikemusic.app.model.Playlist
 import com.hikemusic.app.model.Track
+import com.hikemusic.app.ui.components.AddSongsToPlaylistSheet
 import com.hikemusic.app.ui.components.CreatePlaylistBottomSheet
 import com.hikemusic.app.ui.components.TrackListItem
-import com.hikemusic.app.ui.theme.EmeraldCanvas
-import com.hikemusic.app.ui.theme.EmeraldCanvasDark
-import com.hikemusic.app.ui.theme.FrostSilver
-import com.hikemusic.app.ui.theme.FrostWhite
-import com.hikemusic.app.ui.theme.LiquidAccentCyan
-import com.hikemusic.app.ui.theme.LiquidAccentGlow
-import com.hikemusic.app.ui.theme.LiquidBorderCrisp
-import com.hikemusic.app.ui.theme.LiquidBorderSubtle
+import com.hikemusic.app.ui.theme.AppleDynamicBlue
 import com.hikemusic.app.ui.theme.LiquidCanvas
-import com.hikemusic.app.ui.theme.LiquidControlIconDark
-import com.hikemusic.app.ui.theme.LiquidControlPlay
-import com.hikemusic.app.ui.theme.LiquidDurationText
-import com.hikemusic.app.ui.theme.LiquidPillBackground
-import com.hikemusic.app.ui.theme.LiquidSurfaceDark
-import com.hikemusic.app.ui.theme.LiquidSurfaceLight
-import com.hikemusic.app.ui.theme.TextPureWhite
 import com.hikemusic.app.util.NetworkMonitor
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VaultScreen(
     repository: MusicRepository,
@@ -104,6 +99,7 @@ fun VaultScreen(
     onTrackSelect: (Track, List<Track>) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val isNetworkOnline by networkMonitor.isOnline.collectAsState(initial = networkMonitor.isCurrentlyOnline())
     val isManualOffline by networkMonitor.isManualOffline.collectAsState()
@@ -114,15 +110,31 @@ fun VaultScreen(
 
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabs = if (isEffectivelyOffline) listOf("Downloaded Vault") else listOf("Downloaded Vault", "Library Playlists")
-    var showClearDialog by remember { mutableStateOf(false) }
     var showCreateSheet by remember { mutableStateOf(false) }
     var isImportModeForSheet by remember { mutableStateOf(false) }
     var selectedPlaylistDetail by remember { mutableStateOf<Playlist?>(null) }
+
+    // Playlist 3-Dot Overflow Menu States
+    var playlistForMenu by remember { mutableStateOf<Playlist?>(null) }
+    var playlistToRename by remember { mutableStateOf<Playlist?>(null) }
+    var renameText by remember { mutableStateOf("") }
+    var playlistToDelete by remember { mutableStateOf<Playlist?>(null) }
+    var playlistToAddSongsTo by remember { mutableStateOf<Playlist?>(null) }
 
     // Batch Download Deletion State
     var isSelectionMode by remember { mutableStateOf(false) }
     val selectedTrackIds = remember { mutableStateListOf<String>() }
     var showBatchDeleteConfirm by remember { mutableStateOf(false) }
+
+    // Android Back Handler: If viewing playlist details or selecting items, back key exits that sub-flow first!
+    BackHandler(enabled = selectedPlaylistDetail != null || isSelectionMode) {
+        if (isSelectionMode) {
+            isSelectionMode = false
+            selectedTrackIds.clear()
+        } else if (selectedPlaylistDetail != null) {
+            selectedPlaylistDetail = null
+        }
+    }
 
     val totalBytes = remember(downloadedTracks) {
         downloadManager.getTotalOfflineBytes()
@@ -140,61 +152,50 @@ fun VaultScreen(
         )
     }
 
+    if (playlistToAddSongsTo != null) {
+        AddSongsToPlaylistSheet(
+            playlist = playlistToAddSongsTo!!,
+            repository = repository,
+            onTrackAdded = { newTrack ->
+                if (selectedPlaylistDetail?.id == playlistToAddSongsTo!!.id) {
+                    selectedPlaylistDetail = selectedPlaylistDetail?.copy(
+                        tracks = selectedPlaylistDetail!!.tracks + newTrack,
+                        trackCount = selectedPlaylistDetail!!.tracks.size + 1
+                    )
+                }
+            },
+            onDismiss = { playlistToAddSongsTo = null }
+        )
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        EmeraldCanvas,
-                        EmeraldCanvasDark,
-                        Color.Black
+                        LiquidCanvas,
+                        Color(0xFFEDF1F7),
+                        Color(0xFFF3F5F9)
                     )
                 )
             )
     ) {
-        // If viewing playlist detail with Hero Header
+        // VIEWING PLAYLIST DETAIL WITH APPLE LIQUID GLASS HERO HEADER
         if (selectedPlaylistDetail != null) {
             val playlist = selectedPlaylistDetail!!
             Column(modifier = Modifier.fillMaxSize()) {
-                // Section 2.C Hero Header (Immersive dynamic artwork fading smoothly into black canvas with 28dp rounded bottom)
+                // Apple Liquid Glass Hero Header
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(260.dp)
-                        .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-                        .background(LiquidSurfaceDark)
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(Color.White.copy(alpha = 0.85f))
+                        .border(1.dp, Color.White.copy(alpha = 0.95f), RoundedCornerShape(28.dp))
+                        .padding(18.dp)
                 ) {
-                    if (playlist.coverUrl.isNotBlank()) {
-                        AsyncImage(
-                            model = playlist.coverUrl,
-                            contentDescription = playlist.title,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
-                        )
-                    }
-
-                    // Fading Gradient Overlay
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color(0x66000000),
-                                        Color(0xCC0A0A0C),
-                                        LiquidCanvas
-                                    )
-                                )
-                            )
-                    )
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
+                    Column {
                         // Top Navigation in Hero Header
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -206,235 +207,295 @@ fun VaultScreen(
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clip(CircleShape)
-                                    .background(LiquidPillBackground)
-                                    .border(1.dp, LiquidBorderSubtle, CircleShape)
+                                    .background(Color(0xFFF3F4F6))
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.ArrowBack,
                                     contentDescription = "Back",
-                                    tint = FrostWhite,
+                                    tint = Color(0xFF111827),
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
 
-                            IconButton(
-                                onClick = {
-                                    scope.launch {
-                                        repository.deleteSavedPlaylist(playlist.id)
-                                        selectedPlaylistDetail = null
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                // Add songs quick button
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(Color(0x14007AFF))
+                                        .border(1.dp, Color(0x33007AFF), RoundedCornerShape(18.dp))
+                                        .clickable { playlistToAddSongsTo = playlist }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Add,
+                                            contentDescription = "Add Songs",
+                                            tint = AppleDynamicBlue,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "Add Songs",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = AppleDynamicBlue
+                                        )
                                     }
-                                },
+                                }
+
+                                Spacer(modifier = Modifier.width(8.dp))
+
+                                // 3-Dot Options Button
+                                IconButton(
+                                    onClick = { playlistForMenu = playlist },
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFF3F4F6))
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.MoreVert,
+                                        contentDescription = "Playlist Options",
+                                        tint = Color(0xFF111827),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // Artwork & Metadata Row
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (playlist.coverUrl.isNotBlank()) {
+                                AsyncImage(
+                                    model = playlist.coverUrl,
+                                    contentDescription = playlist.title,
+                                    modifier = Modifier
+                                        .size(80.dp)
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(Color(0xFFE5E7EB)),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(80.dp)
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(Color(0xFFE5E7EB)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.MusicNote,
+                                        contentDescription = null,
+                                        tint = Color(0xFF9CA3AF),
+                                        modifier = Modifier.size(36.dp)
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.width(14.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = playlist.title,
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color(0xFF111827),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+
+                                Spacer(modifier = Modifier.height(4.dp))
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(Color(0xFFF3F4F6))
+                                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                                    ) {
+                                        Text(
+                                            text = "${playlist.tracks.size} Songs",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFF4B5563)
+                                        )
+                                    }
+
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(Color(0x1A10B981))
+                                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                                    ) {
+                                        Text(
+                                            text = "Lossless",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFF047857)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        // Shuffle and Play Row
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            // Play Pill Button
+                            Box(
                                 modifier = Modifier
-                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(AppleDynamicBlue)
+                                    .clickable(enabled = playlist.tracks.isNotEmpty()) {
+                                        if (playlist.tracks.isNotEmpty()) {
+                                            onTrackSelect(playlist.tracks.first(), playlist.tracks)
+                                        }
+                                    }
+                                    .padding(horizontal = 22.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PlayArrow,
+                                        contentDescription = "Play",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Play",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                }
+                            }
+
+                            // Shuffle Circle Button
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
                                     .clip(CircleShape)
-                                    .background(LiquidPillBackground)
-                                    .border(1.dp, LiquidBorderSubtle, CircleShape)
+                                    .background(Color(0xFFF3F4F6))
+                                    .border(1.dp, Color(0xFFE5E7EB), CircleShape)
+                                    .clickable(enabled = playlist.tracks.isNotEmpty()) {
+                                        if (playlist.tracks.isNotEmpty()) {
+                                            val shuffled = playlist.tracks.shuffled()
+                                            onTrackSelect(shuffled.first(), shuffled)
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.DeleteOutline,
-                                    contentDescription = "Remove",
-                                    tint = FrostSilver,
+                                    imageVector = Icons.Rounded.Shuffle,
+                                    contentDescription = "Shuffle",
+                                    tint = Color(0xFF111827),
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
+                    }
+                }
 
-                        // Title & Metadata Badges
-                        Column {
-                            Text(
-                                text = playlist.title,
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = FrostWhite,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                // Track list inside playlist
+                if (playlist.tracks.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = Icons.Rounded.QueueMusic,
+                                contentDescription = null,
+                                tint = Color(0xFF9CA3AF),
+                                modifier = Modifier.size(54.dp)
                             )
-
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Text(
+                                text = "Empty Playlist",
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF111827)
+                            )
                             Spacer(modifier = Modifier.height(6.dp))
-
-                            // Metadata Badges (Track count, release year, format chip)
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            Text(
+                                text = "Add tracks to start building this collection.",
+                                fontSize = 13.sp,
+                                color = Color(0xFF6B7280),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(20.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(AppleDynamicBlue)
+                                    .clickable { playlistToAddSongsTo = playlist }
+                                    .padding(horizontal = 20.dp, vertical = 10.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(LiquidPillBackground)
-                                        .border(1.dp, LiquidBorderSubtle, RoundedCornerShape(8.dp))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                                ) {
-                                    Text(
-                                        text = "${playlist.tracks.size} Songs",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = FrostSilver
-                                    )
-                                }
-
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(LiquidPillBackground)
-                                        .border(1.dp, LiquidBorderSubtle, RoundedCornerShape(8.dp))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                                ) {
-                                    Text(
-                                        text = "2026 Master",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = FrostSilver
-                                    )
-                                }
-
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(LiquidPillBackground)
-                                        .border(1.dp, LiquidBorderSubtle, RoundedCornerShape(8.dp))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                                ) {
-                                    Text(
-                                        text = "Lossless",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = LiquidAccentCyan
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(14.dp))
-
-                            // Shuffle and Play Action Row (Matching reference Image 5)
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                // Shuffle Circle Button
-                                Box(
-                                    modifier = Modifier
-                                        .size(46.dp)
-                                        .clip(CircleShape)
-                                        .background(LiquidPillBackground)
-                                        .border(1.dp, LiquidBorderCrisp, CircleShape)
-                                        .clickable {
-                                            if (playlist.tracks.isNotEmpty()) {
-                                                val shuffled = playlist.tracks.shuffled()
-                                                onTrackSelect(shuffled.first(), shuffled)
-                                            }
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Shuffle,
-                                        contentDescription = "Shuffle",
-                                        tint = FrostWhite,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-
-                                // Play Pill Button (Light Solid Capsule)
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(24.dp))
-                                        .background(LiquidControlPlay)
-                                        .clickable {
-                                            if (playlist.tracks.isNotEmpty()) {
-                                                onTrackSelect(playlist.tracks.first(), playlist.tracks)
-                                            }
-                                        }
-                                        .padding(horizontal = 24.dp, vertical = 12.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.PlayArrow,
-                                            contentDescription = "Play",
-                                            tint = LiquidControlIconDark,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = "Play",
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = LiquidControlIconDark
-                                        )
-                                    }
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(14.dp))
-
-                            // Custom order & track count filter row (Matching reference Image 5)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .background(LiquidPillBackground)
-                                        .border(1.dp, LiquidBorderSubtle, RoundedCornerShape(20.dp))
-                                        .padding(horizontal = 14.dp, vertical = 6.dp)
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            text = "Custom order",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = FrostWhite
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Rounded.Sort,
-                                            contentDescription = null,
-                                            tint = FrostWhite,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                    }
-                                }
-
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "${playlist.tracks.size} tracks",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = LiquidDurationText
+                                    Icon(
+                                        imageVector = Icons.Rounded.Add,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Icon(
-                                        imageVector = Icons.Rounded.Lock,
-                                        contentDescription = null,
-                                        tint = LiquidDurationText,
-                                        modifier = Modifier.size(14.dp)
+                                    Text(
+                                        text = "Add Songs Now",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
                                     )
                                 }
                             }
                         }
                     }
-                }
-
-                // Song / Item Rows (Index number, 48dp artwork with 12dp radius, bold title, secondary grey artist, MoreVert)
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                ) {
-                    itemsIndexed(playlist.tracks) { index, track ->
-                        TrackListItem(
-                            track = track,
-                            index = index + 1,
-                            isCurrentTrack = currentTrack?.id == track.id,
-                            isPlaying = isPlaying,
-                            onTrackClick = { onTrackSelect(track, playlist.tracks) },
-                            onOptionsClick = {}
-                        )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        itemsIndexed(playlist.tracks) { index, track ->
+                            TrackListItem(
+                                track = track,
+                                index = index + 1,
+                                isCurrentTrack = currentTrack?.id == track.id,
+                                isPlaying = isPlaying,
+                                onTrackClick = { onTrackSelect(track, playlist.tracks) },
+                                onOptionsClick = {
+                                    // Remove track option
+                                    scope.launch {
+                                        repository.removeTrackFromPlaylist(playlist.id, track.id)
+                                        val updatedTracks = playlist.tracks.filter { it.id != track.id }
+                                        selectedPlaylistDetail = playlist.copy(
+                                            tracks = updatedTracks,
+                                            trackCount = updatedTracks.size
+                                        )
+                                    }
+                                }
+                            )
+                        }
                     }
                 }
             }
         } else {
-            // Main Library & Vault Tabs View (Matching reference Image 3)
+            // MAIN LIBRARY & VAULT TABS VIEW
             val totalTracksCount = savedPlaylists.sumOf { it.tracks.size }
             Row(
                 modifier = Modifier
@@ -445,17 +506,17 @@ fun VaultScreen(
             ) {
                 Column {
                     Text(
-                        text = "Playlist",
-                        fontSize = 30.sp,
+                        text = "Your Library",
+                        fontSize = 28.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = TextPureWhite
+                        color = Color(0xFF111827)
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "${savedPlaylists.size} Playlists • $totalTracksCount Tracks",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
-                        color = LiquidDurationText
+                        color = Color(0xFF6B7280)
                     )
                 }
 
@@ -471,13 +532,13 @@ fun VaultScreen(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background(LiquidPillBackground)
-                            .border(1.dp, LiquidBorderCrisp, CircleShape)
+                            .background(Color.White.copy(alpha = 0.85f))
+                            .border(1.dp, Color.White.copy(alpha = 0.95f), CircleShape)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Add,
                             contentDescription = "Add Playlist",
-                            tint = FrostWhite,
+                            tint = AppleDynamicBlue,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -490,53 +551,28 @@ fun VaultScreen(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background(LiquidPillBackground)
-                            .border(1.dp, LiquidBorderCrisp, CircleShape)
+                            .background(Color.White.copy(alpha = 0.85f))
+                            .border(1.dp, Color.White.copy(alpha = 0.95f), CircleShape)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Link,
                             contentDescription = "Import YouTube Playlist",
-                            tint = LiquidAccentCyan,
+                            tint = Color(0xFF10B981),
                             modifier = Modifier.size(20.dp)
                         )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(LiquidPillBackground)
-                            .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(20.dp))
-                            .clickable { /* Sort toggle */ }
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.Sort,
-                                contentDescription = "Sort",
-                                tint = FrostWhite,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Sort",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = FrostWhite
-                            )
-                        }
                     }
                 }
             }
 
-            // Section 1.A: Offline Mode Indicator Banner
+            // Offline Mode Indicator Banner
             AnimatedVisibility(visible = isEffectivelyOffline) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 18.dp, vertical = 6.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0x2EFA8C16))
-                        .border(1.dp, Color(0x66FA8C16), RoundedCornerShape(16.dp))
+                        .background(Color(0xFFFEF3C7))
+                        .border(1.dp, Color(0xFFFDE68A), RoundedCornerShape(16.dp))
                         .padding(horizontal = 16.dp, vertical = 10.dp)
                 ) {
                     Row(
@@ -551,13 +587,13 @@ fun VaultScreen(
                             Icon(
                                 imageVector = Icons.Rounded.CloudOff,
                                 contentDescription = null,
-                                tint = Color(0xFFFFA726),
+                                tint = Color(0xFFD97706),
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
                                 text = "Offline Mode • Showing Downloaded Vault",
-                                color = FrostWhite,
+                                color = Color(0xFF92400E),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -566,37 +602,43 @@ fun VaultScreen(
                 }
             }
 
-            // Tab Row
-            TabRow(
-                selectedTabIndex = selectedTab,
-                containerColor = Color.Transparent,
-                contentColor = FrostWhite,
-                indicator = { tabPositions ->
-                    TabRowDefaults.Indicator(
-                        modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                        color = LiquidAccentCyan,
-                        height = 2.dp
-                    )
-                },
-                divider = {}
+            // Tab Row (Apple Liquid Glass Segmented Pill)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 6.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Color.White.copy(alpha = 0.75f))
+                    .border(1.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(22.dp))
+                    .padding(4.dp)
             ) {
-                tabs.forEachIndexed { index, title ->
-                    Tab(
-                        selected = selectedTab == index,
-                        onClick = {
-                            selectedTab = index
-                            isSelectionMode = false
-                            selectedTrackIds.clear()
-                        },
-                        text = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    tabs.forEachIndexed { index, title ->
+                        val isSelected = selectedTab == index
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(if (isSelected) AppleDynamicBlue else Color.Transparent)
+                                .clickable {
+                                    selectedTab = index
+                                    isSelectionMode = false
+                                    selectedTrackIds.clear()
+                                }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Text(
                                 text = title,
-                                fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal,
-                                color = if (selectedTab == index) FrostWhite else LiquidDurationText,
-                                fontSize = 13.sp
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) Color.White else Color(0xFF6B7280),
+                                fontSize = 12.sp
                             )
                         }
-                    )
+                    }
                 }
             }
 
@@ -615,7 +657,7 @@ fun VaultScreen(
                             Icon(
                                 imageVector = Icons.Rounded.DownloadDone,
                                 contentDescription = null,
-                                tint = Color(0x33FFFFFF),
+                                tint = Color(0xFF9CA3AF),
                                 modifier = Modifier.size(54.dp)
                             )
                             Spacer(modifier = Modifier.height(14.dp))
@@ -623,13 +665,13 @@ fun VaultScreen(
                                 text = "Zero Offline Tracks",
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = TextPureWhite
+                                color = Color(0xFF111827)
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = "Click the download icon on any song to save it for high-fidelity offline listening.",
                                 fontSize = 13.sp,
-                                color = LiquidDurationText,
+                                color = Color(0xFF6B7280),
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
                             )
                         }
@@ -657,7 +699,7 @@ fun VaultScreen(
                                 ) {
                                     Text(
                                         text = if (selectedTrackIds.size == downloadedTracks.size) "Deselect All" else "Select All",
-                                        color = LiquidAccentCyan,
+                                        color = AppleDynamicBlue,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -665,7 +707,7 @@ fun VaultScreen(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = "${selectedTrackIds.size} Selected",
-                                    color = FrostWhite,
+                                    color = Color(0xFF111827),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -676,8 +718,8 @@ fun VaultScreen(
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(16.dp))
-                                            .background(Color(0x33FF5252))
-                                            .border(1.dp, Color(0x88FF5252), RoundedCornerShape(16.dp))
+                                            .background(Color(0xFFFFE4E6))
+                                            .border(1.dp, Color(0xFFFDA4AF), RoundedCornerShape(16.dp))
                                             .clickable { showBatchDeleteConfirm = true }
                                             .padding(horizontal = 12.dp, vertical = 6.dp)
                                     ) {
@@ -685,13 +727,13 @@ fun VaultScreen(
                                             Icon(
                                                 imageVector = Icons.Rounded.DeleteOutline,
                                                 contentDescription = "Delete",
-                                                tint = Color(0xFFFF5252),
+                                                tint = Color(0xFFE11D48),
                                                 modifier = Modifier.size(15.dp)
                                             )
                                             Spacer(modifier = Modifier.width(4.dp))
                                             Text(
                                                 text = "Delete (${selectedTrackIds.size})",
-                                                color = Color(0xFFFF5252),
+                                                color = Color(0xFFE11D48),
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold
                                             )
@@ -708,7 +750,7 @@ fun VaultScreen(
                                 ) {
                                     Text(
                                         text = "Cancel",
-                                        color = LiquidDurationText,
+                                        color = Color(0xFF6B7280),
                                         fontSize = 13.sp
                                     )
                                 }
@@ -718,20 +760,20 @@ fun VaultScreen(
                                 text = "${downloadedTracks.size} Tracks • $totalMegabytes",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = LiquidDurationText
+                                color = Color(0xFF6B7280)
                             )
 
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(LiquidPillBackground)
-                                    .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(16.dp))
+                                    .background(Color.White.copy(alpha = 0.8f))
+                                    .border(1.dp, Color(0xFFE5E7EB), RoundedCornerShape(16.dp))
                                     .clickable { isSelectionMode = true }
                                     .padding(horizontal = 14.dp, vertical = 6.dp)
                             ) {
                                 Text(
                                     text = "Select",
-                                    color = FrostWhite,
+                                    color = Color(0xFF111827),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -741,7 +783,8 @@ fun VaultScreen(
 
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         itemsIndexed(downloadedTracks) { index, track ->
                             val isSelected = selectedTrackIds.contains(track.id)
@@ -781,7 +824,7 @@ fun VaultScreen(
                             Icon(
                                 imageVector = Icons.Rounded.QueueMusic,
                                 contentDescription = null,
-                                tint = Color(0x33FFFFFF),
+                                tint = Color(0xFF9CA3AF),
                                 modifier = Modifier.size(54.dp)
                             )
                             Spacer(modifier = Modifier.height(14.dp))
@@ -789,29 +832,28 @@ fun VaultScreen(
                                 text = "No Library Playlists",
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = TextPureWhite
+                                color = Color(0xFF111827)
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = "Create a custom playlist or paste YouTube playlist URLs to sync your music collection.",
                                 fontSize = 13.sp,
-                                color = LiquidDurationText,
+                                color = Color(0xFF6B7280),
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(20.dp))
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(20.dp))
-                                    .background(LiquidAccentGlow)
-                                    .border(1.dp, LiquidAccentCyan.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
+                                    .background(AppleDynamicBlue)
                                     .clickable { showCreateSheet = true }
-                                    .padding(horizontal = 18.dp, vertical = 10.dp)
+                                    .padding(horizontal = 20.dp, vertical = 10.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
                                         imageVector = Icons.Rounded.Add,
                                         contentDescription = null,
-                                        tint = FrostWhite,
+                                        tint = Color.White,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -819,7 +861,7 @@ fun VaultScreen(
                                         text = "Add / Import Playlist",
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = FrostWhite
+                                        color = Color.White
                                     )
                                 }
                             }
@@ -828,63 +870,75 @@ fun VaultScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         items(savedPlaylists) { pl ->
+                            // Apple Liquid Glass Playlist Card
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .background(LiquidSurfaceDark)
-                                    .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(18.dp))
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(Color.White.copy(alpha = 0.85f))
+                                    .border(1.dp, Color.White.copy(alpha = 0.95f), RoundedCornerShape(20.dp))
                                     .clickable { selectedPlaylistDetail = pl }
                                     .padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                AsyncImage(
-                                    model = pl.coverUrl,
-                                    contentDescription = pl.title,
-                                    modifier = Modifier
-                                        .size(56.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(LiquidSurfaceLight),
-                                    contentScale = ContentScale.Crop
-                                )
-                                Spacer(modifier = Modifier.width(14.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            text = pl.title,
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = FrostWhite,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
+                                if (pl.coverUrl.isNotBlank()) {
+                                    AsyncImage(
+                                        model = pl.coverUrl,
+                                        contentDescription = pl.title,
+                                        modifier = Modifier
+                                            .size(54.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(Color(0xFFE5E7EB)),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(54.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(Color(0xFFE5E7EB)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.PushPin,
-                                            contentDescription = "Pinned",
-                                            tint = FrostSilver.copy(alpha = 0.7f),
-                                            modifier = Modifier.size(13.dp)
+                                            imageVector = Icons.Rounded.MusicNote,
+                                            contentDescription = null,
+                                            tint = Color(0xFF9CA3AF),
+                                            modifier = Modifier.size(24.dp)
                                         )
                                     }
+                                }
+
+                                Spacer(modifier = Modifier.width(14.dp))
+
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = pl.title,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF111827),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                     Spacer(modifier = Modifier.height(3.dp))
                                     Text(
                                         text = "${pl.trackCount} tracks • Synced Vault",
                                         fontSize = 12.sp,
-                                        color = LiquidDurationText
+                                        color = Color(0xFF6B7280)
                                     )
                                 }
 
                                 Spacer(modifier = Modifier.width(8.dp))
 
-                                // Direct Quick-Play Circle Button (Matching reference Image 3)
+                                // Direct Quick-Play Circle Button
                                 Box(
                                     modifier = Modifier
                                         .size(38.dp)
                                         .clip(CircleShape)
-                                        .background(Color(0x33FFFFFF))
+                                        .background(Color(0x14007AFF))
                                         .clickable {
                                             if (pl.tracks.isNotEmpty()) {
                                                 onTrackSelect(pl.tracks.first(), pl.tracks)
@@ -895,26 +949,26 @@ fun VaultScreen(
                                     Icon(
                                         imageVector = Icons.Rounded.PlayArrow,
                                         contentDescription = "Play Playlist",
-                                        tint = FrostWhite,
+                                        tint = AppleDynamicBlue,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
 
                                 Spacer(modifier = Modifier.width(4.dp))
 
+                                // 3-Dot Overflow Menu Button
                                 IconButton(
-                                    onClick = { selectedPlaylistDetail = pl },
+                                    onClick = { playlistForMenu = pl },
                                     modifier = Modifier.size(36.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.MoreVert,
-                                        contentDescription = "More",
-                                        tint = LiquidDurationText,
+                                        contentDescription = "More Options",
+                                        tint = Color(0xFF6B7280),
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
                             }
-                            Spacer(modifier = Modifier.height(10.dp))
                         }
                     }
                 }
@@ -922,15 +976,388 @@ fun VaultScreen(
         }
     }
 
+    // PLAYLIST 3-DOT ACTION BOTTOM SHEET (Apple Liquid Glass)
+    if (playlistForMenu != null) {
+        val targetPlaylist = playlistForMenu!!
+        val optionsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+        ModalBottomSheet(
+            onDismissRequest = { playlistForMenu = null },
+            sheetState = optionsSheetState,
+            containerColor = Color.White.copy(alpha = 0.98f),
+            scrimColor = Color(0x66000000),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 22.dp, vertical = 8.dp)
+                    .padding(bottom = 32.dp)
+            ) {
+                // Header preview
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (targetPlaylist.coverUrl.isNotBlank()) {
+                        AsyncImage(
+                            model = targetPlaylist.coverUrl,
+                            contentDescription = targetPlaylist.title,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(12.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFFE5E7EB)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.MusicNote,
+                                contentDescription = null,
+                                tint = Color(0xFF9CA3AF),
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = targetPlaylist.title,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF111827),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "${targetPlaylist.tracks.size} tracks",
+                            fontSize = 12.sp,
+                            color = Color(0xFF6B7280)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(18.dp))
+
+                // Action 1: Add Songs
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable {
+                            playlistToAddSongsTo = targetPlaylist
+                            playlistForMenu = null
+                        }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(Color(0x14007AFF)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = null,
+                            tint = AppleDynamicBlue,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column {
+                        Text(
+                            text = "Add Songs",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF111827)
+                        )
+                        Text(
+                            text = "Search and add tracks to this playlist",
+                            fontSize = 11.sp,
+                            color = Color(0xFF6B7280)
+                        )
+                    }
+                }
+
+                // Action 2: Edit / Rename Playlist
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable {
+                            playlistToRename = targetPlaylist
+                            renameText = targetPlaylist.title
+                            playlistForMenu = null
+                        }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFF3F4F6)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = null,
+                            tint = Color(0xFF111827),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column {
+                        Text(
+                            text = "Edit Playlist Name",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF111827)
+                        )
+                        Text(
+                            text = "Rename this personal playlist",
+                            fontSize = 11.sp,
+                            color = Color(0xFF6B7280)
+                        )
+                    }
+                }
+
+                // Action 3: Share Playlist
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable {
+                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, "Listen to playlist: ${targetPlaylist.title}")
+                                val previewTracks = targetPlaylist.tracks.take(5).joinToString("\n") { "• ${it.title} - ${it.artist}" }
+                                putExtra(Intent.EXTRA_TEXT, "Check out my playlist \"${targetPlaylist.title}\" (${targetPlaylist.tracks.size} tracks) on HikeMusic!\n\n$previewTracks\n\nDownloaded via HikeMusic.")
+                            }
+                            context.startActivity(Intent.createChooser(sendIntent, "Share Playlist"))
+                            playlistForMenu = null
+                        }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFF3F4F6)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Share,
+                            contentDescription = null,
+                            tint = Color(0xFF111827),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column {
+                        Text(
+                            text = "Share Playlist",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF111827)
+                        )
+                        Text(
+                            text = "Send tracklist recommendation to friends",
+                            fontSize = 11.sp,
+                            color = Color(0xFF6B7280)
+                        )
+                    }
+                }
+
+                // Action 4: Delete Playlist
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable {
+                            playlistToDelete = targetPlaylist
+                            playlistForMenu = null
+                        }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFFFE4E6)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteOutline,
+                            contentDescription = null,
+                            tint = Color(0xFFE11D48),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column {
+                        Text(
+                            text = "Delete Playlist",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFE11D48)
+                        )
+                        Text(
+                            text = "Permanently remove from your library",
+                            fontSize = 11.sp,
+                            color = Color(0xFF9CA3AF)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // RENAME PLAYLIST DIALOG
+    if (playlistToRename != null) {
+        val target = playlistToRename!!
+        AlertDialog(
+            onDismissRequest = { playlistToRename = null },
+            containerColor = Color.White,
+            shape = RoundedCornerShape(24.dp),
+            title = {
+                Text(
+                    text = "Rename Playlist",
+                    color = Color(0xFF111827),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp
+                )
+            },
+            text = {
+                Column {
+                    Text(
+                        text = "Enter a new name for '${target.title}'",
+                        color = Color(0xFF6B7280),
+                        fontSize = 13.sp
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = renameText,
+                        onValueChange = { renameText = it },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = AppleDynamicBlue,
+                            unfocusedBorderColor = Color(0xFFD1D5DB)
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val newTitle = renameText.trim()
+                        if (newTitle.isNotBlank()) {
+                            scope.launch {
+                                repository.updatePlaylistTitle(target.id, newTitle)
+                                if (selectedPlaylistDetail?.id == target.id) {
+                                    selectedPlaylistDetail = selectedPlaylistDetail?.copy(title = newTitle)
+                                }
+                            }
+                            playlistToRename = null
+                        }
+                    }
+                ) {
+                    Text(
+                        text = "Save",
+                        color = AppleDynamicBlue,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { playlistToRename = null }) {
+                    Text(
+                        text = "Cancel",
+                        color = Color(0xFF6B7280),
+                        fontSize = 14.sp
+                    )
+                }
+            }
+        )
+    }
+
+    // DELETE PLAYLIST CONFIRMATION DIALOG
+    if (playlistToDelete != null) {
+        val target = playlistToDelete!!
+        AlertDialog(
+            onDismissRequest = { playlistToDelete = null },
+            containerColor = Color.White,
+            shape = RoundedCornerShape(24.dp),
+            title = {
+                Text(
+                    text = "Delete Playlist?",
+                    color = Color(0xFF111827),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp
+                )
+            },
+            text = {
+                Text(
+                    text = "Are you sure you want to delete \"${target.title}\"? This action cannot be undone.",
+                    color = Color(0xFF6B7280),
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        scope.launch {
+                            repository.deleteSavedPlaylist(target.id)
+                            if (selectedPlaylistDetail?.id == target.id) {
+                                selectedPlaylistDetail = null
+                            }
+                        }
+                        playlistToDelete = null
+                    }
+                ) {
+                    Text(
+                        text = "Delete",
+                        color = Color(0xFFE11D48),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { playlistToDelete = null }) {
+                    Text(
+                        text = "Cancel",
+                        color = Color(0xFF6B7280),
+                        fontSize = 14.sp
+                    )
+                }
+            }
+        )
+    }
+
+    // BATCH DOWNLOADS DELETE CONFIRMATION DIALOG
     if (showBatchDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showBatchDeleteConfirm = false },
-            containerColor = Color(0xFF14211A),
+            containerColor = Color.White,
             shape = RoundedCornerShape(24.dp),
             title = {
                 Text(
                     text = "Delete ${selectedTrackIds.size} Download(s)?",
-                    color = TextPureWhite,
+                    color = Color(0xFF111827),
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp
                 )
@@ -938,7 +1365,7 @@ fun VaultScreen(
             text = {
                 Text(
                     text = "These tracks will be deleted from your offline vault storage. You can re-download them anytime online.",
-                    color = LiquidDurationText,
+                    color = Color(0xFF6B7280),
                     fontSize = 13.sp
                 )
             },
@@ -958,7 +1385,7 @@ fun VaultScreen(
                 ) {
                     Text(
                         text = "Delete",
-                        color = Color(0xFFFF5252),
+                        color = Color(0xFFE11D48),
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
                     )
@@ -968,7 +1395,7 @@ fun VaultScreen(
                 TextButton(onClick = { showBatchDeleteConfirm = false }) {
                     Text(
                         text = "Cancel",
-                        color = FrostWhite,
+                        color = Color(0xFF6B7280),
                         fontSize = 14.sp
                     )
                 }

@@ -1,5 +1,7 @@
 package com.hikemusic.app.ui.screens.home
 
+import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,6 +35,7 @@ import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Search
@@ -111,6 +114,7 @@ fun HomeScreen(
     onTrackSelect: (Track, List<Track>) -> Unit,
     onOpenAccount: () -> Unit,
     onOpenSpatialSheet: () -> Unit,
+    onAddToPlaylist: ((Track) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
@@ -181,6 +185,19 @@ fun HomeScreen(
 
     var selectedAlbumDetail by remember { mutableStateOf<Playlist?>(null) }
 
+    // Android Back Handler: Clears search or collapses album detail when back is pressed
+    BackHandler(enabled = selectedAlbumDetail != null || hasPerformedSearch || isSearchFocused) {
+        if (selectedAlbumDetail != null) {
+            selectedAlbumDetail = null
+        } else if (hasPerformedSearch || isSearchFocused) {
+            hasPerformedSearch = false
+            searchResults = emptyList()
+            searchQuery = ""
+            isSearchFocused = false
+            focusManager.clearFocus()
+        }
+    }
+
     if (selectedAlbumDetail != null) {
         AlbumDetailView(
             playlist = selectedAlbumDetail!!,
@@ -197,52 +214,127 @@ fun HomeScreen(
             .fillMaxSize()
             .background(LiquidCanvas)
     ) {
-        // Screen 1 Header: Dynamic Personalized Greeting + Circular Glass Notification Button
+        // Apple Liquid Glass Profile Island & Action Row
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 14.dp),
+                .padding(horizontal = 18.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
-                UserAvatarHeader(
-                    userProfile = userSession.userProfile,
-                    onClick = onOpenAccount
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                val greetingSubtext = if (userSession.isLoggedIn) "Ready to explore music" else "Sign in or browse as guest"
-                Text(
-                    text = greetingSubtext,
-                    fontSize = 12.sp,
-                    color = FrostSilver
-                )
-            }
+            UserAvatarHeader(
+                userProfile = userSession.userProfile,
+                isGuest = !userSession.isLoggedIn,
+                onClick = onOpenAccount
+            )
 
-            // Circular Glass Action Button
-            IconButton(
-                onClick = onOpenAccount,
+            // Right Action Pill
+            Box(
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(LiquidPillBackground)
-                    .border(1.dp, LiquidBorderCrisp, CircleShape)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Color.White.copy(alpha = 0.85f))
+                    .border(1.dp, Color.White.copy(alpha = 0.95f), RoundedCornerShape(22.dp))
+                    .clickable(onClick = onOpenAccount)
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
             ) {
-                if (userSession.isLoggedIn && !userSession.avatarUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = userSession.avatarUrl,
-                        contentDescription = userSession.displayName,
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape),
-                        contentScale = ContentScale.Crop
-                    )
+                if (!userSession.isLoggedIn) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Person,
+                            contentDescription = "Sign In",
+                            tint = AppleDynamicBlue,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Sign In",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AppleDynamicBlue
+                        )
+                    }
                 } else {
-                    Icon(
-                        imageVector = Icons.Rounded.AccountCircle,
-                        contentDescription = "Account & Settings",
-                        tint = LiquidAccentCyan,
-                        modifier = Modifier.size(26.dp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF10B981))
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Hike Cloud",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF111827)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Apple Liquid Glass Hero Discovery Banner (High-end Typography matching first banner)
+        if (!hasPerformedSearch && !isSearchFocused) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 4.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.92f),
+                                Color.White.copy(alpha = 0.80f)
+                            )
+                        )
+                    )
+                    .border(
+                        1.dp,
+                        Color.White.copy(alpha = 0.98f),
+                        RoundedCornerShape(24.dp)
+                    )
+                    .padding(18.dp)
+            ) {
+                Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0x1F007AFF))
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = "LOSSLESS SPATIAL AUDIO",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 1.1.sp,
+                                color = AppleDynamicBlue
+                            )
+                        }
+                        Text(
+                            text = "• 320kbps Streams",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color(0xFF6B7280)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Feel The Music In Motion",
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF111827),
+                        letterSpacing = (-0.5).sp
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "High-fidelity unthrottled playback, offline vault storage, and dynamic hardware equalizer.",
+                        fontSize = 12.sp,
+                        color = Color(0xFF6B7280),
+                        lineHeight = 17.sp
                     )
                 }
             }
@@ -515,7 +607,8 @@ fun HomeScreen(
                                     // Direct 1-to-1 dispatch using unique immutable videoId
                                     onTrackSelect(track, listOf(track)) 
                                 },
-                                onDownloadClick = { downloadManager.startDownload(track) }
+                                onDownloadClick = { downloadManager.startDownload(track) },
+                                onOptionsClick = if (onAddToPlaylist != null) { { onAddToPlaylist(track) } } else null
                             )
                         }
                     }
