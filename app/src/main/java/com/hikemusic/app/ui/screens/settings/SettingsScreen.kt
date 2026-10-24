@@ -1,5 +1,7 @@
 package com.hikemusic.app.ui.screens.settings
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,6 +40,7 @@ import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.SurroundSound
@@ -82,6 +85,7 @@ import com.hikemusic.app.model.SpatialPreset
 import com.hikemusic.app.model.UserSession
 import com.hikemusic.app.ui.components.AccountProfileBottomSheet
 import com.hikemusic.app.ui.components.AudioQualityBottomSheet
+import com.hikemusic.app.ui.components.AvatarCropDialog
 import com.hikemusic.app.ui.components.DeveloperCreditsSection
 import com.hikemusic.app.ui.components.EnhancedAboutSection
 import com.hikemusic.app.ui.components.EqualizerSheet
@@ -132,6 +136,44 @@ fun SettingsScreen(
     var showClearConfirmDialog by remember { mutableStateOf(false) }
     var showAuthDialog by remember { mutableStateOf(false) }
     var authDialogTab by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var showCropDialog by remember { mutableStateOf(false) }
+    var cropTargetUri by remember { mutableStateOf<android.net.Uri?>(null) }
+
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            cropTargetUri = uri
+            showCropDialog = true
+        }
+    }
+
+    if (showCropDialog && cropTargetUri != null) {
+        AvatarCropDialog(
+            imageUri = cropTargetUri!!,
+            onDismiss = { showCropDialog = false },
+            onCropCompleted = { croppedPath ->
+                showCropDialog = false
+                scope.launch {
+                    val currentUid = userSession.userId.toLongOrNull()
+                    if (currentUid != null) {
+                        try {
+                            com.hikemusic.app.data.tidb.TiDBManager.getInstance().updateUserProfile(
+                                userId = currentUid,
+                                fullName = userSession.displayName,
+                                phoneNumber = null,
+                                profilePicUrl = croppedPath
+                            )
+                        } catch (t: Throwable) {
+                            android.util.Log.w("SettingsScreen", "Failed to sync DP to TiDB: ${t.message}")
+                        }
+                    }
+                    authRepository.updateAvatarUrl(croppedPath)
+                    android.widget.Toast.makeText(context, "Avatar DP updated & synced with Hike Cloud!", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        )
+    }
 
     val isManualOffline by networkMonitor.isManualOffline.collectAsState()
 
@@ -187,30 +229,52 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (userSession.isLoggedIn && !userSession.avatarUrl.isNullOrBlank()) {
-                            AsyncImage(
-                                model = userSession.avatarUrl,
-                                contentDescription = userSession.displayName,
-                                modifier = Modifier
-                                    .size(64.dp)
-                                    .clip(CircleShape)
-                                    .border(1.5.dp, Color.White.copy(alpha = 0.2f), CircleShape),
-                                contentScale = ContentScale.Crop
-                            )
-                        } else {
+                        Box(
+                            modifier = Modifier.clickable { galleryLauncher.launch("image/*") }
+                        ) {
+                            if (userSession.isLoggedIn && !userSession.avatarUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = userSession.avatarUrl,
+                                    contentDescription = userSession.displayName,
+                                    modifier = Modifier
+                                        .size(64.dp)
+                                        .clip(CircleShape)
+                                        .border(2.dp, com.hikemusic.app.ui.theme.AppleDynamicBlue, CircleShape),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(64.dp)
+                                        .clip(CircleShape)
+                                        .background(if (userSession.isLoggedIn) com.hikemusic.app.ui.theme.AppleDynamicBlue.copy(alpha = 0.15f) else LiquidAccentGlow)
+                                        .border(1.dp, LiquidBorderCrisp, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AccountCircle,
+                                        contentDescription = if (userSession.isLoggedIn) userSession.displayName else "Guest",
+                                        tint = if (userSession.isLoggedIn) com.hikemusic.app.ui.theme.AppleDynamicBlue else LiquidAccentCyan,
+                                        modifier = Modifier.size(42.dp)
+                                    )
+                                }
+                            }
+
+                            // Camera badge for one-tap photo crop
                             Box(
                                 modifier = Modifier
-                                    .size(64.dp)
+                                    .size(22.dp)
+                                    .align(Alignment.BottomEnd)
                                     .clip(CircleShape)
-                                    .background(if (userSession.isLoggedIn) com.hikemusic.app.ui.theme.AppleDynamicBlue.copy(alpha = 0.15f) else LiquidAccentGlow)
-                                    .border(1.dp, LiquidBorderCrisp, CircleShape),
+                                    .background(com.hikemusic.app.ui.theme.AppleDynamicBlue)
+                                    .border(1.5.dp, Color.White, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.AccountCircle,
-                                    contentDescription = if (userSession.isLoggedIn) userSession.displayName else "Guest",
-                                    tint = if (userSession.isLoggedIn) com.hikemusic.app.ui.theme.AppleDynamicBlue else LiquidAccentCyan,
-                                    modifier = Modifier.size(42.dp)
+                                    imageVector = Icons.Rounded.PhotoCamera,
+                                    contentDescription = "Change DP",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(12.dp)
                                 )
                             }
                         }

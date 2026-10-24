@@ -594,6 +594,8 @@ fun EditProfileDialog(
     var phone by remember { mutableStateOf(user.phoneNumber ?: "") }
     var avatarUrl by remember { mutableStateOf(user.profilePictureUrl ?: "") }
     var isSaving by remember { mutableStateOf(false) }
+    var cropTargetUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var showCropDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val tiDBManager = remember { TiDBManager.getInstance() }
 
@@ -601,9 +603,20 @@ fun EditProfileDialog(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null) {
-            val localPath = saveAvatarToInternalStorage(context, uri)
-            avatarUrl = localPath
+            cropTargetUri = uri
+            showCropDialog = true
         }
+    }
+
+    if (showCropDialog && cropTargetUri != null) {
+        AvatarCropDialog(
+            imageUri = cropTargetUri!!,
+            onDismiss = { showCropDialog = false },
+            onCropCompleted = { croppedPath ->
+                avatarUrl = croppedPath
+                showCropDialog = false
+            }
+        )
     }
 
     androidx.compose.material3.AlertDialog(
@@ -782,6 +795,8 @@ fun HikeAccountAuthDialog(
     var avatarUrl by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(false) }
+    var cropTargetUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var showCropDialog by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
     val tiDBManager = remember { TiDBManager.getInstance() }
@@ -790,9 +805,20 @@ fun HikeAccountAuthDialog(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null) {
-            val localPath = saveAvatarToInternalStorage(context, uri)
-            avatarUrl = localPath
+            cropTargetUri = uri
+            showCropDialog = true
         }
+    }
+
+    if (showCropDialog && cropTargetUri != null) {
+        AvatarCropDialog(
+            imageUri = cropTargetUri!!,
+            onDismiss = { showCropDialog = false },
+            onCropCompleted = { croppedPath ->
+                avatarUrl = croppedPath
+                showCropDialog = false
+            }
+        )
     }
 
     androidx.compose.material3.AlertDialog(

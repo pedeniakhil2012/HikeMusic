@@ -117,6 +117,19 @@ class AuthRepository(context: Context) {
         }
     }
 
+    suspend fun updateAvatarUrl(newAvatarUrl: String): Result<UserSession> = withContext(Dispatchers.IO) {
+        try {
+            val current = _session.value
+            val updated = current.copy(
+                avatarUrl = newAvatarUrl.ifBlank { null }
+            )
+            persistSession(updated)
+            Result.success(updated)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun logout(): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             prefs.edit().remove(KEY_SESSION).apply()

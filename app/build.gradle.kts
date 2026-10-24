@@ -12,8 +12,8 @@ android {
         applicationId = "com.hikemusic.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 21
-        versionName = "1.5.8"
+        versionCode = 22
+        versionName = "1.5.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -128,6 +128,7 @@ dependencies {
     implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 
-    // TiDB / MySQL TLS Client
-    implementation("org.mariadb.jdbc:mariadb-java-client:3.3.3")
+    // TiDB / MySQL TLS Client - Pure Java 8 Android ART Compatible
+    implementation("org.mariadb.jdbc:mariadb-java-client:2.7.12")
+
 }

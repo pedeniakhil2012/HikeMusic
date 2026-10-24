@@ -8,5 +8,5 @@ object TiDBConfig {
     const val DATABASE = "hikemusic"
 
     val JDBC_URL: String
-        get() = "jdbc:mariadb://$HOST:$PORT/$DATABASE?sslMode=trust&connectTimeout=10000&socketTimeout=15000&characterEncoding=utf8"
+        get() = "jdbc:mariadb://$HOST:$PORT/$DATABASE?useSSL=true&trustServerCertificate=true&connectTimeout=10000&socketTimeout=15000&characterEncoding=utf8"
 }
