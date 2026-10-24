@@ -147,7 +147,12 @@ class MusicRepository(
             !track.streamUrl.isNullOrBlank() && 
             track.streamUrl.contains("googlevideo.com") &&
             !track.streamUrl.contains("codeskulptor")) {
-            return@withContext track
+            val expireMatch = Regex("[?&]expire=([0-9]+)").find(track.streamUrl)
+            val expireTime = expireMatch?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+            val isExpired = expireTime > 0L && (System.currentTimeMillis() / 1000) > (expireTime - 300)
+            if (!isExpired) {
+                return@withContext track
+            }
         }
 
         // Extract fresh direct playable stream via AudioStreamRepository multi-backend failover

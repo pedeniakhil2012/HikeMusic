@@ -73,6 +73,8 @@ class HikeAudioService : MediaSessionService() {
             .connectionPool(ConnectionPool(8, 5, TimeUnit.MINUTES))
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
             .retryOnConnectionFailure(true)
             .addInterceptor { chain ->
                 val origReq = chain.request()
@@ -219,11 +221,13 @@ class HikeAudioService : MediaSessionService() {
                     Log.e("HikeAudioService", "Player root cause: ${cause.javaClass.simpleName}: ${cause.message}", cause)
                 }
 
-                val isNetworkIssue = cause is androidx.media3.datasource.HttpDataSource.HttpDataSourceException ||
-                        error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
-                        error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
+                val isBadHttpStatus = error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
+                        (cause is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException && cause.responseCode in 400..499)
 
-                if (isNetworkIssue) {
+                val isNetworkStall = !isBadHttpStatus && (cause is androidx.media3.datasource.HttpDataSource.HttpDataSourceException ||
+                        error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
+
+                if (isNetworkStall) {
                     Log.w("HikeAudio", "Network chunk stalled at ${lastReportedPosition}ms. Resuming connection...")
                     val currentItem = exoPlayer.currentMediaItem
                     if (currentItem != null) {

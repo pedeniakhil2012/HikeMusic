@@ -494,19 +494,22 @@ class AudioPlayerManager(private val context: Context) {
 
             // Detect HTTP 403 Forbidden, IO network errors, or throttled connection drop
             val cause = error.cause
-            val isNetworkIssue = cause is androidx.media3.datasource.HttpDataSource.HttpDataSourceException ||
-                    error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
-                    error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
-                    (cause is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException && cause.responseCode == 403) ||
+            val isBadHttpStatus = error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
+                    (cause is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException && cause.responseCode in 400..499) ||
                     cause?.message?.contains("403") == true
+
+            val isNetworkIssue = isBadHttpStatus ||
+                    cause is androidx.media3.datasource.HttpDataSource.HttpDataSourceException ||
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
 
             if (isNetworkIssue) {
                 val resumePos = if (lastReportedPosition > 0L) lastReportedPosition else _playbackPosition.value
-                Log.w("HikeAudio", "Network chunk stalled at ${resumePos}ms. Resuming connection...")
+                Log.w("HikeAudio", "Network chunk stalled at ${resumePos}ms (badHttp=$isBadHttpStatus). Resuming connection...")
                 val current = _currentTrack.value
                 val ctrl = controller
 
-                if (ctrl != null) {
+                // Only fast-seek retry if it is NOT a permanent HTTP error (403/404)
+                if (!isBadHttpStatus && ctrl != null) {
                     try {
                         ctrl.seekTo(resumePos)
                         ctrl.prepare()

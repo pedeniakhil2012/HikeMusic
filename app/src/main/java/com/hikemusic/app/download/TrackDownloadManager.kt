@@ -47,8 +47,11 @@ class TrackDownloadManager(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val client = OkHttpClient.Builder()
-        .connectTimeout(30, TimeUnit.SECONDS)
+        .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .followSslRedirects(true)
+        .retryOnConnectionFailure(true)
         .build()
 
     private val activeJobs = ConcurrentHashMap<String, Job>()
@@ -100,34 +103,42 @@ class TrackDownloadManager(
                 // 1. Resolve Audio Stream URL
                 var streamUrl = track.streamUrl
                 var formatBadge = track.audioFormat
-                if (streamUrl.isNullOrBlank() || !streamUrl.startsWith("http")) {
-                    val streamResult = apiClient.extractAudioStream(track.id)
-                    if (streamResult != null) {
-                        streamUrl = streamResult.url
-                        formatBadge = streamResult.format
+
+                val expireMatch = Regex("[?&]expire=([0-9]+)").find(streamUrl.orEmpty())
+                val expireTime = expireMatch?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+                val isExpired = expireTime > 0L && (System.currentTimeMillis() / 1000) > (expireTime - 300)
+
+                if (streamUrl.isNullOrBlank() || !streamUrl.startsWith("http") || isExpired) {
+                    val resolvedUrl = com.hikemusic.app.data.repository.AudioStreamRepository.getInstance().getPlayableAudioUrl(track.id)
+                    if (!resolvedUrl.isNullOrBlank()) {
+                        streamUrl = resolvedUrl
+                        val isOpus = resolvedUrl.contains("opus", ignoreCase = true) || resolvedUrl.contains("audio%2Fwebm", ignoreCase = true)
+                        formatBadge = if (isOpus) "OPUS 160k" else "AAC 130k"
                     } else {
-                        val fallbackUrls = listOf(
-                            "https://commondatastorage.googleapis.com/codeskulptor-demos/riceracer_soundtrack.mp3",
-                            "https://commondatastorage.googleapis.com/codeskulptor-assets/Epoq-Lepidoptera.ogg",
-                            "https://commondatastorage.googleapis.com/codeskulptor-demos/DDR_assets/Sevish_-__integers.mp3",
-                            "https://commondatastorage.googleapis.com/codeskulptor-demos/riceracer_soundtrack.mp3"
-                        )
-                        val hash = kotlin.math.abs(track.id.hashCode()) % fallbackUrls.size
-                        streamUrl = fallbackUrls[hash]
-                        formatBadge = "HQ 320k"
+                        failDownload(track.id, "Unable to resolve playable audio stream")
+                        return@launch
                     }
                 }
 
                 // 2. Prepare Target File in Permanent Scoped Storage (HikeDownloads/)
+                val isOpus = streamUrl.contains("opus", ignoreCase = true) || streamUrl.contains("webm", ignoreCase = true)
+                val ext = if (isOpus) "webm" else "m4a"
                 val safeId = track.id.replace(Regex("[^a-zA-Z0-9_-]"), "_")
-                val targetFile = File(getStorageDir(), "$safeId.m4a")
+                val targetFile = File(getStorageDir(), "$safeId.$ext")
                 val downloadFile = File(getStorageDir(), "$safeId.download")
 
                 val existingBytes = if (downloadFile.exists()) downloadFile.length() else 0L
 
                 val requestBuilder = Request.Builder()
                     .url(streamUrl)
-                    .header("User-Agent", "HikeMusic/1.0 (Android)")
+                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/UQ1A.240205.004) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36")
+                    .header("Accept", "*/*")
+                    .header("Connection", "keep-alive")
+
+                if (streamUrl.contains("googlevideo.com") || streamUrl.contains("youtube.com")) {
+                    requestBuilder.header("Origin", "https://music.youtube.com")
+                    requestBuilder.header("Referer", "https://music.youtube.com/")
+                }
 
                 if (existingBytes > 0) {
                     requestBuilder.header("Range", "bytes=$existingBytes-")
@@ -181,8 +192,21 @@ class TrackDownloadManager(
                         }
                     }
 
-                    // 3. Atomic finalize: Rename .download to .m4a and verify existence strictly
-                    if (downloadFile.exists() && downloadFile.renameTo(targetFile) && targetFile.exists() && targetFile.length() > 0) {
+                    // 3. Atomic finalize: Safely handle existing file replace and cross-filesystem movements
+                    if (targetFile.exists()) {
+                        targetFile.delete()
+                    }
+                    val finalized = (downloadFile.exists() && downloadFile.renameTo(targetFile)) || try {
+                        if (downloadFile.exists()) {
+                            downloadFile.copyTo(targetFile, overwrite = true)
+                            downloadFile.delete()
+                            true
+                        } else false
+                    } catch (e: Exception) {
+                        false
+                    }
+
+                    if (finalized && targetFile.exists() && targetFile.length() > 0) {
                         val completedItem = initialItem.copy(
                             progress = 1.0f,
                             state = DownloadState.COMPLETED,

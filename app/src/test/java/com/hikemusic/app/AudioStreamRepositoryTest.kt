@@ -38,4 +38,15 @@ class AudioStreamRepositoryTest {
             println("Note: Network test skipped if offline in test environment")
         }
     }
+
+    @Test
+    fun testPalPalStreamResolution() = runBlocking {
+        val repo = AudioStreamRepository.getInstance()
+        val videoId = "8of5w7RgcTc"
+        val resolvedUrl = repo.getPlayableAudioUrl(videoId)
+
+        assertNotNull("Pal Pal audio stream must resolve successfully", resolvedUrl)
+        println("Pal Pal stream resolved: ${resolvedUrl!!.take(90)}...")
+        assertTrue("Stream must contain googlevideo or videoplayback", resolvedUrl.contains("googlevideo.com") || resolvedUrl.contains("videoplayback"))
+    }
 }
