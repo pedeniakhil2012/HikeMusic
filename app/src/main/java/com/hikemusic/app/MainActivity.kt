@@ -355,10 +355,10 @@ class MainActivity : ComponentActivity() {
 }
 
 /**
- * Section 2.B: Floating Island Bottom Navigation
- * - Ultra-wide rounded pill dock (36.dp corner radius) with translucent glass backdrop (EmeraldDockBackdrop)
- * - 5 clean vector navigation icons: Home, Browse, Favorites, Profile, Search.
- * - Active tab wraps into an expanded pill with label and soft background highlight.
+ * Section 2.B: Floating Island Bottom Navigation (Apple Light-Mode Liquid Glass)
+ * - Translucent floating pill anchored above bottom edge (margin = 16.dp, corner radius = 36.dp)
+ * - Background: Color.White.copy(alpha = 0.75f) with 1.dp frosted white border (Color.White.copy(alpha = 0.85f))
+ * - Active tab wraps inside an animated spring-expanding pill indicator (Color(0x1A007AFF))
  */
 @Composable
 fun FloatingIslandBottomNavigation(
@@ -372,13 +372,13 @@ fun FloatingIslandBottomNavigation(
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .padding(bottom = 16.dp)
-            .clip(RoundedCornerShape(32.dp))
+            .clip(RoundedCornerShape(36.dp))
             .border(
                 1.dp,
-                EmeraldBorderFrosted,
-                RoundedCornerShape(32.dp)
+                Color.White.copy(alpha = 0.85f),
+                RoundedCornerShape(36.dp)
             )
-            .background(EmeraldDockBackdrop)
+            .background(Color.White.copy(alpha = 0.75f))
             .padding(horizontal = 6.dp, vertical = 6.dp)
     ) {
         Row(
@@ -396,19 +396,28 @@ fun FloatingIslandBottomNavigation(
                     else -> currentScreen == screen
                 }
 
+                val animatedPadding by animateDpAsState(
+                    targetValue = if (isSelected) 14.dp else 10.dp,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessLow
+                    ),
+                    label = "TabPadding"
+                )
+
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(24.dp))
-                        .background(if (isSelected) Color(0x3310B981) else Color.Transparent)
+                        .background(if (isSelected) Color(0x1A007AFF) else Color.Transparent)
                         .border(
                             1.dp,
-                            if (isSelected) Color(0x6610B981) else Color.Transparent,
+                            if (isSelected) Color(0x33007AFF) else Color.Transparent,
                             RoundedCornerShape(24.dp)
                         )
                         .debouncedClickable(intervalMs = 300L) {
                             onScreenSelected(screen)
                         }
-                        .padding(horizontal = if (isSelected) 14.dp else 10.dp, vertical = 8.dp),
+                        .padding(horizontal = animatedPadding, vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Row(
@@ -418,7 +427,7 @@ fun FloatingIslandBottomNavigation(
                         Icon(
                             imageVector = screen.icon,
                             contentDescription = screen.title,
-                            tint = if (isSelected) FrostWhite else LiquidDurationText,
+                            tint = if (isSelected) Color(0xFF007AFF) else Color(0xFF6B7280),
                             modifier = Modifier.size(20.dp)
                         )
                         if (isSelected) {
@@ -427,7 +436,7 @@ fun FloatingIslandBottomNavigation(
                                 text = screen.title,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = FrostWhite
+                                color = Color(0xFF007AFF)
                             )
                         }
                     }

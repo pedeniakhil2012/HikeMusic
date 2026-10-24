@@ -43,6 +43,12 @@ class UserProfileViewModel(
         }
     }
 
+    fun handleGoogleSignInResult(credential: androidx.credentials.CustomCredential) {
+        viewModelScope.launch {
+            googleAuthManager.handleGoogleSignInResult(credential)
+        }
+    }
+
     fun switchAccount(account: GoogleAccountPayload) {
         viewModelScope.launch {
             googleAuthManager.switchAccount(account)

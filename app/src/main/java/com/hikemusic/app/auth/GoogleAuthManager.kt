@@ -2,7 +2,9 @@ package com.hikemusic.app.auth
 
 import android.content.Context
 import android.util.Log
+import androidx.credentials.CustomCredential
 import coil.imageLoader
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.hikemusic.app.data.repository.AuthRepository
 import com.hikemusic.app.data.sync.CloudUserDocument
 import com.hikemusic.app.data.sync.SyncRepository
@@ -64,6 +66,61 @@ class GoogleAuthManager(
      * Authenticates with Google, extracts credentials, saves user metadata in cloud,
      * and triggers automatic multi-device restoration.
      */
+    suspend fun handleGoogleSignInResult(credential: CustomCredential) {
+        try {
+            val googleIdToken = GoogleIdTokenCredential.createFrom(credential.data)
+
+            // Real Google User Claims:
+            val realDisplayName = googleIdToken.displayName ?: googleIdToken.givenName ?: "Account"
+            val realEmail = googleIdToken.id
+            val realPhotoUrl = googleIdToken.profilePictureUri?.toString()
+
+            val account = GoogleAccountPayload(
+                userId = realEmail,
+                email = realEmail,
+                displayName = realDisplayName,
+                photoUrl = realPhotoUrl ?: "",
+                idToken = googleIdToken.idToken
+            )
+            signInWithGoogle(account)
+
+            // Save into local session StateFlow / DataStore
+            UserSessionManager.saveUserProfile(
+                context = context,
+                name = realDisplayName,
+                email = realEmail,
+                avatarUrl = realPhotoUrl
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to parse Google ID Token claims", e)
+        }
+    }
+
+    suspend fun launchCredentialManagerSignIn(activity: android.app.Activity): Boolean = withContext(Dispatchers.Main) {
+        try {
+            val credentialManager = androidx.credentials.CredentialManager.create(activity)
+            val googleIdOption = com.google.android.libraries.identity.googleid.GetGoogleIdOption.Builder()
+                .setFilterByAuthorizedAccounts(false)
+                .setServerClientId("812839958797-h7km5ikq276g4o00a187q2i224c3n930.apps.googleusercontent.com")
+                .setAutoSelectEnabled(false)
+                .build()
+
+            val request = androidx.credentials.GetCredentialRequest.Builder()
+                .addCredentialOption(googleIdOption)
+                .build()
+
+            val result = credentialManager.getCredential(activity, request)
+            val credential = result.credential
+            if (credential is CustomCredential) {
+                handleGoogleSignInResult(credential)
+                return@withContext true
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Credential Manager note: ${e.message}")
+        }
+        false
+    }
+
     suspend fun signInWithGoogle(account: GoogleAccountPayload): SyncResult = withContext(Dispatchers.IO) {
         Log.i(TAG, "Signing in with Google Account: ${account.email}")
 

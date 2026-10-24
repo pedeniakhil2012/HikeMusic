@@ -1,100 +1,133 @@
 package com.hikemusic.app.ui.theme
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 // =========================================================================
-// Emerald-Tinted Liquid Glass System (2026 UI/UX Redesign)
+// Apple Light-Mode Liquid Glass Design System
 // =========================================================================
 
-// Base Canvas: Deep obsidian space canvas (#07080B to #0D1117)
-val EmeraldCanvas = Color(0xFF07080B)
-val EmeraldCanvasDark = Color(0xFF0D1117)
-val EmeraldCanvasGlow = Color(0xFF0E1F16)
-val LiquidCanvas = Color(0xFF07080B)
-val LiquidCanvasPure = Color(0xFF07080B)
-val ObsidianSpaceCanvas = Color(0xFF07080B)
-val ObsidianSpaceDark = Color(0xFF0D1117)
+// Base Canvas: Soft off-white / light ceramic background (#F6F8FA to #EDF1F7)
+val CeramicCanvasLight = Color(0xFFF6F8FA)
+val CeramicCanvasDark = Color(0xFFEDF1F7)
+val CeramicCanvasGlow = Color(0xFFE2E8F0)
 
-// Apple Music Style Glass Surfaces: Translucent frosted glass containers (Color(0x241F2633))
-val AppleMusicGlassSurface = Color(0x241F2633)
-val AppleMusicGlassBorder = Color(0x1FFFFFFF) // Color.White.copy(alpha = 0.12f)
-val EmeraldSurfaceContainer = Color(0x241F2633)
-val EmeraldSurfaceCard = Color(0x38192820)
-val EmeraldSurfaceElevated = Color(0x4D1F3127)
-val LiquidSurfaceDark = Color(0x241F2633)
-val LiquidSurfaceLight = Color(0x38192820)
-val LiquidSurfaceCard = Color(0x241F2633)
-val LiquidPillBackground = Color(0x241F2633)
-val LiquidPillElevated = Color(0x3D1B2D24)
+val EmeraldCanvas = CeramicCanvasLight
+val EmeraldCanvasDark = CeramicCanvasDark
+val EmeraldCanvasGlow = CeramicCanvasGlow
+val LiquidCanvas = CeramicCanvasLight
+val LiquidCanvasPure = CeramicCanvasLight
+val ObsidianSpaceCanvas = CeramicCanvasLight
+val ObsidianSpaceDark = CeramicCanvasDark
 
-// Borders: Thin, crisp frosted outer stroke (1.dp frosted borders)
-val LiquidBorderCrisp = Color(0x1FFFFFFF) // Color.White.copy(alpha = 0.12f)
-val LiquidBorderSubtle = Color(0x14FFFFFF)
-val EmeraldBorderFrosted = Color(0x1FFFFFFF) // Color.White.copy(alpha = 0.12f)
-val EmeraldBorderCrisp = Color(0x3DFFFFFF)
+// Liquid Glass Cards: Translucent pure-white surfaces with frosted backdrop blur
+val AppleLiquidGlassSurface = Color(0xA6FFFFFF) // Color.White.copy(alpha = 0.65f)
+val AppleLiquidGlassSurfaceElevated = Color(0xCCFFFFFF) // Color.White.copy(alpha = 0.80f)
+val AppleLiquidGlassBorder = Color(0xD9FFFFFF) // Color.White.copy(alpha = 0.85f)
+val AppleLiquidGlassBorderCrisp = Color(0xE6FFFFFF) // Color.White.copy(alpha = 0.90f)
 
-// Accent / Active Glow (Lush Forest Emerald Green - Zero Blue)
-val LiquidAccentCyan = Color(0xFF10B981)
-val LiquidAccentSlate = Color(0xFF10B981)
-val LiquidAccentGlow = Color(0x3310B981)
-val EmeraldAccentGreen = Color(0xFF10B981)
-val EmeraldAccentLeaf = Color(0xFF10B981)
+val AppleMusicGlassSurface = AppleLiquidGlassSurface
+val AppleMusicGlassBorder = AppleLiquidGlassBorder
+val EmeraldSurfaceContainer = AppleLiquidGlassSurface
+val EmeraldSurfaceCard = AppleLiquidGlassSurfaceElevated
+val EmeraldSurfaceElevated = AppleLiquidGlassSurfaceElevated
+val LiquidSurfaceDark = AppleLiquidGlassSurface
+val LiquidSurfaceLight = AppleLiquidGlassSurfaceElevated
+val LiquidSurfaceCard = AppleLiquidGlassSurface
+val LiquidPillBackground = Color(0xBFFFFFFF) // Color.White.copy(alpha = 0.75f)
+val LiquidPillElevated = Color(0xE6FFFFFF)
+
+// Borders: Thin, crisp frosted outer stroke
+val LiquidBorderCrisp = AppleLiquidGlassBorder
+val LiquidBorderSubtle = Color(0x1F000000)
+val EmeraldBorderFrosted = AppleLiquidGlassBorder
+val EmeraldBorderCrisp = AppleLiquidGlassBorderCrisp
+
+// Accent & Dynamic Colors
+val AppleDynamicBlue = Color(0xFF007AFF)
+val AppleDynamicBlueGlow = Color(0x1A007AFF)
+val AppleDynamicBlueLight = Color(0x33007AFF)
+val AppleAccentEmerald = Color(0xFF10B981)
+
+val LiquidAccentCyan = AppleDynamicBlue
+val LiquidAccentSlate = AppleDynamicBlue
+val LiquidAccentGlow = AppleDynamicBlueGlow
+val EmeraldAccentGreen = AppleAccentEmerald
+val EmeraldAccentLeaf = AppleAccentEmerald
 val EmeraldAccentGlow = Color(0x3310B981)
-val GlowingSearchBlue = Color(0xFF10B981)
-val GlowingSearchEmerald = Color(0xFF10B981)
+val GlowingSearchBlue = AppleDynamicBlue
+val GlowingSearchEmerald = AppleDynamicBlue
 
-// Google Pixel / Material You Control Elements
-val PixelPlayButtonLight = Color(0xFFE2E8F0)
-val PixelPlayIconDark = Color(0xFF0F172A)
-val LiquidControlPlay = Color(0xFFE2E8F0)
-val LiquidControlIconDark = Color(0xFF0F172A)
-val LiquidDurationText = Color(0xFF8E8E93)
-val EmeraldDockBackdrop = Color(0xCC0D1117)
+// Interactive Control Elements
+val PixelPlayButtonLight = Color(0xFF111827) // High-contrast dark pill play button on light canvas
+val PixelPlayIconDark = Color(0xFFFFFFFF)
+val LiquidControlPlay = Color(0xFF111827)
+val LiquidControlIconDark = Color(0xFFFFFFFF)
+val EmeraldDockBackdrop = Color(0xBFFFFFFF) // Color.White.copy(alpha = 0.75f)
+
+// Typography & Legibility (Dark graphite/black on white canvas)
+val TextPureWhite = Color(0xFF111827)
+val FrostWhite = Color(0xFF111827)
+val FrostSilver = Color(0xFF6B7280) // Muted slate
+val FrostIce = Color(0xFF374151)
+val IceMuted = Color(0xFF9CA3AF)
+val GlassTint = Color(0x1A000000)
+val LiquidDurationText = Color(0xFF6B7280)
+
+val TextPrimary = Color(0xFF111827)
+val TextSecondary = Color(0xFF6B7280)
+val TextMuted = Color(0xFF9CA3AF)
+val TextSubtle = Color(0xFF6B7280)
 
 // Backward-compatible obsidian & glass aliases
-val ObsidianBase = LiquidCanvas
-val ObsidianElevated = Color(0xFF0E1015)
-val ObsidianSurface = Color(0xFF141720)
-val ObsidianCard = Color(0xFF161A24)
+val ObsidianBase = CeramicCanvasLight
+val ObsidianElevated = Color(0xFFF1F5F9)
+val ObsidianSurface = AppleLiquidGlassSurface
+val ObsidianCard = AppleLiquidGlassSurfaceElevated
 
-// Frosted Glass Tints
 val GlassSurface = LiquidPillBackground
 val GlassSurfaceElevated = LiquidPillElevated
-val GlassSurfaceHover = Color(0x2AFFFFFF)
+val GlassSurfaceHover = Color(0x33000000)
 val GlassBorder = LiquidBorderCrisp
 val GlassBorderSubtle = LiquidBorderSubtle
 val GlassGlow = LiquidAccentGlow
 
-// Monochromatic Text & Frost
-val FrostWhite = Color(0xFFFFFFFF)
-val FrostSilver = Color(0xFFD4D8E2)
-val FrostIce = Color(0xFFE2E8F0)
-val IceMuted = Color(0xFF94A3B8)
-val GlassTint = Color(0x33CBD5E1)
-
-// Typography
-val TextPureWhite = Color(0xFFFFFFFF)
-val TextLight = Color(0xFFE2E8F0)
-val TextMuted = LiquidDurationText
-val TextSubtle = Color(0xFF64748B)
-
 // Functional Status
-val SuccessGlass = Color(0xFF34D399)
-val ErrorGlass = Color(0xFFF87171)
+val SuccessGlass = Color(0xFF10B981)
+val ErrorGlass = Color(0xFFEF4444)
 val YouTubeRed = Color(0xFFFF0033)
-val YouTubeGlass = Color(0x26FF0033)
+val YouTubeGlass = Color(0x1AFF0033)
 
-// Aliases
-val NeonCyan = FrostWhite
-val NeonPurple = FrostSilver
-val OledBlack = ObsidianBase
-val OledDarkSurface = ObsidianElevated
-val OledCardSurface = ObsidianElevated
+val NeonCyan = AppleDynamicBlue
+val NeonPurple = Color(0xFF8B5CF6)
+val OledBlack = CeramicCanvasLight
+val OledDarkSurface = CeramicCanvasDark
+val OledCardSurface = AppleLiquidGlassSurface
 val OledCardBorder = GlassBorderSubtle
-val GlassDark = ObsidianSurface
+val GlassDark = AppleLiquidGlassSurface
 val GlassWhite = GlassSurface
 val GlassWhiteBorder = GlassBorder
 val EmeraldGreen = SuccessGlass
-val TextPrimary = TextPureWhite
-val TextSecondary = TextLight
 val TextTertiary = TextMuted
+
+/**
+ * Apple Light-Mode Liquid Glass Modifier
+ * Translucent pure-white surfaces with frosted white borders
+ */
+fun Modifier.appleLiquidGlass(
+    cornerRadius: Dp = 22.dp,
+    alpha: Float = 0.65f
+): Modifier = this
+    .clip(RoundedCornerShape(cornerRadius))
+    .background(Color.White.copy(alpha = alpha))
+    .border(
+        width = 1.dp,
+        color = Color.White.copy(alpha = 0.85f),
+        shape = RoundedCornerShape(cornerRadius)
+    )

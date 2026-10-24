@@ -37,7 +37,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.hikemusic.app.ui.theme.GlowingSearchEmerald
+import com.hikemusic.app.ui.theme.AppleDynamicBlue
 
 @Composable
 fun GlassSearchBar(
@@ -51,14 +51,14 @@ fun GlassSearchBar(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
 
-    // Smooth transition from subtle white border to glowing lush emerald on focus
+    // Smooth transition from subtle border to glowing Apple dynamic blue on focus
     val borderColor by animateColorAsState(
-        targetValue = if (isFocused) GlowingSearchEmerald else Color.White.copy(alpha = 0.12f),
+        targetValue = if (isFocused) AppleDynamicBlue else Color.White.copy(alpha = 0.85f),
         animationSpec = tween(durationMillis = 300),
         label = "BorderGlowAnimation"
     )
     val glowWidth by animateDpAsState(
-        targetValue = if (isFocused) 2.dp else 1.dp,
+        targetValue = if (isFocused) 1.5.dp else 1.dp,
         animationSpec = tween(durationMillis = 300),
         label = "BorderWidthAnimation"
     )
@@ -67,7 +67,7 @@ fun GlassSearchBar(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(Color(0xFF131A17).copy(alpha = 0.7f))
+            .background(Color.White.copy(alpha = 0.85f))
             .border(
                 width = glowWidth,
                 color = borderColor,
@@ -79,15 +79,15 @@ fun GlassSearchBar(
         Icon(
             imageVector = Icons.Rounded.Search,
             contentDescription = "Search",
-            tint = if (isFocused) GlowingSearchEmerald else Color.White.copy(alpha = 0.5f)
+            tint = if (isFocused) AppleDynamicBlue else Color(0xFF6B7280)
         )
         Spacer(modifier = Modifier.width(12.dp))
         BasicTextField(
             value = query,
             onValueChange = onQueryChange,
             interactionSource = interactionSource,
-            textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
-            cursorBrush = SolidColor(GlowingSearchEmerald),
+            textStyle = TextStyle(color = Color(0xFF111827), fontSize = 16.sp),
+            cursorBrush = SolidColor(AppleDynamicBlue),
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { onSearch() }),
@@ -98,7 +98,7 @@ fun GlassSearchBar(
                 if (query.isEmpty()) {
                     Text(
                         text = placeholderText,
-                        color = Color.White.copy(alpha = 0.4f),
+                        color = Color(0xFF9CA3AF),
                         fontSize = 15.sp
                     )
                 }
@@ -113,7 +113,7 @@ fun GlassSearchBar(
                 Icon(
                     imageVector = Icons.Rounded.Close,
                     contentDescription = "Clear",
-                    tint = Color.White.copy(alpha = 0.6f)
+                    tint = Color(0xFF6B7280)
                 )
             }
         }

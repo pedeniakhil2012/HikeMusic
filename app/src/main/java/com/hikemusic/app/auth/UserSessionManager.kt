@@ -11,6 +11,18 @@ class UserSessionManager private constructor(private val context: Context) {
 
     val session: StateFlow<UserSession> = authRepository.session
 
+    suspend fun saveUserProfile(
+        name: String,
+        email: String,
+        avatarUrl: String?
+    ) {
+        authRepository.connectGoogle(
+            displayName = name,
+            email = email,
+            avatarUrl = avatarUrl
+        )
+    }
+
     suspend fun saveSession(
         displayName: String,
         avatarUrl: String?,
@@ -45,6 +57,15 @@ class UserSessionManager private constructor(private val context: Context) {
             return instance ?: synchronized(this) {
                 instance ?: UserSessionManager(context.applicationContext).also { instance = it }
             }
+        }
+
+        suspend fun saveUserProfile(
+            context: Context,
+            name: String,
+            email: String,
+            avatarUrl: String?
+        ) {
+            getInstance(context).saveUserProfile(name, email, avatarUrl)
         }
     }
 }

@@ -31,8 +31,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hikemusic.app.ui.theme.AppleDynamicBlue
 import com.hikemusic.app.ui.theme.FrostSilver
-import com.hikemusic.app.ui.theme.LiquidAccentCyan
 import com.hikemusic.app.ui.theme.LiquidBorderCrisp
 import com.hikemusic.app.ui.theme.LiquidDurationText
 import com.hikemusic.app.ui.theme.LiquidPillBackground
@@ -58,8 +58,8 @@ fun DeveloperCreditsSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color(0x1AFFFFFF))
-                .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(24.dp))
+                .background(Color.White.copy(alpha = 0.75f))
+                .border(1.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(24.dp))
                 .padding(20.dp)
         ) {
             Column {
@@ -68,7 +68,7 @@ fun DeveloperCreditsSection(
                         text = "Created by Pedeni Akhil",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = Color(0xFF111827)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Icon(
@@ -82,7 +82,7 @@ fun DeveloperCreditsSection(
                 Text(
                     text = "Follow & Support Ongoing Development",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF8E8E93)
+                    color = Color(0xFF6B7280)
                 )
 
                 Spacer(modifier = Modifier.height(18.dp))
@@ -121,8 +121,8 @@ fun DeveloperSocialCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Color(0x1F222B).copy(alpha = 0.65f))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+            .background(Color.White.copy(alpha = 0.85f))
+            .border(1.dp, Color.White.copy(alpha = 0.90f), RoundedCornerShape(16.dp))
             .clickable { onClick() }
             .padding(14.dp)
     ) {
@@ -146,7 +146,7 @@ fun DeveloperSocialCard(
                     Icon(
                         imageVector = Icons.Rounded.Share,
                         contentDescription = "Instagram",
-                        tint = LiquidAccentCyan,
+                        tint = AppleDynamicBlue,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -156,12 +156,12 @@ fun DeveloperSocialCard(
                         text = "@$username",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = Color(0xFF111827)
                     )
                     Text(
                         text = subtitle,
                         fontSize = 11.sp,
-                        color = Color(0xFF8E8E93)
+                        color = Color(0xFF6B7280)
                     )
                 }
             }

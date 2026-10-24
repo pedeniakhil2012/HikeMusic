@@ -318,14 +318,37 @@ fun AccountProfileBottomSheet(
             Spacer(modifier = Modifier.height(16.dp))
 
             if (!session.isLoggedIn) {
-                // Real Google Account Web Authentication Flow (InnerTune / RiMusic Standard)
+                // Real Google Account Authentication Flow (Google Credential Manager + In-App Web Login)
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
                             .background(Color(0xFF4285F4))
-                            .clickable(enabled = !isBusy) { showWebLogin = true }
+                            .clickable(enabled = !isBusy) {
+                                val activity = context as? android.app.Activity
+                                if (activity != null) {
+                                    scope.launch {
+                                        isBusy = true
+                                        val db = com.hikemusic.app.data.local.HikeMusicDatabase.getDatabase(context)
+                                        val syncRepo = com.hikemusic.app.data.sync.SyncRepository.getInstance(db)
+                                        val authManager = com.hikemusic.app.auth.GoogleAuthManager.getInstance(
+                                            context,
+                                            authRepository,
+                                            syncRepo
+                                        )
+                                        val success = authManager.launchCredentialManagerSignIn(activity)
+                                        isBusy = false
+                                        if (success) {
+                                            onDismiss()
+                                        } else {
+                                            showWebLogin = true
+                                        }
+                                    }
+                                } else {
+                                    showWebLogin = true
+                                }
+                            }
                             .padding(vertical = 14.dp),
                         contentAlignment = Alignment.Center
                     ) {

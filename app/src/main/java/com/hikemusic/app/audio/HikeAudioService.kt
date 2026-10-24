@@ -68,12 +68,14 @@ class HikeAudioService : MediaSessionService() {
         // 1. Configure dedicated high-performance OkHttpClient for audio streaming
         val streamingHttpClient = OkHttpClient.Builder()
             .connectionPool(ConnectionPool(8, 5, TimeUnit.MINUTES))
-            .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .addInterceptor { chain ->
                 val request = chain.request().newBuilder()
-                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36")
+                    .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
+                    .header("Origin", "https://www.youtube.com")
+                    .header("Referer", "https://www.youtube.com/")
                     .header("Accept", "*/*")
                     .header("Connection", "keep-alive")
                     .build()
@@ -81,8 +83,13 @@ class HikeAudioService : MediaSessionService() {
             }
             .build()
 
-        // 2. Wrap in OkHttpDataSource with cross-protocol redirect support
+        // 2. Wrap in OkHttpDataSource with cross-protocol redirect support and explicit headers
         val okHttpDataSourceFactory = OkHttpDataSource.Factory(streamingHttpClient)
+            .setDefaultRequestProperties(mapOf(
+                "Origin" to "https://www.youtube.com",
+                "Referer" to "https://www.youtube.com/",
+                "Accept" to "*/*"
+            ))
 
         // 3. Wrap in DefaultDataSource.Factory for file:/// and content:// support
         val dataSourceFactory = DefaultDataSource.Factory(this, okHttpDataSourceFactory)

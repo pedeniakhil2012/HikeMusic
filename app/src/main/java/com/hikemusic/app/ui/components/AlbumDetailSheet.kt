@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.hikemusic.app.model.Playlist
 import com.hikemusic.app.model.Track
+import com.hikemusic.app.ui.theme.CeramicCanvasDark
+import com.hikemusic.app.ui.theme.CeramicCanvasLight
 import com.hikemusic.app.ui.theme.EmeraldCanvas
 import com.hikemusic.app.ui.theme.EmeraldCanvasDark
 import com.hikemusic.app.ui.theme.FrostSilver
@@ -89,16 +91,16 @@ fun AlbumDetailView(
             .fillMaxSize()
             .background(EmeraldCanvas)
     ) {
-        // Ambient Emerald Gradient Backdrop
+        // Ambient Light Ceramic Gradient Backdrop
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color(0xFF132B20),
-                            EmeraldCanvasDark,
-                            EmeraldCanvas
+                            CeramicCanvasDark,
+                            CeramicCanvasLight,
+                            CeramicCanvasLight
                         )
                     )
                 )
@@ -128,10 +130,10 @@ fun AlbumDetailView(
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    Color(0x66060B08),
-                                    Color(0x99060B08),
-                                    Color(0xF0060B08),
-                                    EmeraldCanvas
+                                    Color(0x33000000),
+                                    Color(0x66000000),
+                                    CeramicCanvasLight.copy(alpha = 0.85f),
+                                    CeramicCanvasLight
                                 )
                             )
                         )

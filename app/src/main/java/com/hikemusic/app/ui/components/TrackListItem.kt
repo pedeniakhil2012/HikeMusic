@@ -87,15 +87,15 @@ fun TrackListItem(
                 modifier = Modifier
                     .size(24.dp)
                     .clip(CircleShape)
-                    .background(if (isSelected) LiquidAccentCyan else Color(0x22FFFFFF))
-                    .border(1.5.dp, if (isSelected) LiquidAccentCyan else Color(0x66FFFFFF), CircleShape),
+                    .background(if (isSelected) LiquidAccentCyan else Color(0x1F000000))
+                    .border(1.5.dp, if (isSelected) LiquidAccentCyan else Color(0x33000000), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 if (isSelected) {
                     Icon(
                         imageVector = Icons.Rounded.Check,
                         contentDescription = "Selected",
-                        tint = Color(0xFF060B08),
+                        tint = Color.White,
                         modifier = Modifier.size(15.dp)
                     )
                 }

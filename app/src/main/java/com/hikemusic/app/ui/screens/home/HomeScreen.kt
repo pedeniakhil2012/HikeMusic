@@ -77,6 +77,8 @@ import com.hikemusic.app.model.SpatialAudioSettings
 import com.hikemusic.app.model.Track
 import com.hikemusic.app.model.UserSession
 import com.hikemusic.app.ui.components.TrackListItem
+import com.hikemusic.app.ui.components.UserAvatarHeader
+import com.hikemusic.app.ui.theme.AppleDynamicBlue
 import com.hikemusic.app.ui.theme.FrostSilver
 import com.hikemusic.app.ui.theme.FrostWhite
 import com.hikemusic.app.ui.theme.LiquidAccentCyan
@@ -203,18 +205,19 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val greetingText = if (userSession.isLoggedIn && userSession.displayName.isNotBlank()) {
-                "Welcome back, ${userSession.shortName}"
-            } else {
-                "Explore Music"
+            Column {
+                UserAvatarHeader(
+                    userProfile = userSession.userProfile,
+                    onClick = onOpenAccount
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                val greetingSubtext = if (userSession.isLoggedIn) "Ready to explore music" else "Sign in or browse as guest"
+                Text(
+                    text = greetingSubtext,
+                    fontSize = 12.sp,
+                    color = FrostSilver
+                )
             }
-            Text(
-                text = greetingText,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
-                color = FrostWhite,
-                letterSpacing = (-0.5).sp
-            )
 
             // Circular Glass Action Button
             IconButton(
@@ -225,12 +228,23 @@ fun HomeScreen(
                     .background(LiquidPillBackground)
                     .border(1.dp, LiquidBorderCrisp, CircleShape)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Notifications,
-                    contentDescription = "Notifications & Account",
-                    tint = FrostWhite,
-                    modifier = Modifier.size(20.dp)
-                )
+                if (userSession.isLoggedIn && !userSession.avatarUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = userSession.avatarUrl,
+                        contentDescription = userSession.displayName,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.AccountCircle,
+                        contentDescription = "Account & Settings",
+                        tint = LiquidAccentCyan,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
             }
         }
 
@@ -1055,14 +1069,14 @@ fun TrendingHeroCard(
                     text = track.title,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    color = FrostWhite,
+                    color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = track.artist,
                     fontSize = 12.sp,
-                    color = FrostSilver,
+                    color = Color.White.copy(alpha = 0.8f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1072,14 +1086,14 @@ fun TrendingHeroCard(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(if (isCurrentTrack && isPlaying) LiquidControlPlay else FrostWhite)
+                    .background(if (isCurrentTrack && isPlaying) AppleDynamicBlue else Color.White)
                     .clickable { onPlay() },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = if (isCurrentTrack && isPlaying) Icons.Rounded.GraphicEq else Icons.Rounded.PlayArrow,
                     contentDescription = "Play",
-                    tint = LiquidCanvas,
+                    tint = if (isCurrentTrack && isPlaying) Color.White else Color(0xFF111827),
                     modifier = Modifier.size(22.dp)
                 )
             }

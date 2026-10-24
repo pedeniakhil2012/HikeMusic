@@ -3,9 +3,13 @@ package com.hikemusic.app.ui.screens.player
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -329,16 +333,38 @@ fun NowPlayingScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // 3. Thick Pill Scrubber Bar (8.dp height) with smooth corner rounding and interactive touch expansion
+            // 3. Apple-Style Spring Animated Interactive Scrubber Bar (6.dp -> 12.dp on touch)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 6.dp)
             ) {
+                val currentProgress = if (durationMs > 0) {
+                    (effectivePosition.toFloat() / durationMs).coerceIn(0f, 1f)
+                } else 0f
+
+                val animatedScrubberProgress by animateFloatAsState(
+                    targetValue = currentProgress,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessLow
+                    ),
+                    label = "ScrubberProgress"
+                )
+
+                val animatedScrubberHeight by animateDpAsState(
+                    targetValue = if (isUserScrubbing) 12.dp else 6.dp,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessLow
+                    ),
+                    label = "ScrubberHeight"
+                )
+
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(24.dp)
+                        .height(28.dp)
                         .pointerInput(Unit) {
                             detectTapGestures { offset ->
                                 val fraction = (offset.x / size.width).coerceIn(0f, 1f)
@@ -365,35 +391,32 @@ fun NowPlayingScreen(
                         },
                     contentAlignment = Alignment.CenterStart
                 ) {
-                    val progressRatio = if (durationMs > 0) {
-                        (effectivePosition.toFloat() / durationMs).coerceIn(0f, 1f)
-                    } else 0f
-
-                    // Background Track Capsule (8.dp height)
+                    // Background Track Capsule (Translucent slate Color(0x1F000000))
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color(0x26FFFFFF))
+                            .height(animatedScrubberHeight)
+                            .clip(RoundedCornerShape(animatedScrubberHeight / 2))
+                            .background(Color(0x1F000000))
                     )
 
-                    // Active Progress Capsule (8.dp height)
+                    // Active Progress Capsule (Apple Dynamic Blue #007AFF)
                     Box(
                         modifier = Modifier
-                            .height(8.dp)
-                            .width(maxWidth * progressRatio)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(LiquidAccentCyan)
+                            .height(animatedScrubberHeight)
+                            .width(maxWidth * animatedScrubberProgress)
+                            .clip(RoundedCornerShape(animatedScrubberHeight / 2))
+                            .background(Color(0xFF007AFF))
                     )
 
                     // Tactile Scrubber Capsule Thumb Indicator
                     Box(
                         modifier = Modifier
-                            .offset(x = (maxWidth * progressRatio - 12.dp).coerceAtLeast(0.dp))
-                            .size(width = 24.dp, height = 12.dp)
-                            .clip(RoundedCornerShape(6.dp))
+                            .offset(x = (maxWidth * animatedScrubberProgress - 12.dp).coerceAtLeast(0.dp))
+                            .size(width = 24.dp, height = if (isUserScrubbing) 16.dp else 12.dp)
+                            .clip(RoundedCornerShape(8.dp))
                             .background(Color.White)
+                            .border(1.dp, Color(0x29000000), RoundedCornerShape(8.dp))
                     )
                 }
 

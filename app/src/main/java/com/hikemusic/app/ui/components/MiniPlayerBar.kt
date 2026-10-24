@@ -181,9 +181,9 @@ fun MiniPlayerBar(
                     progress = progress,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(2.dp),
-                    color = FrostWhite,
-                    trackColor = Color(0x18FFFFFF)
+                        .height(2.5.dp),
+                    color = Color(0xFF007AFF),
+                    trackColor = Color(0x1F000000)
                 )
             }
         }

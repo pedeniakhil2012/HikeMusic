@@ -177,6 +177,7 @@ class AudioPlayerManager(private val context: Context) {
             val mediaItem = buildMediaItem(playableTrack)
             ctrl.setMediaItem(mediaItem)
             ctrl.prepare()
+            ctrl.playWhenReady = true
             ctrl.play()
             Log.d("PlaybackSync", "Requested ID: ${track.id} | MediaItem ID: ${mediaItem.mediaId} | Playing: ${playableTrack.title}")
 
@@ -184,6 +185,13 @@ class AudioPlayerManager(private val context: Context) {
             dispatchSpatialSettingsToService(_spatialSettings.value)
             startProgressTracker()
         }
+    }
+
+    /**
+     * Direct playback initiation pipeline to play song immediately out loud.
+     */
+    fun playTrackNow(track: Track) {
+        loadAndPlayExactTrack(track)
     }
 
     fun playExactVideoId(
