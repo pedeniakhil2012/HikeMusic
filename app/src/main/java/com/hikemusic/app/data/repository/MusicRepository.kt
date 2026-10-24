@@ -75,29 +75,10 @@ class MusicRepository(
     }
 
     /**
-     * Import a YouTube / YouTube Music playlist from a URL or raw ID.
+     * Import a YouTube / YouTube Music playlist from a URL or raw ID using PlaylistImportRepository.
      */
     suspend fun importYouTubePlaylist(urlOrId: String): Result<Playlist> = withContext(Dispatchers.IO) {
-        try {
-            val cleanId = com.hikemusic.app.util.YouTubeUrlParser.extractPlaylistId(urlOrId)
-                ?: return@withContext Result.failure(IllegalArgumentException("Invalid YouTube playlist link or ID"))
-
-            val remotePlaylist = apiClient.getPlaylist(cleanId)
-            if (remotePlaylist != null && remotePlaylist.tracks.isNotEmpty()) {
-                // Save playlist entity
-                val entity = PlaylistEntity.fromPlaylist(remotePlaylist, gson)
-                database.playlistDao().insertPlaylist(entity)
-
-                // Cache tracks into track table
-                database.trackDao().insertTracks(remotePlaylist.tracks.map { TrackEntity.fromTrack(it) })
-
-                Result.success(remotePlaylist)
-            } else {
-                Result.failure(Exception("Could not fetch playlist. Please verify the URL or try another playlist."))
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+        PlaylistImportRepository.getInstance(context).importPlaylist(urlOrId)
     }
 
     fun getSavedPlaylistsFlow(): Flow<List<Playlist>> {

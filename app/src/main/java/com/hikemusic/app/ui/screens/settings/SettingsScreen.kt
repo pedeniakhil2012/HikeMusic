@@ -83,6 +83,7 @@ import com.hikemusic.app.model.UserSession
 import com.hikemusic.app.ui.components.AccountProfileBottomSheet
 import com.hikemusic.app.ui.components.AudioQualityBottomSheet
 import com.hikemusic.app.ui.components.DeveloperCreditsSection
+import com.hikemusic.app.ui.components.EqualizerSheet
 import com.hikemusic.app.ui.components.GlassmorphicCard
 import com.hikemusic.app.ui.components.SpatialAudioVisualizer
 import com.hikemusic.app.ui.components.SpatialSettingsSheet
@@ -124,6 +125,7 @@ fun SettingsScreen(
     var showQualitySheet by remember { mutableStateOf(false) }
     var showAccountSheet by remember { mutableStateOf(false) }
     var showSpatialSheet by remember { mutableStateOf(false) }
+    var showEqualizerSheet by remember { mutableStateOf(false) }
     var showClearConfirmDialog by remember { mutableStateOf(false) }
 
     val isManualOffline by networkMonitor.isManualOffline.collectAsState()
@@ -534,7 +536,7 @@ fun SettingsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { showSpatialSheet = true },
+                        .clickable { showEqualizerSheet = true },
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -822,6 +824,12 @@ fun SettingsScreen(
             settings = spatialSettings,
             onSettingsChanged = { onUpdateSpatialSettings(it) },
             onDismiss = { showSpatialSheet = false }
+        )
+    }
+
+    if (showEqualizerSheet) {
+        EqualizerSheet(
+            onDismiss = { showEqualizerSheet = false }
         )
     }
 

@@ -54,11 +54,13 @@ class HikeAudioService : MediaSessionService() {
     private var player: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
     private var spatialAudioEngine: SpatialAudioEngine? = null
+    private var audioEffectManager: HikeAudioEffectManager? = null
 
     override fun onCreate() {
         super.onCreate()
 
         createNotificationChannel()
+        audioEffectManager = HikeAudioEffectManager.getInstance(this)
 
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
@@ -186,6 +188,7 @@ class HikeAudioService : MediaSessionService() {
                 } else if (playbackState == Player.STATE_READY) {
                     val sessionId = exoPlayer.audioSessionId
                     if (sessionId != C.AUDIO_SESSION_ID_UNSET && sessionId != 0) {
+                        audioEffectManager?.attachToAudioSession(sessionId)
                         spatialAudioEngine?.attachToAudioSession(sessionId)
                     }
                 }
@@ -193,6 +196,7 @@ class HikeAudioService : MediaSessionService() {
 
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 if (audioSessionId != C.AUDIO_SESSION_ID_UNSET && audioSessionId != 0) {
+                    audioEffectManager?.attachToAudioSession(audioSessionId)
                     spatialAudioEngine?.attachToAudioSession(audioSessionId)
                 }
             }
@@ -239,6 +243,8 @@ class HikeAudioService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        audioEffectManager?.release()
+        audioEffectManager = null
         spatialAudioEngine?.release()
         spatialAudioEngine = null
 

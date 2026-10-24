@@ -61,13 +61,14 @@ import kotlinx.coroutines.launch
 @Composable
 fun CreatePlaylistBottomSheet(
     repository: MusicRepository,
+    initialImportMode: Boolean = false,
     onPlaylistCreated: (Playlist) -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
 
-    var isImportMode by remember { mutableStateOf(false) }
+    var isImportMode by remember { mutableStateOf(initialImportMode) }
     var playlistTitle by remember { mutableStateOf("") }
     var youtubeUrl by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }

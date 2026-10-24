@@ -41,6 +41,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
@@ -91,7 +92,9 @@ import com.hikemusic.app.model.DownloadItem
 import com.hikemusic.app.model.SpatialAudioSettings
 import com.hikemusic.app.model.Track
 import com.hikemusic.app.ui.components.AudioQualityBottomSheet
+import com.hikemusic.app.ui.components.EqualizerSheet
 import com.hikemusic.app.ui.components.SpatialSettingsSheet
+import com.hikemusic.app.ui.theme.AppleDynamicBlue
 import com.hikemusic.app.ui.theme.FrostSilver
 import com.hikemusic.app.ui.theme.FrostWhite
 import com.hikemusic.app.ui.theme.LiquidAccentCyan
@@ -135,6 +138,7 @@ fun NowPlayingScreen(
     onToggleShuffle: () -> Unit,
     onToggleRepeat: () -> Unit,
     onSelectQueueTrack: (Track) -> Unit = {},
+    onOpenEqualizer: () -> Unit = {},
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -145,6 +149,7 @@ fun NowPlayingScreen(
     var showOptionsMenu by remember { mutableStateOf(false) }
     var showQualitySheet by remember { mutableStateOf(false) }
     var showSpatialSheet by remember { mutableStateOf(false) }
+    var showEqualizerSheet by remember { mutableStateOf(false) }
     var showLyricsSheet by remember { mutableStateOf(false) }
     var showQueueSheet by remember { mutableStateOf(false) }
 
@@ -683,6 +688,11 @@ fun NowPlayingScreen(
                     showOptionsMenu = false
                     showQualitySheet = true
                 },
+                onOpenEqualizer = {
+                    showOptionsMenu = false
+                    showEqualizerSheet = true
+                    onOpenEqualizer()
+                },
                 onShare = {
                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
@@ -693,6 +703,22 @@ fun NowPlayingScreen(
                     showOptionsMenu = false
                 },
                 onDismiss = { showOptionsMenu = false }
+            )
+        }
+
+        // 3D Spatial Audio Settings Modal
+        if (showSpatialSheet) {
+            SpatialSettingsSheet(
+                settings = spatialSettings,
+                onSettingsChanged = onUpdateSpatialSettings,
+                onDismiss = { showSpatialSheet = false }
+            )
+        }
+
+        // Hardware Equalizer & DSP Bottom Sheet
+        if (showEqualizerSheet) {
+            EqualizerSheet(
+                onDismiss = { showEqualizerSheet = false }
             )
         }
     }
@@ -990,6 +1016,7 @@ private fun NowPlayingOptionsBottomSheet(
     currentQuality: AudioQualityTier,
     onStartDownload: () -> Unit,
     onOpenQuality: () -> Unit,
+    onOpenEqualizer: () -> Unit,
     onShare: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -1095,7 +1122,16 @@ private fun NowPlayingOptionsBottomSheet(
                 onClick = onOpenQuality
             )
 
-            // Action 5: Share Track
+            // Action 5: Audio Equalizer & 3D DSP
+            NowPlayingOptionRow(
+                icon = Icons.Rounded.Equalizer,
+                title = "Hardware Equalizer & DSP",
+                subtitle = "5-band frequency equalizer, Bass Boost & 3D Spatial audio",
+                iconTint = AppleDynamicBlue,
+                onClick = onOpenEqualizer
+            )
+
+            // Action 6: Share Track
             NowPlayingOptionRow(
                 icon = Icons.Rounded.Share,
                 title = "Share Track",

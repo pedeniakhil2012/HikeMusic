@@ -59,6 +59,7 @@ import com.hikemusic.app.model.AudioQualityTier
 import com.hikemusic.app.model.Track
 import com.hikemusic.app.ui.components.AccountProfileBottomSheet
 import com.hikemusic.app.ui.components.CreatePlaylistBottomSheet
+import com.hikemusic.app.ui.components.EqualizerSheet
 import com.hikemusic.app.ui.components.MiniPlayerBar
 import com.hikemusic.app.ui.components.SpatialSettingsSheet
 import com.hikemusic.app.ui.navigation.Screen
@@ -112,6 +113,7 @@ class MainActivity : ComponentActivity() {
             var currentScreen by remember { mutableStateOf<Screen>(Screen.Home) }
             var isPlayerExpanded by remember { mutableStateOf(false) }
             var showSpatialConfigSheet by remember { mutableStateOf(false) }
+            var showEqualizerSheet by remember { mutableStateOf(false) }
             var showAccountSheet by remember { mutableStateOf(false) }
             var showCreateSheet by remember { mutableStateOf(false) }
             var selectedAudioQuality by remember { mutableStateOf(AudioQualityTier.MAX_QUALITY) }
@@ -295,6 +297,7 @@ class MainActivity : ComponentActivity() {
                                 onToggleShuffle = { playerManager.toggleShuffle() },
                                 onToggleRepeat = { playerManager.toggleRepeat() },
                                 onSelectQueueTrack = { nextTrk -> handleTrackSelection(nextTrk, queue) },
+                                onOpenEqualizer = { showEqualizerSheet = true },
                                 onDismiss = { isPlayerExpanded = false }
                             )
                         }
@@ -306,6 +309,13 @@ class MainActivity : ComponentActivity() {
                             settings = spatialSettings,
                             onSettingsChanged = { playerManager.updateSpatialSettings(it) },
                             onDismiss = { showSpatialConfigSheet = false }
+                        )
+                    }
+
+                    // Hardware Audio Equalizer & DSP Modal
+                    if (showEqualizerSheet) {
+                        EqualizerSheet(
+                            onDismiss = { showEqualizerSheet = false }
                         )
                     }
 

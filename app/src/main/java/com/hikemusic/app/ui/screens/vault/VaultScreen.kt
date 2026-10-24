@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -115,6 +116,7 @@ fun VaultScreen(
     val tabs = if (isEffectivelyOffline) listOf("Downloaded Vault") else listOf("Downloaded Vault", "Library Playlists")
     var showClearDialog by remember { mutableStateOf(false) }
     var showCreateSheet by remember { mutableStateOf(false) }
+    var isImportModeForSheet by remember { mutableStateOf(false) }
     var selectedPlaylistDetail by remember { mutableStateOf<Playlist?>(null) }
 
     // Batch Download Deletion State
@@ -130,6 +132,7 @@ fun VaultScreen(
     if (showCreateSheet) {
         CreatePlaylistBottomSheet(
             repository = repository,
+            initialImportMode = isImportModeForSheet,
             onPlaylistCreated = { pl ->
                 selectedPlaylistDetail = pl
             },
@@ -461,7 +464,10 @@ fun VaultScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     IconButton(
-                        onClick = { showCreateSheet = true },
+                        onClick = {
+                            isImportModeForSheet = false
+                            showCreateSheet = true
+                        },
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
@@ -472,6 +478,25 @@ fun VaultScreen(
                             imageVector = Icons.Rounded.Add,
                             contentDescription = "Add Playlist",
                             tint = FrostWhite,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = {
+                            isImportModeForSheet = true
+                            showCreateSheet = true
+                        },
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(LiquidPillBackground)
+                            .border(1.dp, LiquidBorderCrisp, CircleShape)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Link,
+                            contentDescription = "Import YouTube Playlist",
+                            tint = LiquidAccentCyan,
                             modifier = Modifier.size(20.dp)
                         )
                     }
