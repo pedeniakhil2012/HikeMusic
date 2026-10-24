@@ -1,6 +1,8 @@
 package com.hikemusic.app.ui.components
 
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -8,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +19,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,7 +28,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.AddAPhoto
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.Edit
@@ -33,7 +40,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mail
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Phone
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Storage
@@ -552,12 +559,37 @@ fun ProfileStatCard(
     }
 }
 
+val PRESET_AVATARS = listOf(
+    "🎵 Beats" to "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=240&auto=format&fit=crop&q=80",
+    "🎧 Studio" to "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=240&auto=format&fit=crop&q=80",
+    "🎸 Acoustic" to "https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=240&auto=format&fit=crop&q=80",
+    "🎹 Synth" to "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=240&auto=format&fit=crop&q=80",
+    "🎙️ Vinyl" to "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=240&auto=format&fit=crop&q=80",
+    "🌌 Cosmic" to "https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=240&auto=format&fit=crop&q=80"
+)
+
+private fun saveAvatarToInternalStorage(context: android.content.Context, uri: android.net.Uri): String {
+    return try {
+        val dir = java.io.File(context.filesDir, "avatars").apply { mkdirs() }
+        val destFile = java.io.File(dir, "dp_${System.currentTimeMillis()}.jpg")
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            destFile.outputStream().use { output ->
+                input.copyTo(output)
+            }
+        }
+        destFile.toURI().toString()
+    } catch (e: Exception) {
+        uri.toString()
+    }
+}
+
 @Composable
 fun EditProfileDialog(
     user: TiDBUser,
     onDismiss: () -> Unit,
     onSaved: (TiDBUser) -> Unit
 ) {
+    val context = LocalContext.current
     var fullName by remember { mutableStateOf(user.fullName) }
     var phone by remember { mutableStateOf(user.phoneNumber ?: "") }
     var avatarUrl by remember { mutableStateOf(user.profilePictureUrl ?: "") }
@@ -565,11 +597,108 @@ fun EditProfileDialog(
     val scope = rememberCoroutineScope()
     val tiDBManager = remember { TiDBManager.getInstance() }
 
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            val localPath = saveAvatarToInternalStorage(context, uri)
+            avatarUrl = localPath
+        }
+    }
+
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Edit TiDB Profile", fontWeight = FontWeight.Bold, color = Color(0xFF0F172A)) },
+        title = { Text("Edit Hike Profile", fontWeight = FontWeight.Bold, color = Color(0xFF0F172A)) },
         text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+            ) {
+                // Live Avatar DP Preview & Picker
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(74.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFF1F5F9))
+                            .border(2.dp, AppleDynamicBlue, CircleShape)
+                            .clickable { galleryLauncher.launch("image/*") },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (avatarUrl.isNotBlank()) {
+                            AsyncImage(
+                                model = avatarUrl,
+                                contentDescription = "Profile Picture (DP)",
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AddAPhoto,
+                                    contentDescription = "Upload DP",
+                                    tint = AppleDynamicBlue,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                                Text(
+                                    text = "Upload DP",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = AppleDynamicBlue
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    OutlinedButton(
+                        onClick = { galleryLauncher.launch("image/*") },
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.height(30.dp)
+                    ) {
+                        Icon(Icons.Rounded.PhotoCamera, contentDescription = null, modifier = Modifier.size(14.dp), tint = AppleDynamicBlue)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Pick from Gallery", fontSize = 11.sp, color = AppleDynamicBlue)
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("Or Select Preset Style:", fontSize = 10.sp, color = Color(0xFF64748B), fontWeight = FontWeight.SemiBold)
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        items(PRESET_AVATARS) { (label, url) ->
+                            val isSelected = (avatarUrl == url)
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .border(
+                                        width = if (isSelected) 2.5.dp else 1.dp,
+                                        color = if (isSelected) AppleDynamicBlue else Color(0xFFCBD5E1),
+                                        shape = CircleShape
+                                    )
+                                    .clickable { avatarUrl = url }
+                            ) {
+                                AsyncImage(
+                                    model = url,
+                                    contentDescription = label,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
+                                )
+                            }
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = fullName,
                     onValueChange = { fullName = it },
@@ -589,7 +718,7 @@ fun EditProfileDialog(
                 OutlinedTextField(
                     value = avatarUrl,
                     onValueChange = { avatarUrl = it },
-                    label = { Text("Avatar Image URL") },
+                    label = { Text("Avatar URL or Image Path") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -600,16 +729,20 @@ fun EditProfileDialog(
                 onClick = {
                     if (isSaving) return@Button
                     scope.launch {
-                        isSaving = true
-                        val success = tiDBManager.updateUserProfile(
-                            userId = user.id,
-                            fullName = fullName,
-                            phoneNumber = phone.ifBlank { null },
-                            profilePicUrl = avatarUrl.ifBlank { null }
-                        )
-                        isSaving = false
-                        if (success) {
-                            onSaved(user.copy(fullName = fullName, phoneNumber = phone, profilePictureUrl = avatarUrl))
+                        try {
+                            isSaving = true
+                            val success = tiDBManager.updateUserProfile(
+                                userId = user.id,
+                                fullName = fullName,
+                                phoneNumber = phone.ifBlank { null },
+                                profilePicUrl = avatarUrl.ifBlank { null }
+                            )
+                            isSaving = false
+                            if (success) {
+                                onSaved(user.copy(fullName = fullName, phoneNumber = phone, profilePictureUrl = avatarUrl.ifBlank { null }))
+                            }
+                        } catch (t: Throwable) {
+                            isSaving = false
                         }
                     }
                 },
@@ -638,6 +771,7 @@ fun HikeAccountAuthDialog(
     onDismiss: () -> Unit,
     onSuccess: (TiDBUser) -> Unit
 ) {
+    val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 1)) } // 0 = Sign In, 1 = Register
     var identifier by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
@@ -645,11 +779,21 @@ fun HikeAccountAuthDialog(
     var fullName by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
+    var avatarUrl by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
     val tiDBManager = remember { TiDBManager.getInstance() }
+
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            val localPath = saveAvatarToInternalStorage(context, uri)
+            avatarUrl = localPath
+        }
+    }
 
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
@@ -683,8 +827,108 @@ fun HikeAccountAuthDialog(
             }
         },
         text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+            ) {
                 if (selectedTab == 1) {
+                    // Avatar DP Selector & Preview
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(76.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFF1F5F9))
+                                .border(2.dp, AppleDynamicBlue, CircleShape)
+                                .clickable { galleryLauncher.launch("image/*") },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (avatarUrl.isNotBlank()) {
+                                AsyncImage(
+                                    model = avatarUrl,
+                                    contentDescription = "Profile Picture (DP)",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AddAPhoto,
+                                        contentDescription = "Upload DP",
+                                        tint = AppleDynamicBlue,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                    Text(
+                                        text = "Add DP",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = AppleDynamicBlue
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        Row(
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedButton(
+                                onClick = { galleryLauncher.launch("image/*") },
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier.height(30.dp)
+                            ) {
+                                Icon(Icons.Rounded.PhotoCamera, contentDescription = null, modifier = Modifier.size(13.dp), tint = AppleDynamicBlue)
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Choose Photo", fontSize = 11.sp, color = AppleDynamicBlue)
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Or Choose an Avatar Style:",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF64748B)
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            items(PRESET_AVATARS) { (label, url) ->
+                                val isSelected = (avatarUrl == url)
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .border(
+                                            width = if (isSelected) 2.5.dp else 1.dp,
+                                            color = if (isSelected) AppleDynamicBlue else Color(0xFFCBD5E1),
+                                            shape = CircleShape
+                                        )
+                                        .clickable { avatarUrl = url }
+                                ) {
+                                    AsyncImage(
+                                        model = url,
+                                        contentDescription = label,
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     OutlinedTextField(
                         value = fullName,
                         onValueChange = { fullName = it },
@@ -757,13 +1001,18 @@ fun HikeAccountAuthDialog(
                         }
 
                         scope.launch {
-                            isLoading = true
-                            val loginRes = tiDBManager.loginUser(identifier.trim(), password.trim())
-                            isLoading = false
-                            loginRes.onSuccess { user ->
-                                onSuccess(user)
-                            }.onFailure { err ->
-                                errorMessage = err.localizedMessage ?: "Invalid credentials. Please try again."
+                            try {
+                                isLoading = true
+                                val loginRes = tiDBManager.loginUser(identifier.trim(), password.trim())
+                                isLoading = false
+                                loginRes.onSuccess { user ->
+                                    onSuccess(user)
+                                }.onFailure { err ->
+                                    errorMessage = err.localizedMessage ?: "Invalid credentials. Please try again."
+                                }
+                            } catch (t: Throwable) {
+                                isLoading = false
+                                errorMessage = t.localizedMessage ?: "Login failed. Please check your network."
                             }
                         }
                     } else {
@@ -774,28 +1023,34 @@ fun HikeAccountAuthDialog(
                         }
 
                         scope.launch {
-                            isLoading = true
-                            val regRes = tiDBManager.registerUser(
-                                username = username.trim(),
-                                fullName = fullName.trim(),
-                                email = email.trim(),
-                                phoneNumber = phone.ifBlank { null },
-                                passwordHash = password.trim()
-                            )
-                            isLoading = false
-
-                            regRes.onSuccess { newId ->
-                                val newUser = TiDBUser(
-                                    id = newId,
+                            try {
+                                isLoading = true
+                                val regRes = tiDBManager.registerUser(
                                     username = username.trim(),
                                     fullName = fullName.trim(),
                                     email = email.trim(),
                                     phoneNumber = phone.ifBlank { null },
-                                    profilePictureUrl = null
+                                    passwordHash = password.trim(),
+                                    profilePicUrl = avatarUrl.ifBlank { null }
                                 )
-                                onSuccess(newUser)
-                            }.onFailure { err ->
-                                errorMessage = err.localizedMessage ?: "Registration failed"
+                                isLoading = false
+
+                                regRes.onSuccess { newId ->
+                                    val newUser = TiDBUser(
+                                        id = newId,
+                                        username = username.trim(),
+                                        fullName = fullName.trim(),
+                                        email = email.trim(),
+                                        phoneNumber = phone.ifBlank { null },
+                                        profilePictureUrl = avatarUrl.ifBlank { null }
+                                    )
+                                    onSuccess(newUser)
+                                }.onFailure { err ->
+                                    errorMessage = err.localizedMessage ?: "Registration failed. Please check network."
+                                }
+                            } catch (t: Throwable) {
+                                isLoading = false
+                                errorMessage = t.localizedMessage ?: "Unexpected error during registration."
                             }
                         }
                     }

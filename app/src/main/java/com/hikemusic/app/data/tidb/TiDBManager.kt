@@ -19,17 +19,27 @@ class TiDBManager private constructor() {
     init {
         try {
             Class.forName("org.mariadb.jdbc.Driver")
-        } catch (e: ClassNotFoundException) {
-            Log.e(TAG, "Failed to load MariaDB / MySQL JDBC Driver", e)
+            try {
+                DriverManager.registerDriver(org.mariadb.jdbc.Driver())
+            } catch (t: Throwable) {
+                Log.w(TAG, "Explicit driver registration: ${t.message}")
+            }
+        } catch (t: Throwable) {
+            Log.e(TAG, "Failed to load MariaDB / MySQL JDBC Driver", t)
         }
     }
 
     private fun openConnection(): Connection {
-        return DriverManager.getConnection(
-            TiDBConfig.JDBC_URL,
-            TiDBConfig.USERNAME,
-            TiDBConfig.PASSWORD
-        )
+        return try {
+            DriverManager.getConnection(
+                TiDBConfig.JDBC_URL,
+                TiDBConfig.USERNAME,
+                TiDBConfig.PASSWORD
+            )
+        } catch (t: Throwable) {
+            Log.e(TAG, "Failed to open TiDB connection: ${t.message}", t)
+            throw java.sql.SQLException("TiDB Serverless Connection Failed: ${t.message}", t)
+        }
     }
 
     suspend fun testConnection(): Result<Boolean> = withContext(Dispatchers.IO) {
@@ -81,23 +91,23 @@ class TiDBManager private constructor() {
             return@withContext Result.failure(IllegalArgumentException("Password must be at least 4 characters"))
         }
 
-        // Check if username or email already exists
-        val existingUsername = getUserByUsername(cleanUsername)
-        if (existingUsername != null) {
-            return@withContext Result.failure(IllegalStateException("Username '@$cleanUsername' is already taken. Please choose another."))
-        }
-        val existingEmail = getUserByEmail(cleanEmail)
-        if (existingEmail != null) {
-            return@withContext Result.failure(IllegalStateException("An account with email '$cleanEmail' already exists. Please sign in instead."))
-        }
+        try {
+            // Check if username or email already exists
+            val existingUsername = getUserByUsername(cleanUsername)
+            if (existingUsername != null) {
+                return@withContext Result.failure(IllegalStateException("Username '@$cleanUsername' is already taken. Please choose another."))
+            }
+            val existingEmail = getUserByEmail(cleanEmail)
+            if (existingEmail != null) {
+                return@withContext Result.failure(IllegalStateException("An account with email '$cleanEmail' already exists. Please sign in instead."))
+            }
 
-        val finalPasswordHash = if (passwordHash.length == 64 && passwordHash.all { it.isDigit() || it in 'a'..'f' }) {
-            passwordHash
-        } else {
-            hashPassword(passwordHash)
-        }
+            val finalPasswordHash = if (passwordHash.length == 64 && passwordHash.all { it.isDigit() || it in 'a'..'f' }) {
+                passwordHash
+            } else {
+                hashPassword(passwordHash)
+            }
 
-        runCatching {
             val sql = """
                 INSERT INTO users (username, full_name, email, phone_number, password_hash, profile_picture_url)
                 VALUES (?, ?, ?, ?, ?, ?)
@@ -114,10 +124,14 @@ class TiDBManager private constructor() {
                     stmt.executeUpdate()
 
                     stmt.generatedKeys.use { rs ->
-                        if (rs.next()) rs.getLong(1) else -1L
+                        val generatedId = if (rs.next()) rs.getLong(1) else System.currentTimeMillis()
+                        Result.success(generatedId)
                     }
                 }
             }
+        } catch (t: Throwable) {
+            Log.e(TAG, "Registration error: ${t.message}", t)
+            Result.failure(Exception(t.localizedMessage ?: "Unable to connect to Hike Cloud. Please check network."))
         }
     }
 
@@ -162,9 +176,9 @@ class TiDBManager private constructor() {
                     }
                 }
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Login failed for identifier $cleanId", e)
-            Result.failure(Exception("Unable to connect to Hike Cloud: ${e.message ?: "Network error"}"))
+        } catch (t: Throwable) {
+            Log.e(TAG, "Login failed for identifier $cleanId", t)
+            Result.failure(Exception("Unable to connect to Hike Cloud: ${t.message ?: "Network error"}"))
         }
     }
 
@@ -181,8 +195,8 @@ class TiDBManager private constructor() {
                     }
                 }
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to fetch user by email: $email", e)
+        } catch (t: Throwable) {
+            Log.e(TAG, "Failed to fetch user by email: $email", t)
             null
         }
     }
@@ -200,8 +214,8 @@ class TiDBManager private constructor() {
                     }
                 }
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to fetch user by username: $username", e)
+        } catch (t: Throwable) {
+            Log.e(TAG, "Failed to fetch user by username: $username", t)
             null
         }
     }

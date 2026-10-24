@@ -75,25 +75,25 @@ class HikeAudioService : MediaSessionService() {
             .readTimeout(20, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .addInterceptor { chain ->
-                val request = chain.request().newBuilder()
+                val origReq = chain.request()
+                val host = origReq.url.host
+                val reqBuilder = origReq.newBuilder()
                     .header("User-Agent", androidChromeUserAgent)
-                    .header("Origin", "https://music.youtube.com")
-                    .header("Referer", "https://music.youtube.com/")
                     .header("Accept", "*/*")
                     .header("Connection", "keep-alive")
-                    .build()
-                chain.proceed(request)
+
+                // Only attach YouTube Origin/Referer to direct Google video streams
+                if (host.contains("googlevideo.com") || host.contains("youtube.com")) {
+                    reqBuilder.header("Origin", "https://music.youtube.com")
+                    reqBuilder.header("Referer", "https://music.youtube.com/")
+                }
+                chain.proceed(reqBuilder.build())
             }
             .build()
 
-        // 2. Wrap in OkHttpDataSource with cross-protocol redirect support and explicit headers
+        // 2. Wrap in OkHttpDataSource with cross-protocol redirect support
         val okHttpDataSourceFactory = OkHttpDataSource.Factory(streamingHttpClient)
             .setUserAgent(androidChromeUserAgent)
-            .setDefaultRequestProperties(mapOf(
-                "Origin" to "https://music.youtube.com",
-                "Referer" to "https://music.youtube.com/",
-                "Accept" to "*/*"
-            ))
 
         // 3. Wrap in DefaultDataSource.Factory for file:/// and content:// support
         val dataSourceFactory = DefaultDataSource.Factory(this, okHttpDataSourceFactory)
