@@ -31,22 +31,31 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import com.hikemusic.app.model.DownloadState
+import com.hikemusic.app.ui.theme.PixelPlayButtonLight
+import com.hikemusic.app.ui.theme.PixelPlayIconDark
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -126,8 +135,10 @@ fun NowPlayingScreen(
     modifier: Modifier = Modifier
 ) {
     val view = LocalView.current
+    val context = LocalContext.current
     val colors = rememberArtworkColors(track.artworkUrl)
 
+    var showOptionsMenu by remember { mutableStateOf(false) }
     var showQualitySheet by remember { mutableStateOf(false) }
     var showSpatialSheet by remember { mutableStateOf(false) }
     var showLyricsSheet by remember { mutableStateOf(false) }
@@ -159,14 +170,14 @@ fun NowPlayingScreen(
             .fillMaxSize()
             .background(LiquidCanvas)
     ) {
-        // Dynamic Ambient Backdrop Blur Glow (matching artwork tone)
+        // Dynamic Ambient Backdrop Halo: Extract dominant colors with soft blurred halo (alpha = 0.25f)
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.radialGradient(
                         colors = listOf(
-                            colors.dominant.copy(alpha = 0.28f),
+                            colors.dominant.copy(alpha = 0.25f),
                             colors.vibrant.copy(alpha = 0.12f),
                             LiquidCanvas,
                             LiquidCanvas
@@ -184,7 +195,7 @@ fun NowPlayingScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top Navigation Bar (Screen 2: Playing from [Source])
+            // Top Navigation Bar: Back button, album context, and 3-dots MoreVert button
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -194,9 +205,9 @@ fun NowPlayingScreen(
                     onClick = onDismiss,
                     modifier = Modifier
                         .size(42.dp)
-                        .clip(CircleShape)
+                        .clip(RoundedCornerShape(22.dp))
                         .background(LiquidPillBackground)
-                        .border(1.dp, LiquidBorderSubtle, CircleShape)
+                        .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(22.dp))
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
@@ -225,16 +236,16 @@ fun NowPlayingScreen(
                 }
 
                 IconButton(
-                    onClick = { showQueueSheet = true },
+                    onClick = { showOptionsMenu = true },
                     modifier = Modifier
                         .size(42.dp)
-                        .clip(CircleShape)
+                        .clip(RoundedCornerShape(22.dp))
                         .background(LiquidPillBackground)
-                        .border(1.dp, LiquidBorderSubtle, CircleShape)
+                        .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(22.dp))
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.MoreHoriz,
-                        contentDescription = "Options & Queue",
+                        imageVector = Icons.Rounded.MoreVert,
+                        contentDescription = "Track Options & Download",
                         tint = FrostWhite,
                         modifier = Modifier.size(22.dp)
                     )
@@ -297,13 +308,13 @@ fun NowPlayingScreen(
 
                 Spacer(modifier = Modifier.width(14.dp))
 
-                // Action Badge: Circular frosted button
+                // Action Badge: Squircle frosted button
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .clip(CircleShape)
+                        .clip(RoundedCornerShape(22.dp))
                         .background(LiquidPillBackground)
-                        .border(1.dp, LiquidBorderCrisp, CircleShape)
+                        .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(22.dp))
                         .clickable { showQueueSheet = true },
                     contentAlignment = Alignment.Center
                 ) {
@@ -318,7 +329,7 @@ fun NowPlayingScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // 3. Pill Scrubber Bar with Dynamic Drag Indicator (Screen 2)
+            // 3. Thick Pill Scrubber Bar (8.dp height) with smooth corner rounding and interactive touch expansion
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -327,7 +338,7 @@ fun NowPlayingScreen(
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(20.dp)
+                        .height(24.dp)
                         .pointerInput(Unit) {
                             detectTapGestures { offset ->
                                 val fraction = (offset.x / size.width).coerceIn(0f, 1f)
@@ -358,30 +369,30 @@ fun NowPlayingScreen(
                         (effectivePosition.toFloat() / durationMs).coerceIn(0f, 1f)
                     } else 0f
 
-                    // Background Track Capsule
+                    // Background Track Capsule (8.dp height)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(Color(0x33FFFFFF))
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color(0x26FFFFFF))
                     )
 
-                    // Active Progress Capsule
+                    // Active Progress Capsule (8.dp height)
                     Box(
                         modifier = Modifier
-                            .height(6.dp)
+                            .height(8.dp)
                             .width(maxWidth * progressRatio)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(Color(0xFF2DD4BF))
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(LiquidAccentCyan)
                     )
 
-                    // Tactile Scrubber Capsule Thumb Indicator (Screen 2)
+                    // Tactile Scrubber Capsule Thumb Indicator
                     Box(
                         modifier = Modifier
                             .offset(x = (maxWidth * progressRatio - 12.dp).coerceAtLeast(0.dp))
-                            .size(width = 24.dp, height = 10.dp)
-                            .clip(RoundedCornerShape(5.dp))
+                            .size(width = 24.dp, height = 12.dp)
+                            .clip(RoundedCornerShape(6.dp))
                             .background(Color.White)
                     )
                 }
@@ -409,19 +420,20 @@ fun NowPlayingScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // 4. Media Control Cluster (Screen 2: Shuffle, Prev, Circular Play/Pause with Glow Ring, Next, Repeat)
+            // 4. Media Control Cluster: Squircle Buttons (RoundedCornerShape 22.dp) and Main Play Button (72x72dp squircle #E2E8F0)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Shuffle Toggle
+                // Shuffle Toggle (Squircle)
                 IconButton(
                     onClick = onToggleShuffle,
                     modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(if (shuffleEnabled) LiquidAccentGlow else Color.Transparent)
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(if (shuffleEnabled) LiquidAccentGlow else LiquidPillBackground)
+                        .border(1.dp, if (shuffleEnabled) LiquidAccentCyan else LiquidBorderSubtle, RoundedCornerShape(22.dp))
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Shuffle,
@@ -431,33 +443,33 @@ fun NowPlayingScreen(
                     )
                 }
 
-                // Previous Button
+                // Previous Button (Squircle)
                 IconButton(
                     onClick = {
                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                         onPreviousClick()
                     },
                     modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(22.dp))
                         .background(LiquidPillBackground)
-                        .border(1.dp, LiquidBorderSubtle, CircleShape)
+                        .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(22.dp))
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.SkipPrevious,
                         contentDescription = "Previous",
                         tint = FrostWhite,
-                        modifier = Modifier.size(26.dp)
+                        modifier = Modifier.size(28.dp)
                     )
                 }
 
-                // Central Circular Play/Pause Button with Outer Glow Ring (Screen 2)
+                // Google Pixel Main Play/Pause Button: Elevated Pill/Squircle (72.dp x 72.dp, corner radius 24.dp, solid #E2E8F0)
                 Box(
                     modifier = Modifier
                         .size(72.dp)
-                        .clip(CircleShape)
-                        .background(Color.White)
-                        .border(2.5.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(PixelPlayButtonLight)
+                        .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(24.dp))
                         .clickable {
                             view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                             onPlayPauseClick()
@@ -466,7 +478,7 @@ fun NowPlayingScreen(
                 ) {
                     if (isBuffering) {
                         CircularProgressIndicator(
-                            color = Color(0xFF0A140F),
+                            color = PixelPlayIconDark,
                             strokeWidth = 3.dp,
                             modifier = Modifier.size(28.dp)
                         )
@@ -474,39 +486,40 @@ fun NowPlayingScreen(
                         Icon(
                             imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                             contentDescription = if (isPlaying) "Pause" else "Play",
-                            tint = Color(0xFF0A140F),
+                            tint = PixelPlayIconDark,
                             modifier = Modifier.size(38.dp)
                         )
                     }
                 }
 
-                // Next Button
+                // Next Button (Squircle)
                 IconButton(
                     onClick = {
                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                         onNextClick()
                     },
                     modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(22.dp))
                         .background(LiquidPillBackground)
-                        .border(1.dp, LiquidBorderSubtle, CircleShape)
+                        .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(22.dp))
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.SkipNext,
                         contentDescription = "Next",
                         tint = FrostWhite,
-                        modifier = Modifier.size(26.dp)
+                        modifier = Modifier.size(28.dp)
                     )
                 }
 
-                // Repeat / Lyrics / Utility Toggle
+                // Repeat Toggle (Squircle)
                 IconButton(
                     onClick = onToggleRepeat,
                     modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(if (repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF) LiquidAccentGlow else Color.Transparent)
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(if (repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF) LiquidAccentGlow else LiquidPillBackground)
+                        .border(1.dp, if (repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF) LiquidAccentCyan else LiquidBorderSubtle, RoundedCornerShape(22.dp))
                 ) {
                     Icon(
                         imageVector = if (repeatMode == androidx.media3.common.Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
@@ -630,6 +643,33 @@ fun NowPlayingScreen(
                     showQueueSheet = false
                 },
                 onDismiss = { showQueueSheet = false }
+            )
+        }
+
+        // Now Playing Options & Actions Bottom Sheet (Top-Right 3-Dots MoreVert)
+        if (showOptionsMenu) {
+            NowPlayingOptionsBottomSheet(
+                track = track,
+                downloadItem = downloadItem,
+                currentQuality = currentQuality,
+                onStartDownload = {
+                    onStartDownload()
+                    showOptionsMenu = false
+                },
+                onOpenQuality = {
+                    showOptionsMenu = false
+                    showQualitySheet = true
+                },
+                onShare = {
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, "Listen to ${track.title} on HikeMusic")
+                        putExtra(Intent.EXTRA_TEXT, "Listen to \"${track.title}\" by ${track.artist} on HikeMusic: https://youtu.be/${track.id}")
+                    }
+                    context.startActivity(Intent.createChooser(shareIntent, "Share Track"))
+                    showOptionsMenu = false
+                },
+                onDismiss = { showOptionsMenu = false }
             )
         }
     }
@@ -917,4 +957,180 @@ private fun formatMs(ms: Long): String {
     val minutes = totalSeconds / 60
     val seconds = totalSeconds % 60
     return "%d:%02d".format(minutes, seconds)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NowPlayingOptionsBottomSheet(
+    track: Track,
+    downloadItem: DownloadItem?,
+    currentQuality: AudioQualityTier,
+    onStartDownload: () -> Unit,
+    onOpenQuality: () -> Unit,
+    onShare: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val isDownloaded = downloadItem?.state == DownloadState.COMPLETED || track.isDownloaded
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = LiquidCanvas.copy(alpha = 0.98f),
+        scrimColor = Color(0xB3000000),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 32.dp)
+        ) {
+            // Header: Track thumbnail & title
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AsyncImage(
+                    model = track.artworkUrl,
+                    contentDescription = track.title,
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(12.dp)),
+                    contentScale = ContentScale.Crop
+                )
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = track.title,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = FrostWhite,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = track.artist,
+                        fontSize = 13.sp,
+                        color = LiquidDurationText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(LiquidPillBackground)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Close",
+                        tint = FrostSilver,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Action 1: Download Song (Direct Scoped Storage download)
+            NowPlayingOptionRow(
+                icon = Icons.Rounded.Download,
+                title = if (isDownloaded) "Downloaded in Vault" else "Download Song",
+                subtitle = if (isDownloaded) "Available offline in HikeDownloads/" else "Save high quality audio to offline storage",
+                iconTint = if (isDownloaded) LiquidAccentCyan else FrostWhite,
+                onClick = onStartDownload
+            )
+
+            // Action 2: View Artist
+            NowPlayingOptionRow(
+                icon = Icons.Rounded.Person,
+                title = "View Artist",
+                subtitle = "Browse releases and tracks by ${track.artist}",
+                iconTint = FrostWhite,
+                onClick = onDismiss
+            )
+
+            // Action 3: Add to Playlist
+            NowPlayingOptionRow(
+                icon = Icons.Rounded.PlaylistAdd,
+                title = "Add to Playlist",
+                subtitle = "Save to your custom personal playlists",
+                iconTint = FrostWhite,
+                onClick = onDismiss
+            )
+
+            // Action 4: Audio Quality Info
+            NowPlayingOptionRow(
+                icon = Icons.Rounded.HighQuality,
+                title = "Audio Quality Info",
+                subtitle = "${currentQuality.badge} • ${track.audioFormat.ifBlank { "Direct Hi-Res Stream" }}",
+                iconTint = LiquidAccentCyan,
+                onClick = onOpenQuality
+            )
+
+            // Action 5: Share Track
+            NowPlayingOptionRow(
+                icon = Icons.Rounded.Share,
+                title = "Share Track",
+                subtitle = "Share song link with friends",
+                iconTint = FrostWhite,
+                onClick = onShare
+            )
+        }
+    }
+}
+
+@Composable
+private fun NowPlayingOptionRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    iconTint: Color,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable { onClick() }
+            .padding(vertical = 10.dp, horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(LiquidPillBackground)
+                .border(1.dp, LiquidBorderSubtle, RoundedCornerShape(22.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = title,
+                tint = iconTint,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Spacer(modifier = Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = FrostWhite
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                fontSize = 12.sp,
+                color = LiquidDurationText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
 }

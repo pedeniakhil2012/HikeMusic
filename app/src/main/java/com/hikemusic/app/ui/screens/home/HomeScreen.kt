@@ -195,7 +195,7 @@ fun HomeScreen(
             .fillMaxSize()
             .background(LiquidCanvas)
     ) {
-        // Screen 1 Header: Greeting Typography ("Hello Maya!" / User Name) + Circular Glass Notification Button
+        // Screen 1 Header: Dynamic Personalized Greeting + Circular Glass Notification Button
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -203,9 +203,13 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val greetingName = if (userSession.isLoggedIn) userSession.shortName else "Maya"
+            val greetingText = if (userSession.isLoggedIn && userSession.displayName.isNotBlank()) {
+                "Welcome back, ${userSession.shortName}"
+            } else {
+                "Explore Music"
+            }
             Text(
-                text = "Hello $greetingName!",
+                text = greetingText,
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold,
                 color = FrostWhite,
@@ -493,7 +497,10 @@ fun HomeScreen(
                                 isCurrentTrack = currentTrack?.id == track.id,
                                 isPlaying = isPlaying,
                                 downloadItem = downloadStates[track.id],
-                                onTrackClick = { onTrackSelect(track, searchResults) },
+                                onTrackClick = { 
+                                    // Direct 1-to-1 dispatch using unique immutable videoId
+                                    onTrackSelect(track, listOf(track)) 
+                                },
                                 onDownloadClick = { downloadManager.startDownload(track) }
                             )
                         }
@@ -868,7 +875,7 @@ fun NewAlbumHeroCard(
                     .height(200.dp)
                     .padding(8.dp)
                     .clip(RoundedCornerShape(22.dp))
-                    .background(Color(0x1F222B))
+                    .background(LiquidSurfaceDark)
             ) {
                 if (artworkUrl.isNotBlank()) {
                     AsyncImage(
@@ -890,7 +897,7 @@ fun NewAlbumHeroCard(
                     text = tag,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF2DD4BF)
+                    color = LiquidAccentCyan
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(

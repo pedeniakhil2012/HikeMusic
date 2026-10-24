@@ -67,21 +67,17 @@ class HikeAudioService : MediaSessionService() {
 
         // 1. Configure dedicated high-performance OkHttpClient for audio streaming
         val streamingHttpClient = OkHttpClient.Builder()
-            .connectionPool(ConnectionPool(10, 5, TimeUnit.MINUTES))
+            .connectionPool(ConnectionPool(8, 5, TimeUnit.MINUTES))
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .addInterceptor { chain ->
-                val original = chain.request()
-                val requestBuilder = original.newBuilder()
-                    .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
+                val request = chain.request().newBuilder()
+                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36")
                     .header("Accept", "*/*")
-                    .header("Accept-Encoding", "identity") // Prevent premature gzip termination
                     .header("Connection", "keep-alive")
-                    .header("Origin", "https://www.youtube.com")
-                    .header("Referer", "https://www.youtube.com/")
-                    .header("Sec-Fetch-Mode", "navigate")
-                chain.proceed(requestBuilder.build())
+                    .build()
+                chain.proceed(request)
             }
             .build()
 
@@ -97,13 +93,13 @@ class HikeAudioService : MediaSessionService() {
             DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
         )
 
-        // Section 2.C: Aggressive LoadControl for long-form audio (> 1 minute)
+        // Adaptive Load Control: Aggressively buffer long audio tracks (keeping 60 seconds buffered ahead) and retain 30-second back-buffer
         val aggressiveLoadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                /* minBufferMs = */ 15_000,          // 15 seconds forward buffer
+                /* minBufferMs = */ 30_000,          // 30 seconds min buffer
                 /* maxBufferMs = */ 60_000,          // Keep 60 seconds buffered ahead
-                /* bufferForPlaybackMs = */ 2_000,   // Start playback after only 2s buffered
-                /* bufferForPlaybackAfterRebufferMs = */ 3_000
+                /* bufferForPlaybackMs = */ 2_500,   // Start playback after 2.5s
+                /* bufferForPlaybackAfterRebufferMs = */ 5_000
             )
             .setPrioritizeTimeOverSizeThresholds(true)
             .setBackBuffer(

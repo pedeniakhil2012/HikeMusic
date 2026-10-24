@@ -38,6 +38,7 @@ import com.hikemusic.app.model.DownloadItem
 import com.hikemusic.app.model.Track
 import com.hikemusic.app.ui.theme.FrostSilver
 import com.hikemusic.app.ui.theme.FrostWhite
+import com.hikemusic.app.ui.theme.LiquidAccentCyan
 import com.hikemusic.app.ui.theme.LiquidAccentGlow
 import com.hikemusic.app.ui.theme.LiquidBorderCrisp
 import com.hikemusic.app.ui.theme.LiquidBorderSubtle
@@ -62,8 +63,8 @@ fun TrackListItem(
 ) {
     val bgModifier = if (isSelected) {
         Modifier
-            .background(Color(0x332DD4BF))
-            .border(1.dp, Color(0xFF2DD4BF), RoundedCornerShape(14.dp))
+            .background(LiquidAccentGlow)
+            .border(1.dp, LiquidAccentCyan, RoundedCornerShape(14.dp))
     } else if (isCurrentTrack) {
         Modifier
             .background(LiquidAccentGlow)
@@ -86,8 +87,8 @@ fun TrackListItem(
                 modifier = Modifier
                     .size(24.dp)
                     .clip(CircleShape)
-                    .background(if (isSelected) Color(0xFF2DD4BF) else Color(0x22FFFFFF))
-                    .border(1.5.dp, if (isSelected) Color(0xFF2DD4BF) else Color(0x66FFFFFF), CircleShape),
+                    .background(if (isSelected) LiquidAccentCyan else Color(0x22FFFFFF))
+                    .border(1.5.dp, if (isSelected) LiquidAccentCyan else Color(0x66FFFFFF), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 if (isSelected) {

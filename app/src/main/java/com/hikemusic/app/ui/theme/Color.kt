@@ -6,43 +6,50 @@ import androidx.compose.ui.graphics.Color
 // Emerald-Tinted Liquid Glass System (2026 UI/UX Redesign)
 // =========================================================================
 
-// Base Canvas: Deep obsidian with soft forest/emerald radial ambient gradients
-val EmeraldCanvas = Color(0xFF060B08)
-val EmeraldCanvasDark = Color(0xFF0A140F)
+// Base Canvas: Deep obsidian space canvas (#07080B to #0D1117)
+val EmeraldCanvas = Color(0xFF07080B)
+val EmeraldCanvasDark = Color(0xFF0D1117)
 val EmeraldCanvasGlow = Color(0xFF0E1F16)
-val LiquidCanvas = Color(0xFF060B08)
-val LiquidCanvasPure = Color(0xFF060B08)
+val LiquidCanvas = Color(0xFF07080B)
+val LiquidCanvasPure = Color(0xFF07080B)
+val ObsidianSpaceCanvas = Color(0xFF07080B)
+val ObsidianSpaceDark = Color(0xFF0D1117)
 
-// Surface Elevation: Translucent dark-slate containers
-val EmeraldSurfaceContainer = Color(0x2E14211A)
+// Apple Music Style Glass Surfaces: Translucent frosted glass containers (Color(0x241F2633))
+val AppleMusicGlassSurface = Color(0x241F2633)
+val AppleMusicGlassBorder = Color(0x1FFFFFFF) // Color.White.copy(alpha = 0.12f)
+val EmeraldSurfaceContainer = Color(0x241F2633)
 val EmeraldSurfaceCard = Color(0x38192820)
 val EmeraldSurfaceElevated = Color(0x4D1F3127)
-val LiquidSurfaceDark = Color(0x2E14211A)
+val LiquidSurfaceDark = Color(0x241F2633)
 val LiquidSurfaceLight = Color(0x38192820)
-val LiquidSurfaceCard = Color(0x2A15221B)
-val LiquidPillBackground = Color(0x2E14211A)
+val LiquidSurfaceCard = Color(0x241F2633)
+val LiquidPillBackground = Color(0x241F2633)
 val LiquidPillElevated = Color(0x3D1B2D24)
 
-// Borders: Thin, crisp frosted outer stroke
-val LiquidBorderCrisp = Color(0x26FFFFFF)
-val LiquidBorderSubtle = Color(0x1AFFFFFF)
-val EmeraldBorderFrosted = Color(0x26FFFFFF)
+// Borders: Thin, crisp frosted outer stroke (1.dp frosted borders)
+val LiquidBorderCrisp = Color(0x1FFFFFFF) // Color.White.copy(alpha = 0.12f)
+val LiquidBorderSubtle = Color(0x14FFFFFF)
+val EmeraldBorderFrosted = Color(0x1FFFFFFF) // Color.White.copy(alpha = 0.12f)
 val EmeraldBorderCrisp = Color(0x3DFFFFFF)
 
-// Accent / Active Glow
-val LiquidAccentCyan = Color(0xFF2DD4BF)
+// Accent / Active Glow (Lush Forest Emerald Green - Zero Blue)
+val LiquidAccentCyan = Color(0xFF10B981)
 val LiquidAccentSlate = Color(0xFF10B981)
-val LiquidAccentGlow = Color(0x332DD4BF)
-val EmeraldAccentGreen = Color(0xFF2DD4BF)
+val LiquidAccentGlow = Color(0x3310B981)
+val EmeraldAccentGreen = Color(0xFF10B981)
 val EmeraldAccentLeaf = Color(0xFF10B981)
-val EmeraldAccentGlow = Color(0x332DD4BF)
-val GlowingSearchBlue = Color(0xFF007AFF)
+val EmeraldAccentGlow = Color(0x3310B981)
+val GlowingSearchBlue = Color(0xFF10B981)
+val GlowingSearchEmerald = Color(0xFF10B981)
 
-// Control Elements
-val LiquidControlPlay = Color(0xFFFFFFFF)
-val LiquidControlIconDark = Color(0xFF060B08)
+// Google Pixel / Material You Control Elements
+val PixelPlayButtonLight = Color(0xFFE2E8F0)
+val PixelPlayIconDark = Color(0xFF0F172A)
+val LiquidControlPlay = Color(0xFFE2E8F0)
+val LiquidControlIconDark = Color(0xFF0F172A)
 val LiquidDurationText = Color(0xFF8E8E93)
-val EmeraldDockBackdrop = Color(0xD9121E18)
+val EmeraldDockBackdrop = Color(0xCC0D1117)
 
 // Backward-compatible obsidian & glass aliases
 val ObsidianBase = LiquidCanvas

@@ -85,7 +85,6 @@ fun MiniPlayerBar(
                     shape = RoundedCornerShape(20.dp)
                 )
                 .background(LiquidSurfaceDark)
-                .clickable { onExpandClick() }
         ) {
             Column {
                 Row(
@@ -94,38 +93,48 @@ fun MiniPlayerBar(
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Left: Thumbnail (42dp x 42dp, rounded 10dp)
-                    AsyncImage(
-                        model = track.artworkUrl,
-                        contentDescription = track.title,
+                    // Left + Middle: Click body strictly to expand full player
+                    Row(
                         modifier = Modifier
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0x22FFFFFF)),
-                        contentScale = ContentScale.Crop
-                    )
-
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    // Middle: Title & Artist Name
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = track.title,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = TextPureWhite,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            .weight(1f)
+                            .clickable { onExpandClick() },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Thumbnail (42dp x 42dp, rounded 10dp)
+                        AsyncImage(
+                            model = track.artworkUrl,
+                            contentDescription = track.title,
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0x22FFFFFF)),
+                            contentScale = ContentScale.Crop
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = track.artist,
-                            fontSize = 12.sp,
-                            color = LiquidDurationText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+
+                        Spacer(modifier = Modifier.width(12.dp))
+
+                        // Title & Artist Name
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = track.title,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = TextPureWhite,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = track.artist,
+                                fontSize = 12.sp,
+                                color = LiquidDurationText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
+
+                    Spacer(modifier = Modifier.width(8.dp))
 
                     // Right: Quick Play/Pause and Next Vector Icon Buttons
                     IconButton(

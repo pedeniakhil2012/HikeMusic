@@ -52,6 +52,7 @@ import com.hikemusic.app.ui.theme.EmeraldCanvasDark
 import com.hikemusic.app.ui.theme.FrostSilver
 import com.hikemusic.app.ui.theme.FrostWhite
 import com.hikemusic.app.ui.theme.LiquidAccentCyan
+import com.hikemusic.app.ui.theme.LiquidAccentGlow
 import com.hikemusic.app.ui.theme.LiquidBorderCrisp
 import com.hikemusic.app.ui.theme.LiquidBorderSubtle
 import com.hikemusic.app.ui.theme.LiquidDurationText
@@ -341,7 +342,7 @@ fun AlbumDetailView(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(if (isSelected) Color(0x2E2DD4BF) else Color.Transparent)
+                                .background(if (isSelected) LiquidAccentGlow else Color.Transparent)
                                 .clickable { onTrackSelect(track, playlist.tracks) }
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,

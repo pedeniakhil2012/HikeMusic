@@ -37,7 +37,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.hikemusic.app.ui.theme.GlowingSearchBlue
+import com.hikemusic.app.ui.theme.GlowingSearchEmerald
 
 @Composable
 fun GlassSearchBar(
@@ -51,9 +51,9 @@ fun GlassSearchBar(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
 
-    // Smooth transition from subtle white border to glowing electric blue on focus
+    // Smooth transition from subtle white border to glowing lush emerald on focus
     val borderColor by animateColorAsState(
-        targetValue = if (isFocused) GlowingSearchBlue else Color.White.copy(alpha = 0.12f),
+        targetValue = if (isFocused) GlowingSearchEmerald else Color.White.copy(alpha = 0.12f),
         animationSpec = tween(durationMillis = 300),
         label = "BorderGlowAnimation"
     )
@@ -79,7 +79,7 @@ fun GlassSearchBar(
         Icon(
             imageVector = Icons.Rounded.Search,
             contentDescription = "Search",
-            tint = if (isFocused) GlowingSearchBlue else Color.White.copy(alpha = 0.5f)
+            tint = if (isFocused) GlowingSearchEmerald else Color.White.copy(alpha = 0.5f)
         )
         Spacer(modifier = Modifier.width(12.dp))
         BasicTextField(
@@ -87,7 +87,7 @@ fun GlassSearchBar(
             onValueChange = onQueryChange,
             interactionSource = interactionSource,
             textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
-            cursorBrush = SolidColor(GlowingSearchBlue),
+            cursorBrush = SolidColor(GlowingSearchEmerald),
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { onSearch() }),

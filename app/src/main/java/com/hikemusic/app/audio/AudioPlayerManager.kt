@@ -218,6 +218,13 @@ class AudioPlayerManager(private val context: Context) {
                 _isPlaying.value = false
                 stopProgressTracker()
             } else {
+                if (ctrl.playbackState == Player.STATE_IDLE || ctrl.playbackState == Player.STATE_ENDED) {
+                    if (ctrl.currentMediaItem == null && _currentTrack.value != null) {
+                        val item = buildMediaItem(_currentTrack.value!!)
+                        ctrl.setMediaItem(item, _playbackPosition.value)
+                    }
+                    ctrl.prepare()
+                }
                 ctrl.play()
                 _isPlaying.value = true
                 startProgressTracker()
@@ -225,6 +232,17 @@ class AudioPlayerManager(private val context: Context) {
         } catch (e: Exception) {
             Log.w(TAG, "MediaController togglePlayPause failed gracefully during reconnection", e)
         }
+    }
+
+    /**
+     * Strict 1-to-1 Track Identification on Search Click:
+     * Clears queue, resolves stream exclusively using track.id / videoId,
+     * sets exact media item, prepares and plays without appending unrelated tracks.
+     */
+    fun loadAndPlayExactTrack(track: Track) {
+        _playbackQueue.value = listOf(track)
+        _queueIndex.value = 0
+        playTrack(track, listOf(track))
     }
 
     fun seekTo(positionMs: Long) {

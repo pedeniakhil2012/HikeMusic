@@ -131,7 +131,11 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
 
             fun handleTrackSelection(track: Track, newQueue: List<Track>) {
-                playerManager.playTrack(track, newQueue)
+                if (newQueue.size == 1) {
+                    playerManager.loadAndPlayExactTrack(track)
+                } else {
+                    playerManager.playTrack(track, newQueue)
+                }
                 scope.launch {
                     repository.recordTrackPlayed(track)
                     repository.savePlaybackState(
@@ -368,11 +372,11 @@ fun FloatingIslandBottomNavigation(
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .padding(bottom = 16.dp)
-            .clip(RoundedCornerShape(36.dp))
+            .clip(RoundedCornerShape(32.dp))
             .border(
                 1.dp,
                 EmeraldBorderFrosted,
-                RoundedCornerShape(36.dp)
+                RoundedCornerShape(32.dp)
             )
             .background(EmeraldDockBackdrop)
             .padding(horizontal = 6.dp, vertical = 6.dp)
@@ -395,10 +399,10 @@ fun FloatingIslandBottomNavigation(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(24.dp))
-                        .background(if (isSelected) Color(0x332DD4BF) else Color.Transparent)
+                        .background(if (isSelected) Color(0x3310B981) else Color.Transparent)
                         .border(
                             1.dp,
-                            if (isSelected) Color(0x662DD4BF) else Color.Transparent,
+                            if (isSelected) Color(0x6610B981) else Color.Transparent,
                             RoundedCornerShape(24.dp)
                         )
                         .debouncedClickable(intervalMs = 300L) {

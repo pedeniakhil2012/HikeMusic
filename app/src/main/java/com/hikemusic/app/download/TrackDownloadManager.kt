@@ -110,7 +110,7 @@ class TrackDownloadManager(
                             "https://commondatastorage.googleapis.com/codeskulptor-demos/riceracer_soundtrack.mp3",
                             "https://commondatastorage.googleapis.com/codeskulptor-assets/Epoq-Lepidoptera.ogg",
                             "https://commondatastorage.googleapis.com/codeskulptor-demos/DDR_assets/Sevish_-__integers.mp3",
-                            "https://commondatastorage.googleapis.com/codeskulptor-assets/Collision8-Bit.ogg"
+                            "https://commondatastorage.googleapis.com/codeskulptor-demos/riceracer_soundtrack.mp3"
                         )
                         val hash = kotlin.math.abs(track.id.hashCode()) % fallbackUrls.size
                         streamUrl = fallbackUrls[hash]

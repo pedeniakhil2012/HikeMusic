@@ -46,7 +46,7 @@ object CuratedCatalog {
             album = "Midnight Cafe Chill",
             durationMs = 162000L,
             artworkUrl = "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=800&q=80",
-            streamUrl = "https://commondatastorage.googleapis.com/codeskulptor-assets/Collision8-Bit.ogg",
+            streamUrl = "https://commondatastorage.googleapis.com/codeskulptor-demos/riceracer_soundtrack.mp3",
             audioFormat = "OPUS 160k",
             bitRate = 160000
         ),
@@ -104,7 +104,7 @@ object CuratedCatalog {
             album = "This Is What Spatial Feels Like",
             durationMs = 209000L,
             artworkUrl = "https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=800&q=80",
-            streamUrl = "https://commondatastorage.googleapis.com/codeskulptor-assets/Collision8-Bit.ogg",
+            streamUrl = "https://commondatastorage.googleapis.com/codeskulptor-demos/DDR_assets/Sevish_-__integers.mp3",
             audioFormat = "OPUS 160k",
             bitRate = 160000
         )
