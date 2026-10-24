@@ -246,13 +246,17 @@ class PipedApiClient(
                 val items = itemSection.getAsJsonArray("contents") ?: continue
 
                 for (item in items) {
-                    val vr = item.asJsonObject.getAsJsonObject("videoRenderer") ?: continue
+                    val obj = item.asJsonObject
+                    val vr = obj.getAsJsonObject("videoRenderer")
+                        ?: obj.getAsJsonObject("compactVideoRenderer")
+                        ?: continue
                     val videoId = vr.get("videoId")?.asString ?: continue
 
                     // Title
-                    val title = vr.getAsJsonObject("title")
-                        ?.getAsJsonArray("runs")?.get(0)?.asJsonObject
-                        ?.get("text")?.asString ?: "Unknown Title"
+                    val titleObj = vr.getAsJsonObject("title")
+                    val title = titleObj?.getAsJsonArray("runs")?.get(0)?.asJsonObject?.get("text")?.asString
+                        ?: titleObj?.get("simpleText")?.asString
+                        ?: "Unknown Title"
 
                     // Artist / Channel
                     val artist = vr.getAsJsonObject("ownerText")
@@ -260,10 +264,17 @@ class PipedApiClient(
                         ?.get("text")?.asString
                         ?: vr.getAsJsonObject("shortBylineText")
                             ?.getAsJsonArray("runs")?.get(0)?.asJsonObject
-                            ?.get("text")?.asString ?: "YouTube Music"
+                            ?.get("text")?.asString
+                        ?: vr.getAsJsonObject("longBylineText")
+                            ?.getAsJsonArray("runs")?.get(0)?.asJsonObject
+                            ?.get("text")?.asString
+                        ?: "YouTube Music"
 
                     // Duration
-                    val durationText = vr.getAsJsonObject("lengthText")?.get("simpleText")?.asString ?: "3:30"
+                    val lengthObj = vr.getAsJsonObject("lengthText")
+                    val durationText = lengthObj?.get("simpleText")?.asString
+                        ?: lengthObj?.getAsJsonArray("runs")?.get(0)?.asJsonObject?.get("text")?.asString
+                        ?: "3:30"
                     val durationMs = parseDurationTextToMs(durationText)
 
                     // Thumbnail

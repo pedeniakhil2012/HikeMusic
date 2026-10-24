@@ -134,7 +134,7 @@ class MusicRepository(
     }
 
     suspend fun resolveStreamUrl(track: Track, forceRefresh: Boolean = false): Track = withContext(Dispatchers.IO) {
-        // If track has a local file that exists, use it directly!
+        // 1. If track has a local file that exists, use it directly!
         if (track.isDownloaded && !track.localFilePath.isNullOrBlank()) {
             val localFile = java.io.File(track.localFilePath)
             if (localFile.exists()) {
@@ -142,11 +142,12 @@ class MusicRepository(
             }
         }
 
-        // If not force refreshing and track already has a fresh direct stream URL in-memory (not expired fallback)
-        if (!forceRefresh &&
-            !track.streamUrl.isNullOrBlank() && 
-            track.streamUrl.contains("googlevideo.com") &&
-            !track.streamUrl.contains("codeskulptor")) {
+        // 2. Direct Audio Streams (MP3, OGG, AAC, HTTP streams) that are not googlevideo URLs don't expire
+        if (!forceRefresh && !track.streamUrl.isNullOrBlank()) {
+            if (!track.streamUrl.contains("googlevideo.com")) {
+                return@withContext track
+            }
+            // For googlevideo URLs, ensure token is not expired (300s / 5min safety buffer)
             val expireMatch = Regex("[?&]expire=([0-9]+)").find(track.streamUrl)
             val expireTime = expireMatch?.groupValues?.get(1)?.toLongOrNull() ?: 0L
             val isExpired = expireTime > 0L && (System.currentTimeMillis() / 1000) > (expireTime - 300)
@@ -155,7 +156,7 @@ class MusicRepository(
             }
         }
 
-        // Extract fresh direct playable stream via AudioStreamRepository multi-backend failover
+        // 3. Extract fresh direct playable stream via AudioStreamRepository multi-backend failover
         val playableUrl = AudioStreamRepository.getInstance().getPlayableAudioUrl(track.id)
         if (!playableUrl.isNullOrBlank()) {
             val isOpus = playableUrl.contains("opus", ignoreCase = true) || playableUrl.contains("audio%2Fwebm", ignoreCase = true)
@@ -165,6 +166,12 @@ class MusicRepository(
                 bitRate = if (isOpus) 160000 else 130000
             )
             return@withContext updated
+        }
+
+        // 4. Safe fallback: If resolution failed but the track already has a streamUrl (e.g. curated audio), retain it!
+        if (!track.streamUrl.isNullOrBlank()) {
+            android.util.Log.w("MusicRepository", "Falling back to existing streamUrl for track ${track.id} (${track.title})")
+            return@withContext track
         }
 
         android.util.Log.e("MusicRepository", "Failed to resolve stream URL for videoId: ${track.id} (${track.title})")

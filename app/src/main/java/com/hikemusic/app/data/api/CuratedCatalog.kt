@@ -7,18 +7,18 @@ object CuratedCatalog {
 
     val SPATIAL_EXPERIENCE_TRACKS = listOf(
         Track(
-            id = "spatial_01",
+            id = "4NRXx6U8ABQ",
             title = "Midnight Horizon (3D Dolby Stage)",
             artist = "Aetheria",
             album = "Spatial Dimensions Vol. 1",
             durationMs = 214000L,
             artworkUrl = "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800&q=80",
-            streamUrl = "https://commondatastorage.googleapis.com/codeskulptor-demos/riceracer_soundtrack.mp3",
+            streamUrl = "https://commondatastorage.googleapis.com/codeskulptor-assets/Epoq-Lepidoptera.ogg",
             audioFormat = "OPUS 160k (Spatial Master)",
             bitRate = 160000
         ),
         Track(
-            id = "spatial_02",
+            id = "Dx5qFachd3A",
             title = "Cyberpunk Neon Rain",
             artist = "Synthetix",
             album = "Binaural Tokyo 2088",
@@ -29,35 +29,35 @@ object CuratedCatalog {
             bitRate = 160000
         ),
         Track(
-            id = "spatial_03",
+            id = "UDVtMYqUAyw",
             title = "Interstellar Gravity Well",
             artist = "Cosmos Symphony",
             album = "Deep Space Acoustic Field",
             durationMs = 245000L,
             artworkUrl = "https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=800&q=80",
-            streamUrl = "https://commondatastorage.googleapis.com/codeskulptor-demos/DDR_assets/Sevish_-__integers.mp3",
+            streamUrl = "https://commondatastorage.googleapis.com/codeskulptor-assets/Epoq-Lepidoptera.ogg",
             audioFormat = "AAC 256k",
             bitRate = 256000
         ),
         Track(
-            id = "spatial_04",
+            id = "50VNCymT-Cs",
             title = "Lofi Rain Sanctuary",
             artist = "Komorebi Beats",
             album = "Midnight Cafe Chill",
             durationMs = 162000L,
             artworkUrl = "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=800&q=80",
-            streamUrl = "https://commondatastorage.googleapis.com/codeskulptor-demos/riceracer_soundtrack.mp3",
+            streamUrl = "https://commondatastorage.googleapis.com/codeskulptor-assets/Epoq-Lepidoptera.ogg",
             audioFormat = "OPUS 160k",
             bitRate = 160000
         ),
         Track(
-            id = "spatial_05",
+            id = "JGwWNGJdvx8",
             title = "Sub-Bass Atmospheric Resonance",
             artist = "Quantum Low-End",
             album = "Dolby Bass Test Lab",
             durationMs = 195000L,
             artworkUrl = "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=800&q=80",
-            streamUrl = "https://commondatastorage.googleapis.com/codeskulptor-demos/riceracer_soundtrack.mp3",
+            streamUrl = "https://commondatastorage.googleapis.com/codeskulptor-assets/Epoq-Lepidoptera.ogg",
             audioFormat = "OPUS 160k",
             bitRate = 160000
         )
@@ -65,18 +65,18 @@ object CuratedCatalog {
 
     val TRENDING_INITIAL_TRACKS = listOf(
         Track(
-            id = "trend_01",
+            id = "4NRXx6U8ABQ",
             title = "Blinding Echoes",
             artist = "The Weeknight",
             album = "After Daylight",
             durationMs = 200000L,
             artworkUrl = "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=800&q=80",
-            streamUrl = "https://commondatastorage.googleapis.com/codeskulptor-demos/riceracer_soundtrack.mp3",
+            streamUrl = "https://commondatastorage.googleapis.com/codeskulptor-assets/Epoq-Lepidoptera.ogg",
             audioFormat = "OPUS 160k",
             bitRate = 160000
         ),
         Track(
-            id = "trend_02",
+            id = "TUVcZfQe-Kw",
             title = "Levitating Waves",
             artist = "Dua Aura",
             album = "Future Spatial Nostalgia",
@@ -87,24 +87,24 @@ object CuratedCatalog {
             bitRate = 160000
         ),
         Track(
-            id = "trend_03",
+            id = "34Na4j8AVgA",
             title = "Starboy 3D Virtualization",
             artist = "Daft Punk ft. Abel",
             album = "Electronic Masterworks",
             durationMs = 230000L,
             artworkUrl = "https://images.unsplash.com/photo-1465847899084-d164df4dedc6?w=800&q=80",
-            streamUrl = "https://commondatastorage.googleapis.com/codeskulptor-demos/DDR_assets/Sevish_-__integers.mp3",
+            streamUrl = "https://commondatastorage.googleapis.com/codeskulptor-assets/Epoq-Lepidoptera.ogg",
             audioFormat = "AAC 256k",
             bitRate = 256000
         ),
         Track(
-            id = "trend_04",
+            id = "PEM0Vs8jf1w",
             title = "Golden Hour Soundstage",
             artist = "JVKE & Virtualizer",
             album = "This Is What Spatial Feels Like",
             durationMs = 209000L,
             artworkUrl = "https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=800&q=80",
-            streamUrl = "https://commondatastorage.googleapis.com/codeskulptor-demos/DDR_assets/Sevish_-__integers.mp3",
+            streamUrl = "https://commondatastorage.googleapis.com/codeskulptor-assets/Epoq-Lepidoptera.ogg",
             audioFormat = "OPUS 160k",
             bitRate = 160000
         )

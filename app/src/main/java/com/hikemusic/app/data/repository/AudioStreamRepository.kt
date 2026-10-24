@@ -152,16 +152,20 @@ class AudioStreamRepository @Inject constructor() {
             }
 
             val streamingData = root.getAsJsonObject("streamingData") ?: return null
-            val adaptiveFormats = streamingData.getAsJsonArray("adaptiveFormats") ?: return null
+            val adaptiveFormats = streamingData.getAsJsonArray("adaptiveFormats")
+            val muxedFormats = streamingData.getAsJsonArray("formats")
+
+            val formatsToInspect = mutableListOf<com.google.gson.JsonObject>()
+            adaptiveFormats?.forEach { if (it.isJsonObject) formatsToInspect.add(it.asJsonObject) }
+            muxedFormats?.forEach { if (it.isJsonObject) formatsToInspect.add(it.asJsonObject) }
+
+            if (formatsToInspect.isEmpty()) return null
 
             var bestUrl: String? = null
             var bestScore = 0
 
-            for (i in 0 until adaptiveFormats.size()) {
-                val formatObj = adaptiveFormats.get(i).asJsonObject
+            for (formatObj in formatsToInspect) {
                 val mimeType = formatObj.get("mimeType")?.asString ?: ""
-                if (!mimeType.contains("audio", ignoreCase = true)) continue
-
                 val streamUrl = formatObj.get("url")?.asString ?: ""
                 if (streamUrl.isBlank()) continue
 
@@ -169,10 +173,14 @@ class AudioStreamRepository @Inject constructor() {
                 val bitrate = formatObj.get("bitrate")?.asInt ?: 0
                 val isOpus251 = (itag == 251)
                 val isAac140 = (itag == 140)
-                val isOpus = mimeType.contains("opus", ignoreCase = true)
+                val isAudioOnly = mimeType.contains("audio", ignoreCase = true) && !mimeType.contains("video", ignoreCase = true)
+                val isMuxed = mimeType.contains("video", ignoreCase = true) && mimeType.contains("audio", ignoreCase = true)
 
-                // Priority: 1. Opus 160k (itag 251) -> 2. AAC 130k (itag 140) -> 3. Bitrate score
-                val score = bitrate + if (isOpus251) 60000 else if (isOpus) 30000 else if (isAac140) 40000 else 0
+                // Must contain audio track
+                if (!isAudioOnly && !isMuxed && !mimeType.contains("audio", ignoreCase = true)) continue
+
+                // Priority: 1. Opus 160k (itag 251) -> 2. AAC 130k (itag 140) -> 3. Audio-only -> 4. Muxed streams
+                val score = bitrate + if (isOpus251) 60000 else if (isAac140) 40000 else if (isAudioOnly) 30000 else 10000
                 if (score > bestScore) {
                     bestScore = score
                     bestUrl = streamUrl
@@ -214,16 +222,19 @@ class AudioStreamRepository @Inject constructor() {
                     } catch (e: Exception) {
                         return@use
                     }
-                    val adaptiveFormats = root.getAsJsonArray("adaptiveFormats") ?: return@use
+                    val adaptiveFormats = root.getAsJsonArray("adaptiveFormats")
+                    val formatStreams = root.getAsJsonArray("formatStreams")
+                    val allFormats = mutableListOf<com.google.gson.JsonObject>()
+                    adaptiveFormats?.forEach { if (it.isJsonObject) allFormats.add(it.asJsonObject) }
+                    formatStreams?.forEach { if (it.isJsonObject) allFormats.add(it.asJsonObject) }
+
+                    if (allFormats.isEmpty()) return@use
 
                     var bestUrl: String? = null
                     var bestScore = 0
 
-                    for (i in 0 until adaptiveFormats.size()) {
-                        val formatObj = adaptiveFormats.get(i).asJsonObject
+                    for (formatObj in allFormats) {
                         val mimeType = (formatObj.get("type") ?: formatObj.get("mimeType"))?.asString ?: ""
-                        if (!mimeType.contains("audio", ignoreCase = true)) continue
-
                         var streamUrl = formatObj.get("url")?.asString ?: ""
                         if (streamUrl.isBlank()) continue
 
@@ -236,9 +247,12 @@ class AudioStreamRepository @Inject constructor() {
                         val bitrate = formatObj.get("bitrate")?.asInt ?: 0
                         val isOpus251 = (itag == 251)
                         val isAac140 = (itag == 140)
-                        val isOpus = mimeType.contains("opus", ignoreCase = true)
+                        val isAudioOnly = mimeType.contains("audio", ignoreCase = true) && !mimeType.contains("video", ignoreCase = true)
+                        val isMuxed = mimeType.contains("video", ignoreCase = true) && mimeType.contains("audio", ignoreCase = true)
 
-                        val score = bitrate + if (isOpus251) 60000 else if (isOpus) 30000 else if (isAac140) 20000 else 0
+                        if (!isAudioOnly && !isMuxed && !mimeType.contains("audio", ignoreCase = true)) continue
+
+                        val score = bitrate + if (isOpus251) 60000 else if (isAac140) 40000 else if (isAudioOnly) 30000 else 10000
                         if (score > bestScore) {
                             bestScore = score
                             bestUrl = streamUrl
