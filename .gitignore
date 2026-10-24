@@ -62,3 +62,9 @@ Thumbs.db
 
 # Workspace helper
 powershell.cmd
+
+# Audio and media samples
+*.mp3
+*.m4a
+*.webm
+
