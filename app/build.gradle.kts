@@ -12,8 +12,8 @@ android {
         applicationId = "com.hikemusic.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 32
-        versionName = "1.6.9"
+        versionCode = 33
+        versionName = "1.7.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

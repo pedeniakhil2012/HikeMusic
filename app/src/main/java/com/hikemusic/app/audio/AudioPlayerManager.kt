@@ -146,8 +146,6 @@ class AudioPlayerManager(private val context: Context) {
         _duration.value = if (track.durationMs > 0L) track.durationMs else 180_000L
         _isBuffering.value = true
 
-        startPlaybackWatchdog(track)
-
         scope.launch {
             val ctrl = getController() ?: run {
                 Log.w(TAG, "Controller not ready yet, queuing track")
@@ -393,56 +391,22 @@ class AudioPlayerManager(private val context: Context) {
             Uri.parse(track.playbackUri)
         }
 
-        val mimeType = when {
-            track.playbackUri.contains("mime=audio%2Fwebm") || track.playbackUri.contains("audio/webm") || track.playbackUri.contains("itag=251") -> androidx.media3.common.MimeTypes.AUDIO_WEBM
-            track.playbackUri.contains("mime=audio%2Fmp4") || track.playbackUri.contains("audio/mp4") || track.playbackUri.contains("itag=140") || track.playbackUri.contains("itag=139") -> androidx.media3.common.MimeTypes.AUDIO_MP4
-            track.playbackUri.endsWith(".opus", ignoreCase = true) -> androidx.media3.common.MimeTypes.AUDIO_OPUS
-            track.playbackUri.endsWith(".m4a", ignoreCase = true) || track.playbackUri.endsWith(".mp4", ignoreCase = true) -> androidx.media3.common.MimeTypes.AUDIO_MP4
-            track.playbackUri.endsWith(".mp3", ignoreCase = true) -> androidx.media3.common.MimeTypes.AUDIO_MPEG
-            else -> null
-        }
-
         val builder = MediaItem.Builder()
             .setMediaId(track.id)
             .setUri(uri)
             .setMediaMetadata(metadata)
 
-        if (mimeType != null) {
-            builder.setMimeType(mimeType)
+        // Only explicitly set container MIME type for segmented HLS playlists (.m3u8);
+        // for progressive streams (mp4, webm, opus, m4a, mp3), allow ExoPlayer's extractors
+        // to auto-sniff the container format safely without sample/container MIME mismatches.
+        if (track.playbackUri.contains(".m3u8", ignoreCase = true) || track.playbackUri.contains("hlsManifestUrl", ignoreCase = true)) {
+            builder.setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
         }
 
         return builder.build()
     }
 
-    private var playbackWatchdogJob: Job? = null
     private var isRecoveringPlayback = false
-
-    private fun startPlaybackWatchdog(targetTrack: Track) {
-        playbackWatchdogJob?.cancel()
-        playbackWatchdogJob = scope.launch {
-            // Monitor startup for up to 4.4 seconds (22 * 200ms)
-            var ticks = 0
-            while (isActive && ticks < 22) {
-                delay(200)
-                ticks++
-                val ctrl = controller ?: continue
-                if (ctrl.isPlaying && ctrl.playbackState == Player.STATE_READY) {
-                    _isBuffering.value = false
-                    return@launch
-                }
-            }
-
-            // If still buffering after 4.4s and track is active
-            val current = _currentTrack.value
-            if (current != null && current.id == targetTrack.id && !current.isDownloaded && !isRecoveringPlayback) {
-                val ctrl = controller
-                if (ctrl != null && (ctrl.playbackState == Player.STATE_BUFFERING || !ctrl.isPlaying)) {
-                    Log.w(TAG, "Playback startup stall watchdog triggered for ${targetTrack.id} (${targetTrack.title}). Executing automatic format failover...")
-                    triggerStreamRecovery(targetTrack, targetPosition = 0L)
-                }
-            }
-        }
-    }
 
     private fun triggerStreamRecovery(stalledTrack: Track, targetPosition: Long = 0L) {
         if (isRecoveringPlayback) return
@@ -478,10 +442,6 @@ class AudioPlayerManager(private val context: Context) {
                     ctrl.playWhenReady = true
                     ctrl.play()
                     Log.i(TAG, "Stream recovery succeeded for ${refreshed.id} with ${refreshed.audioFormat}")
-
-                    isRecoveringPlayback = false
-                    // Start new watchdog to confirm recovered stream is playing
-                    startPlaybackWatchdog(refreshed)
                     return@launch
                 } else {
                     Log.e(TAG, "Stream recovery returned no valid alternate stream for ${stalledTrack.id}")
@@ -510,21 +470,11 @@ class AudioPlayerManager(private val context: Context) {
 
                     if (c.playbackState == Player.STATE_BUFFERING) {
                         consecutiveBufferingTicks++
-                        // If buffering locks up continuously for > 4.4 seconds (22 ticks * 200ms) on long audio
-                        if (consecutiveBufferingTicks == 22) {
-                            Log.w("HikeAudio", "Network chunk stalled at ${pos}ms. Resuming connection...")
-                            try {
-                                c.seekTo(pos)
-                                c.prepare()
-                                c.play()
-                            } catch (e: Exception) {
-                                Log.w("HikeAudio", "Immediate seek-resume failed: ${e.message}")
-                            }
-                        } else if (consecutiveBufferingTicks == 35) {
-                            // If still stuck at 7 seconds, refresh unthrottled stream token from API
+                        // If buffering locks up continuously for > 15 seconds (75 ticks * 200ms) on a weak connection
+                        if (consecutiveBufferingTicks == 75) {
                             val current = _currentTrack.value
                             if (current != null && !current.isDownloaded) {
-                                Log.w("HikeAudio", "Persistent buffering stall at ${pos}ms. Triggering stream recovery...")
+                                Log.w("HikeAudio", "Persistent buffering stall at ${pos}ms. Triggering unthrottled failover...")
                                 triggerStreamRecovery(current, pos)
                             }
                         }
@@ -577,7 +527,6 @@ class AudioPlayerManager(private val context: Context) {
             _isPlaying.value = isPlaying
             if (isPlaying) {
                 _isBuffering.value = false
-                playbackWatchdogJob?.cancel()
                 startProgressTracker()
             } else {
                 if (controller?.playbackState != Player.STATE_BUFFERING) {
@@ -602,7 +551,6 @@ class AudioPlayerManager(private val context: Context) {
                 lastReportedPosition = currentPos
             } else if (playbackState == Player.STATE_READY) {
                 _isBuffering.value = false
-                playbackWatchdogJob?.cancel()
                 val dur = controller?.duration ?: 0L
                 if (dur > 0L) {
                     _duration.value = dur

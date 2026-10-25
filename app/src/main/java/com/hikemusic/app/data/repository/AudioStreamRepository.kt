@@ -202,13 +202,18 @@ class AudioStreamRepository @Inject constructor() {
                 // Must contain audio track
                 if (!isAudioOnly && !isMuxed && !mimeType.contains("audio", ignoreCase = true)) continue
 
-                // When preferAac is true, prioritize AAC 130k (itag 140) for universal hardware decoding
-                val formatBonus = if (preferAac) {
-                    if (isAac140) 80000 else if (isOpus251) 40000 else if (isAudioOnly) 20000 else 10000
+                // We are an audio player: always strictly prioritize dedicated audio-only streams (AAC 140 / Opus 251).
+                // Muxed video streams (itag 18 / 22) are only used as an extreme last resort if no audio streams exist.
+                val baseScore = if (isAudioOnly) {
+                    when {
+                        isAac140 -> if (preferAac) 10_000_000 else 8_000_000
+                        isOpus251 -> if (preferAac) 8_000_000 else 10_000_000
+                        else -> 5_000_000
+                    }
                 } else {
-                    if (isOpus251) 80000 else if (isAac140) 40000 else if (isAudioOnly) 20000 else 10000
+                    100_000 // Last-resort muxed video
                 }
-                val score = bitrate + formatBonus
+                val score = baseScore + bitrate
                 if (score > bestScore) {
                     bestScore = score
                     bestUrl = streamUrl
@@ -280,7 +285,16 @@ class AudioStreamRepository @Inject constructor() {
 
                         if (!isAudioOnly && !isMuxed && !mimeType.contains("audio", ignoreCase = true)) continue
 
-                        val score = bitrate + if (isOpus251) 60000 else if (isAac140) 40000 else if (isAudioOnly) 30000 else 10000
+                        val baseScore = if (isAudioOnly) {
+                            when {
+                                isOpus251 -> 10_000_000
+                                isAac140 -> 8_000_000
+                                else -> 5_000_000
+                            }
+                        } else {
+                            100_000
+                        }
+                        val score = baseScore + bitrate
                         if (score > bestScore) {
                             bestScore = score
                             bestUrl = streamUrl
