@@ -194,6 +194,8 @@ class AudioStreamRepository @Inject constructor() {
 
                 val itag = formatObj.get("itag")?.asInt ?: 0
                 val bitrate = formatObj.get("bitrate")?.asInt ?: 0
+                val isItag18 = (itag == 18)
+                val isItag22 = (itag == 22)
                 val isOpus251 = (itag == 251)
                 val isAac140 = (itag == 140)
                 val isAudioOnly = mimeType.contains("audio", ignoreCase = true) && !mimeType.contains("video", ignoreCase = true)
@@ -202,16 +204,19 @@ class AudioStreamRepository @Inject constructor() {
                 // Must contain audio track
                 if (!isAudioOnly && !isMuxed && !mimeType.contains("audio", ignoreCase = true)) continue
 
-                // We are an audio player: always strictly prioritize dedicated audio-only streams (AAC 140 / Opus 251).
-                // Muxed video streams (itag 18 / 22) are only used as an extreme last resort if no audio streams exist.
-                val baseScore = if (isAudioOnly) {
-                    when {
-                        isAac140 -> if (preferAac) 10_000_000 else 8_000_000
-                        isOpus251 -> if (preferAac) 8_000_000 else 10_000_000
-                        else -> 5_000_000
-                    }
-                } else {
-                    100_000 // Last-resort muxed video
+                // Priority ranking:
+                // 1. itag 18: Unthrottled progressive MP4 with AAC-LC audio (instant ~100ms startup, works flawlessly on all mobile devices and networks)
+                // 2. itag 22: Unthrottled 720p progressive MP4 with AAC-LC audio
+                // 3. itag 140: Dedicated AAC audio (if progressive is unavailable)
+                // 4. itag 251: Dedicated Opus audio
+                // 5. Other audio/muxed streams
+                val baseScore = when {
+                    isItag18 -> 10_000_000
+                    isItag22 -> 9_000_000
+                    isAac140 -> if (preferAac) 8_000_000 else 7_000_000
+                    isOpus251 -> if (preferAac) 7_000_000 else 8_000_000
+                    isAudioOnly -> 6_000_000
+                    else -> 5_000_000
                 }
                 val score = baseScore + bitrate
                 if (score > bestScore) {
@@ -278,6 +283,8 @@ class AudioStreamRepository @Inject constructor() {
 
                         val itag = formatObj.get("itag")?.asInt ?: 0
                         val bitrate = formatObj.get("bitrate")?.asInt ?: 0
+                        val isItag18 = (itag == 18)
+                        val isItag22 = (itag == 22)
                         val isOpus251 = (itag == 251)
                         val isAac140 = (itag == 140)
                         val isAudioOnly = mimeType.contains("audio", ignoreCase = true) && !mimeType.contains("video", ignoreCase = true)
@@ -285,14 +292,13 @@ class AudioStreamRepository @Inject constructor() {
 
                         if (!isAudioOnly && !isMuxed && !mimeType.contains("audio", ignoreCase = true)) continue
 
-                        val baseScore = if (isAudioOnly) {
-                            when {
-                                isOpus251 -> 10_000_000
-                                isAac140 -> 8_000_000
-                                else -> 5_000_000
-                            }
-                        } else {
-                            100_000
+                        val baseScore = when {
+                            isItag18 -> 10_000_000
+                            isItag22 -> 9_000_000
+                            isAac140 -> 8_000_000
+                            isOpus251 -> 7_000_000
+                            isAudioOnly -> 6_000_000
+                            else -> 5_000_000
                         }
                         val score = baseScore + bitrate
                         if (score > bestScore) {

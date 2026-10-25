@@ -110,7 +110,7 @@ class HikeAudioService : MediaSessionService() {
         // Adaptive Load Control: Instantaneous audio startup (500ms initial buffer) with stable 30s forward buffer
         val aggressiveLoadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                /* minBufferMs = */ 4_000,           // 4 seconds min buffer
+                /* minBufferMs = */ 2_000,           // 2 seconds min buffer for instant start
                 /* maxBufferMs = */ 30_000,          // Keep 30 seconds buffered ahead
                 /* bufferForPlaybackMs = */ 500,     // Start playback immediately after 0.5s!
                 /* bufferForPlaybackAfterRebufferMs = */ 1_000
@@ -203,8 +203,7 @@ class HikeAudioService : MediaSessionService() {
                     consecutiveErrorRetries = 0
                     val sessionId = exoPlayer.audioSessionId
                     if (sessionId != C.AUDIO_SESSION_ID_UNSET && sessionId != 0) {
-                        audioEffectManager?.attachToAudioSession(sessionId)
-                        spatialAudioEngine?.attachToAudioSession(sessionId)
+                        runCatching { audioEffectManager?.attachToAudioSession(sessionId) }
                     }
                 }
             }
@@ -212,8 +211,7 @@ class HikeAudioService : MediaSessionService() {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 Log.d("HikeAudioService", "onAudioSessionIdChanged: $audioSessionId")
                 if (audioSessionId != C.AUDIO_SESSION_ID_UNSET && audioSessionId != 0) {
-                    audioEffectManager?.attachToAudioSession(audioSessionId)
-                    spatialAudioEngine?.attachToAudioSession(audioSessionId)
+                    runCatching { audioEffectManager?.attachToAudioSession(audioSessionId) }
                 }
             }
 

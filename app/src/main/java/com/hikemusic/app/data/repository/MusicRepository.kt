@@ -170,7 +170,7 @@ class MusicRepository(
         )
         if (!playableUrl.isNullOrBlank()) {
             val isOpus = playableUrl.contains("opus", ignoreCase = true) || playableUrl.contains("audio%2Fwebm", ignoreCase = true) || playableUrl.contains("itag=251")
-            val isAac = playableUrl.contains("audio%2Fmp4", ignoreCase = true) || playableUrl.contains("itag=140") || playableUrl.contains("itag=139")
+            val isAac = playableUrl.contains("audio%2Fmp4", ignoreCase = true) || playableUrl.contains("itag=140") || playableUrl.contains("itag=139") || playableUrl.contains("itag=18") || playableUrl.contains("itag=22")
             val updated = track.copy(
                 streamUrl = playableUrl,
                 audioFormat = if (isOpus) "OPUS 160k" else if (isAac) "AAC 130k" else "HQ AUDIO",

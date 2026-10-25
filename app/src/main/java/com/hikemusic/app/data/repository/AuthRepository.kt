@@ -40,7 +40,7 @@ class AuthRepository(context: Context) {
         val json = prefs.getString(KEY_SESSION, null) ?: return UserSession(isLoggedIn = false)
         return try {
             val loaded = gson.fromJson(json, UserSession::class.java) ?: UserSession(isLoggedIn = false)
-            if (loaded.email?.contains("pedeniakhil@pedeniakhil.dpdns.org", ignoreCase = true) == true) {
+            if (loaded.email?.let { it.contains("pedeniakhil", ignoreCase = true) || it.contains("@hikemusic.app", ignoreCase = true) } == true) {
                 val cleaned = loaded.copy(email = null)
                 persistSession(cleaned)
                 cleaned
@@ -53,7 +53,7 @@ class AuthRepository(context: Context) {
     }
 
     private fun persistSession(session: UserSession) {
-        val sanitized = if (session.email?.contains("pedeniakhil@pedeniakhil.dpdns.org", ignoreCase = true) == true) {
+        val sanitized = if (session.email?.let { it.contains("pedeniakhil", ignoreCase = true) || it.contains("@hikemusic.app", ignoreCase = true) } == true) {
             session.copy(email = null)
         } else {
             session
@@ -65,7 +65,7 @@ class AuthRepository(context: Context) {
 
     suspend fun loginHikeAccount(user: com.hikemusic.app.data.tidb.TiDBUser): Result<UserSession> = withContext(Dispatchers.IO) {
         try {
-            val cleanEmail = user.email.takeIf { it.isNotBlank() && !it.contains("pedeniakhil@pedeniakhil.dpdns.org", ignoreCase = true) }
+            val cleanEmail = user.email.takeIf { it.isNotBlank() && !it.contains("pedeniakhil", ignoreCase = true) && !it.contains("@hikemusic.app", ignoreCase = true) }
             val updated = UserSession(
                 isLoggedIn = true,
                 userId = user.id.toString(),

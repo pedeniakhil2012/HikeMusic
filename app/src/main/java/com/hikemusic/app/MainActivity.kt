@@ -165,7 +165,7 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
 
             fun handleTrackSelection(track: Track, newQueue: List<Track>) {
-                if (track.id == currentTrack?.id) {
+                if (track.id == currentTrack?.id && isPlaying) {
                     isPlayerExpanded = true
                     return
                 }

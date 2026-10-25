@@ -127,7 +127,7 @@ fun UserProfileBottomSheet(
     var tiDBUser by remember {
         mutableStateOf<TiDBUser?>(
             if (session.isLoggedIn) {
-                val cleanEmail = if (session.email?.contains("pedeniakhil@pedeniakhil.dpdns.org", ignoreCase = true) == true) "" else (session.email ?: "")
+                val cleanEmail = if (session.email?.contains("pedeniakhil", ignoreCase = true) == true || session.email?.contains("@hikemusic.app", ignoreCase = true) == true) "" else (session.email ?: "")
                 TiDBUser(
                     id = session.userId.toLongOrNull() ?: System.currentTimeMillis(),
                     username = session.displayName,
@@ -147,7 +147,7 @@ fun UserProfileBottomSheet(
     // Fetch TiDB live metadata
     LaunchedEffect(session.isLoggedIn, session.email) {
         if (session.isLoggedIn) {
-            val cleanEmail = if (session.email?.contains("pedeniakhil@pedeniakhil.dpdns.org", ignoreCase = true) == true) "" else (session.email ?: "")
+            val cleanEmail = if (session.email?.contains("pedeniakhil", ignoreCase = true) == true || session.email?.contains("@hikemusic.app", ignoreCase = true) == true) "" else (session.email ?: "")
             if (tiDBUser == null) {
                 tiDBUser = TiDBUser(
                     id = session.userId.toLongOrNull() ?: System.currentTimeMillis(),
@@ -162,7 +162,7 @@ fun UserProfileBottomSheet(
                 scope.launch {
                     val user = tiDBManager.getUserByEmail(cleanEmail)
                     if (user != null) {
-                        tiDBUser = if (user.email.contains("pedeniakhil@pedeniakhil.dpdns.org", ignoreCase = true)) user.copy(email = "") else user
+                        tiDBUser = if (user.email.contains("pedeniakhil", ignoreCase = true) || user.email.contains("@hikemusic.app", ignoreCase = true)) user.copy(email = "") else user
                         val favs = tiDBManager.getFavorites(user.id)
                         favoriteCount = favs.size
                         val pls = tiDBManager.getPlaylists(user.id)
@@ -301,8 +301,8 @@ fun UserProfileBottomSheet(
                                     color = Color(0xFF111827)
                                 )
                                 val emailDisplay = when {
-                                    tiDBUser?.email?.isNotBlank() == true && !tiDBUser?.email.orEmpty().contains("pedeniakhil@pedeniakhil.dpdns.org", ignoreCase = true) -> tiDBUser?.email.orEmpty()
-                                    session.email?.isNotBlank() == true && !session.email.orEmpty().contains("pedeniakhil@pedeniakhil.dpdns.org", ignoreCase = true) -> session.email.orEmpty()
+                                    tiDBUser?.email?.isNotBlank() == true && !tiDBUser?.email.orEmpty().contains("pedeniakhil", ignoreCase = true) && !tiDBUser?.email.orEmpty().contains("@hikemusic.app", ignoreCase = true) -> tiDBUser?.email.orEmpty()
+                                    session.email?.isNotBlank() == true && !session.email.orEmpty().contains("pedeniakhil", ignoreCase = true) && !session.email.orEmpty().contains("@hikemusic.app", ignoreCase = true) -> session.email.orEmpty()
                                     session.isLoggedIn -> "Hike Account (No email linked)"
                                     else -> "Guest Mode"
                                 }
@@ -539,7 +539,7 @@ fun UserProfileBottomSheet(
             id = session.userId.toLongOrNull() ?: System.currentTimeMillis(),
             username = session.displayName,
             fullName = session.displayName,
-            email = if (session.email?.contains("pedeniakhil@pedeniakhil.dpdns.org", ignoreCase = true) == true) "" else (session.email ?: ""),
+            email = if (session.email?.contains("pedeniakhil", ignoreCase = true) == true || session.email?.contains("@hikemusic.app", ignoreCase = true) == true) "" else (session.email ?: ""),
             phoneNumber = null,
             profilePictureUrl = session.avatarUrl
         )
@@ -637,7 +637,7 @@ fun EditProfileDialog(
 ) {
     val context = LocalContext.current
     var fullName by remember { mutableStateOf(user.fullName) }
-    var email by remember { mutableStateOf(if (user.email.contains("pedeniakhil@pedeniakhil.dpdns.org", ignoreCase = true)) "" else user.email) }
+    var email by remember { mutableStateOf(if (user.email.contains("pedeniakhil", ignoreCase = true) || user.email.contains("@hikemusic.app", ignoreCase = true) || user.email.startsWith("user_")) "" else user.email) }
     var phone by remember { mutableStateOf(user.phoneNumber ?: "") }
     var avatarUrl by remember { mutableStateOf(user.profilePictureUrl ?: "") }
     var isSaving by remember { mutableStateOf(false) }
@@ -798,7 +798,7 @@ fun EditProfileDialog(
                     if (isSaving) return@Button
                     scope.launch {
                         isSaving = true
-                        val cleanedEmail = email.trim().let { if (it.contains("pedeniakhil@pedeniakhil.dpdns.org", ignoreCase = true)) "" else it }
+                        val cleanedEmail = email.trim().let { if (it.contains("pedeniakhil", ignoreCase = true) || it.contains("@hikemusic.app", ignoreCase = true) || it.startsWith("user_")) "" else it }
                         try {
                             tiDBManager.updateUserProfile(
                                 userId = user.id,

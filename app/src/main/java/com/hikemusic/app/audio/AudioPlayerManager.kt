@@ -153,40 +153,45 @@ class AudioPlayerManager(private val context: Context) {
                 return@launch
             }
 
-            // Immediately stop and clear any existing media item to prevent cross-track bleeds
-            ctrl.stop()
-            ctrl.clearMediaItems()
+            try {
+                // Immediately stop and clear any existing media item to prevent cross-track bleeds
+                ctrl.stop()
+                ctrl.clearMediaItems()
 
-            // Direct Video ID Resolution & Dynamic Stream URLs:
-            val playableTrack = if (track.isDownloaded && !track.localFilePath.isNullOrBlank() && java.io.File(track.localFilePath).exists()) {
-                track
-            } else {
-                com.hikemusic.app.data.repository.MusicRepository.getInstance(context).resolveStreamUrl(track)
-            }
+                // Direct Video ID Resolution & Dynamic Stream URLs:
+                val playableTrack = if (track.isDownloaded && !track.localFilePath.isNullOrBlank() && java.io.File(track.localFilePath).exists()) {
+                    track
+                } else {
+                    com.hikemusic.app.data.repository.MusicRepository.getInstance(context).resolveStreamUrl(track)
+                }
 
-            // Discard stale resolution if user tapped another track during async fetch
-            if (_currentTrack.value?.id != track.id) {
-                Log.w(TAG, "Discarding stale resolution for ${track.id} because current track is ${_currentTrack.value?.id}")
-                return@launch
-            }
+                // Discard stale resolution if user tapped another track during async fetch
+                if (_currentTrack.value?.id != track.id) {
+                    Log.w(TAG, "Discarding stale resolution for ${track.id} because current track is ${_currentTrack.value?.id}")
+                    return@launch
+                }
 
-            if (playableTrack.playbackUri.isBlank()) {
-                Log.e(TAG, "Cannot play track ${track.id}: No valid playback URI")
+                if (playableTrack.playbackUri.isBlank()) {
+                    Log.e(TAG, "Cannot play track ${track.id}: No valid playback URI")
+                    _isBuffering.value = false
+                    return@launch
+                }
+
+                _currentTrack.value = playableTrack
+                val mediaItem = buildMediaItem(playableTrack)
+                ctrl.setMediaItem(mediaItem)
+                ctrl.prepare()
+                ctrl.playWhenReady = true
+                ctrl.play()
+                Log.d("PlaybackSync", "Requested ID: ${track.id} | MediaItem ID: ${mediaItem.mediaId} | Playing: ${playableTrack.title}")
+
+                // Push current spatial settings to ensure active pipeline
+                dispatchSpatialSettingsToService(_spatialSettings.value)
+                startProgressTracker()
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to start playback for ${track.id}: ${e.message}", e)
                 _isBuffering.value = false
-                return@launch
             }
-
-            _currentTrack.value = playableTrack
-            val mediaItem = buildMediaItem(playableTrack)
-            ctrl.setMediaItem(mediaItem)
-            ctrl.prepare()
-            ctrl.playWhenReady = true
-            ctrl.play()
-            Log.d("PlaybackSync", "Requested ID: ${track.id} | MediaItem ID: ${mediaItem.mediaId} | Playing: ${playableTrack.title}")
-
-            // Push current spatial settings to ensure active pipeline
-            dispatchSpatialSettingsToService(_spatialSettings.value)
-            startProgressTracker()
         }
     }
 
@@ -229,9 +234,14 @@ class AudioPlayerManager(private val context: Context) {
                 _isPlaying.value = false
                 stopProgressTracker()
             } else {
+                val current = _currentTrack.value
+                if (current != null && current.playbackUri.isBlank()) {
+                    playTrack(current)
+                    return
+                }
                 if (ctrl.playbackState == Player.STATE_IDLE || ctrl.playbackState == Player.STATE_ENDED) {
-                    if (ctrl.currentMediaItem == null && _currentTrack.value != null) {
-                        val item = buildMediaItem(_currentTrack.value!!)
+                    if (ctrl.currentMediaItem == null && current != null) {
+                        val item = buildMediaItem(current)
                         ctrl.setMediaItem(item, _playbackPosition.value)
                     }
                     ctrl.prepare()
