@@ -39,7 +39,7 @@ class UserSessionManager private constructor(private val context: Context) {
         } else {
             authRepository.connectGoogle(
                 displayName = displayName,
-                email = email ?: "user@gmail.com",
+                email = email ?: "",
                 avatarUrl = avatarUrl
             )
         }

@@ -127,11 +127,12 @@ fun UserProfileBottomSheet(
     var tiDBUser by remember {
         mutableStateOf<TiDBUser?>(
             if (session.isLoggedIn) {
+                val cleanEmail = if (session.email?.contains("pedeniakhil@pedeniakhil.dpdns.org", ignoreCase = true) == true) "" else (session.email ?: "")
                 TiDBUser(
                     id = session.userId.toLongOrNull() ?: System.currentTimeMillis(),
                     username = session.displayName,
                     fullName = session.displayName,
-                    email = session.email ?: "",
+                    email = cleanEmail,
                     phoneNumber = null,
                     profilePictureUrl = session.avatarUrl
                 )
@@ -146,21 +147,22 @@ fun UserProfileBottomSheet(
     // Fetch TiDB live metadata
     LaunchedEffect(session.isLoggedIn, session.email) {
         if (session.isLoggedIn) {
+            val cleanEmail = if (session.email?.contains("pedeniakhil@pedeniakhil.dpdns.org", ignoreCase = true) == true) "" else (session.email ?: "")
             if (tiDBUser == null) {
                 tiDBUser = TiDBUser(
                     id = session.userId.toLongOrNull() ?: System.currentTimeMillis(),
                     username = session.displayName,
                     fullName = session.displayName,
-                    email = session.email ?: "",
+                    email = cleanEmail,
                     phoneNumber = null,
                     profilePictureUrl = session.avatarUrl
                 )
             }
-            if (!session.email.isNullOrBlank()) {
+            if (cleanEmail.isNotBlank()) {
                 scope.launch {
-                    val user = tiDBManager.getUserByEmail(session.email)
+                    val user = tiDBManager.getUserByEmail(cleanEmail)
                     if (user != null) {
-                        tiDBUser = user
+                        tiDBUser = if (user.email.contains("pedeniakhil@pedeniakhil.dpdns.org", ignoreCase = true)) user.copy(email = "") else user
                         val favs = tiDBManager.getFavorites(user.id)
                         favoriteCount = favs.size
                         val pls = tiDBManager.getPlaylists(user.id)
@@ -298,7 +300,12 @@ fun UserProfileBottomSheet(
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFF111827)
                                 )
-                                val emailDisplay = tiDBUser?.email ?: session.email ?: "Guest Mode"
+                                val emailDisplay = when {
+                                    tiDBUser?.email?.isNotBlank() == true && !tiDBUser?.email.orEmpty().contains("pedeniakhil@pedeniakhil.dpdns.org", ignoreCase = true) -> tiDBUser?.email.orEmpty()
+                                    session.email?.isNotBlank() == true && !session.email.orEmpty().contains("pedeniakhil@pedeniakhil.dpdns.org", ignoreCase = true) -> session.email.orEmpty()
+                                    session.isLoggedIn -> "Hike Account (No email linked)"
+                                    else -> "Guest Mode"
+                                }
                                 Text(
                                     text = emailDisplay,
                                     fontSize = 12.sp,
@@ -532,7 +539,7 @@ fun UserProfileBottomSheet(
             id = session.userId.toLongOrNull() ?: System.currentTimeMillis(),
             username = session.displayName,
             fullName = session.displayName,
-            email = session.email ?: "",
+            email = if (session.email?.contains("pedeniakhil@pedeniakhil.dpdns.org", ignoreCase = true) == true) "" else (session.email ?: ""),
             phoneNumber = null,
             profilePictureUrl = session.avatarUrl
         )
@@ -630,6 +637,7 @@ fun EditProfileDialog(
 ) {
     val context = LocalContext.current
     var fullName by remember { mutableStateOf(user.fullName) }
+    var email by remember { mutableStateOf(if (user.email.contains("pedeniakhil@pedeniakhil.dpdns.org", ignoreCase = true)) "" else user.email) }
     var phone by remember { mutableStateOf(user.phoneNumber ?: "") }
     var avatarUrl by remember { mutableStateOf(user.profilePictureUrl ?: "") }
     var isSaving by remember { mutableStateOf(false) }
@@ -760,6 +768,14 @@ fun EditProfileDialog(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    label = { Text("Email Address (Optional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
                     value = phone,
                     onValueChange = { phone = it },
                     label = { Text("Phone Number") },
@@ -782,12 +798,14 @@ fun EditProfileDialog(
                     if (isSaving) return@Button
                     scope.launch {
                         isSaving = true
+                        val cleanedEmail = email.trim().let { if (it.contains("pedeniakhil@pedeniakhil.dpdns.org", ignoreCase = true)) "" else it }
                         try {
                             tiDBManager.updateUserProfile(
                                 userId = user.id,
                                 fullName = fullName,
                                 phoneNumber = phone.ifBlank { null },
-                                profilePicUrl = avatarUrl.ifBlank { null }
+                                profilePicUrl = avatarUrl.ifBlank { null },
+                                email = cleanedEmail.ifBlank { null }
                             )
                         } catch (t: Throwable) {
                             // Offline update fallback
@@ -795,6 +813,7 @@ fun EditProfileDialog(
                         isSaving = false
                         val updated = user.copy(
                             fullName = fullName,
+                            email = cleanedEmail,
                             phoneNumber = phone.ifBlank { null },
                             profilePictureUrl = avatarUrl.ifBlank { null }
                         )
@@ -944,9 +963,9 @@ fun HikeAccountAuthDialog(
                         errorMessage!!.contains("driver", ignoreCase = true)
 
                     if (isNetworkOrCloudIssue) {
-                        val chosenName = if (fullName.isNotBlank()) fullName.trim() else if (username.isNotBlank()) username.trim() else identifier.trim().ifBlank { "pedeniakhil" }
-                        val chosenUsername = if (username.isNotBlank()) username.trim() else identifier.trim().ifBlank { "pedeniakhil" }
-                        val chosenEmail = if (email.isNotBlank()) email.trim() else if (identifier.contains("@")) identifier.trim() else "pedeniakhil@pedeniakhil.dpdns.org"
+                        val chosenName = if (fullName.isNotBlank()) fullName.trim() else if (username.isNotBlank()) username.trim() else identifier.trim().ifBlank { "Guest Listener" }
+                        val chosenUsername = if (username.isNotBlank()) username.trim() else identifier.trim().ifBlank { "guest_${System.currentTimeMillis() % 10000}" }
+                        val chosenEmail = if (email.isNotBlank()) email.trim() else if (identifier.contains("@")) identifier.trim() else ""
 
                         Box(
                             modifier = Modifier
@@ -1192,9 +1211,9 @@ fun HikeAccountAuthDialog(
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedButton(
                         onClick = {
-                            val chosenName = if (fullName.isNotBlank()) fullName.trim() else if (username.isNotBlank()) username.trim() else identifier.trim().ifBlank { "pedeniakhil" }
-                            val chosenUsername = if (username.isNotBlank()) username.trim() else identifier.trim().ifBlank { "pedeniakhil" }
-                            val chosenEmail = if (email.isNotBlank()) email.trim() else if (identifier.contains("@")) identifier.trim() else "pedeniakhil@pedeniakhil.dpdns.org"
+                            val chosenName = if (fullName.isNotBlank()) fullName.trim() else if (username.isNotBlank()) username.trim() else identifier.trim().ifBlank { "Guest Listener" }
+                            val chosenUsername = if (username.isNotBlank()) username.trim() else identifier.trim().ifBlank { "guest_${System.currentTimeMillis() % 10000}" }
+                            val chosenEmail = if (email.isNotBlank()) email.trim() else if (identifier.contains("@")) identifier.trim() else ""
                             val offlineUser = TiDBUser(
                                 id = System.currentTimeMillis(),
                                 username = chosenUsername,
@@ -1226,9 +1245,9 @@ fun HikeAccountAuthDialog(
                 errorMessage!!.contains("driver", ignoreCase = true)
             )
 
-            val chosenName = if (fullName.isNotBlank()) fullName.trim() else if (username.isNotBlank()) username.trim() else identifier.trim().ifBlank { "pedeniakhil" }
-            val chosenUsername = if (username.isNotBlank()) username.trim() else identifier.trim().ifBlank { "pedeniakhil" }
-            val chosenEmail = if (email.isNotBlank()) email.trim() else if (identifier.contains("@")) identifier.trim() else "pedeniakhil@pedeniakhil.dpdns.org"
+            val chosenName = if (fullName.isNotBlank()) fullName.trim() else if (username.isNotBlank()) username.trim() else identifier.trim().ifBlank { "Guest Listener" }
+            val chosenUsername = if (username.isNotBlank()) username.trim() else identifier.trim().ifBlank { "guest_${System.currentTimeMillis() % 10000}" }
+            val chosenEmail = if (email.isNotBlank()) email.trim() else if (identifier.contains("@")) identifier.trim() else ""
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (isNetworkOrCloudIssue) {

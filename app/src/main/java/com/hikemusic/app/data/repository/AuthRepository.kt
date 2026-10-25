@@ -39,25 +39,38 @@ class AuthRepository(context: Context) {
     private fun loadSession(): UserSession {
         val json = prefs.getString(KEY_SESSION, null) ?: return UserSession(isLoggedIn = false)
         return try {
-            gson.fromJson(json, UserSession::class.java) ?: UserSession(isLoggedIn = false)
+            val loaded = gson.fromJson(json, UserSession::class.java) ?: UserSession(isLoggedIn = false)
+            if (loaded.email?.contains("pedeniakhil@pedeniakhil.dpdns.org", ignoreCase = true) == true) {
+                val cleaned = loaded.copy(email = null)
+                persistSession(cleaned)
+                cleaned
+            } else {
+                loaded
+            }
         } catch (e: Exception) {
             UserSession(isLoggedIn = false)
         }
     }
 
     private fun persistSession(session: UserSession) {
-        val json = gson.toJson(session)
+        val sanitized = if (session.email?.contains("pedeniakhil@pedeniakhil.dpdns.org", ignoreCase = true) == true) {
+            session.copy(email = null)
+        } else {
+            session
+        }
+        val json = gson.toJson(sanitized)
         prefs.edit().putString(KEY_SESSION, json).apply()
-        _session.value = session
+        _session.value = sanitized
     }
 
     suspend fun loginHikeAccount(user: com.hikemusic.app.data.tidb.TiDBUser): Result<UserSession> = withContext(Dispatchers.IO) {
         try {
+            val cleanEmail = user.email.takeIf { it.isNotBlank() && !it.contains("pedeniakhil@pedeniakhil.dpdns.org", ignoreCase = true) }
             val updated = UserSession(
                 isLoggedIn = true,
                 userId = user.id.toString(),
                 displayName = user.fullName.ifBlank { user.username },
-                email = user.email,
+                email = cleanEmail,
                 avatarUrl = user.profilePictureUrl?.takeIf { it.isNotBlank() },
                 isGoogleConnected = false
             )
@@ -70,16 +83,16 @@ class AuthRepository(context: Context) {
 
     suspend fun connectGoogle(
         displayName: String = "Google User",
-        email: String = "user@gmail.com",
+        email: String = "",
         avatarUrl: String? = null,
         token: String? = null
     ): Result<UserSession> = withContext(Dispatchers.IO) {
         try {
             val updated = UserSession(
                 isLoggedIn = true,
-                userId = "google_${email.hashCode()}",
+                userId = "google_${if (email.isNotBlank()) email.hashCode() else System.currentTimeMillis()}",
                 displayName = displayName,
-                email = email,
+                email = email.ifBlank { null },
                 avatarUrl = avatarUrl?.takeIf { it.isNotBlank() },
                 oauthToken = token,
                 isGoogleConnected = true

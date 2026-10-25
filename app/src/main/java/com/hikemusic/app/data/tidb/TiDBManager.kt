@@ -36,8 +36,9 @@ class TiDBManager private constructor() {
             put("useSsl", "true")
             put("trustServerCertificate", "true")
             put("disableSslHostnameVerification", "true")
-            put("connectTimeout", "6000")
-            put("socketTimeout", "8000")
+            put("tlsSocketType", "ANDROID")
+            put("connectTimeout", "8000")
+            put("socketTimeout", "10000")
             put("tcpKeepAlive", "true")
         }
         return try {
@@ -47,7 +48,7 @@ class TiDBManager private constructor() {
         } catch (t: Throwable) {
             val userMsg = when {
                 t is NoClassDefFoundError || t is ClassNotFoundException ->
-                    "Database driver not supported on this Android OS. Offline account mode enabled."
+                    "Database driver initialization failed: ${t.message ?: "Class not found"}. Please check app updates."
                 t.message?.contains("timed out", ignoreCase = true) == true || t.message?.contains("timeout", ignoreCase = true) == true ->
                     "Cloud connection timed out (Mobile data may block port 4000). Offline mode enabled."
                 t.message?.contains("refused", ignoreCase = true) == true ->
@@ -281,16 +282,26 @@ class TiDBManager private constructor() {
         userId: Long,
         fullName: String,
         phoneNumber: String?,
-        profilePicUrl: String?
+        profilePicUrl: String?,
+        email: String? = null
     ): Boolean = withContext(Dispatchers.IO) {
         try {
-            val sql = "UPDATE users SET full_name = ?, phone_number = ?, profile_picture_url = ? WHERE id = ?;"
+            val sql = if (email != null) {
+                "UPDATE users SET full_name = ?, phone_number = ?, profile_picture_url = ?, email = ? WHERE id = ?;"
+            } else {
+                "UPDATE users SET full_name = ?, phone_number = ?, profile_picture_url = ? WHERE id = ?;"
+            }
             openConnection().use { conn ->
                 conn.prepareStatement(sql).use { stmt ->
                     stmt.setString(1, fullName.trim())
                     stmt.setString(2, phoneNumber?.trim())
                     stmt.setString(3, profilePicUrl)
-                    stmt.setLong(4, userId)
+                    if (email != null) {
+                        stmt.setString(4, email.trim())
+                        stmt.setLong(5, userId)
+                    } else {
+                        stmt.setLong(4, userId)
+                    }
                     stmt.executeUpdate() > 0
                 }
             }
