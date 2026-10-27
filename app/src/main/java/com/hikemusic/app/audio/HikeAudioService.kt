@@ -22,6 +22,7 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -73,7 +74,7 @@ class HikeAudioService : MediaSessionService() {
         val streamingHttpClient = OkHttpClient.Builder()
             .connectionPool(ConnectionPool(8, 5, TimeUnit.MINUTES))
             .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
             .followRedirects(true)
             .followSslRedirects(true)
             .retryOnConnectionFailure(true)
@@ -111,7 +112,7 @@ class HikeAudioService : MediaSessionService() {
         val aggressiveLoadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
                 /* minBufferMs = */ 2_000,           // 2 seconds min buffer for instant start
-                /* maxBufferMs = */ 30_000,          // Keep 30 seconds buffered ahead
+                /* maxBufferMs = */ 60_000,          // Keep 60 seconds buffered ahead
                 /* bufferForPlaybackMs = */ 500,     // Start playback immediately after 0.5s!
                 /* bufferForPlaybackAfterRebufferMs = */ 1_000
             )
@@ -122,7 +123,16 @@ class HikeAudioService : MediaSessionService() {
             )
             .build()
 
+        // Strictly disable video and text tracks so ExoPlayer never awaits video Surface or codecs
+        val trackSelector = DefaultTrackSelector(this).apply {
+            parameters = buildUponParameters()
+                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                .build()
+        }
+
         val exoPlayer = ExoPlayer.Builder(this)
+            .setTrackSelector(trackSelector)
             .setMediaSourceFactory(mediaSourceFactory)
             .setAudioAttributes(audioAttributes, /* handleAudioFocus = */ true)
             .setHandleAudioBecomingNoisy(true)
@@ -130,6 +140,12 @@ class HikeAudioService : MediaSessionService() {
             .setLoadControl(aggressiveLoadControl)
             .setSeekBackIncrementMs(5000)
             .setSeekForwardIncrementMs(5000)
+            .build()
+
+        exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
+            .buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
             .build()
 
         player = exoPlayer

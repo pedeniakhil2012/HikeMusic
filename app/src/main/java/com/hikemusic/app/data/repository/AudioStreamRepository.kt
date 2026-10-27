@@ -184,6 +184,8 @@ class AudioStreamRepository @Inject constructor() {
 
             if (formatsToInspect.isEmpty()) return null
 
+            var itag18Url: String? = null
+            var itag22Url: String? = null
             var bestUrl: String? = null
             var bestScore = 0
 
@@ -204,12 +206,9 @@ class AudioStreamRepository @Inject constructor() {
                 // Must contain audio track
                 if (!isAudioOnly && !isMuxed && !mimeType.contains("audio", ignoreCase = true)) continue
 
-                // Priority ranking:
-                // 1. itag 18: Unthrottled progressive MP4 with AAC-LC audio (instant ~100ms startup, works flawlessly on all mobile devices and networks)
-                // 2. itag 22: Unthrottled 720p progressive MP4 with AAC-LC audio
-                // 3. itag 140: Dedicated AAC audio (if progressive is unavailable)
-                // 4. itag 251: Dedicated Opus audio
-                // 5. Other audio/muxed streams
+                if (isItag18 && itag18Url == null) itag18Url = streamUrl
+                if (isItag22 && itag22Url == null) itag22Url = streamUrl
+
                 val baseScore = when {
                     isItag18 -> 10_000_000
                     isItag22 -> 9_000_000
@@ -225,13 +224,30 @@ class AudioStreamRepository @Inject constructor() {
                 }
             }
 
-            if (!bestUrl.isNullOrBlank()) {
-                return com.hikemusic.app.util.YouTubeCipherDeobfuscator.resolveNParameter(bestUrl)
+            // PRIORITY ORDER:
+            // 1. itag 18 (unthrottled progressive MP4) - works for all song lengths up to ~8min
+            // 2. itag 22 (unthrottled progressive MP4 720p) - works up to ~10min
+            // 3. HLS manifest (properly segmented, no throttling) - best for long songs
+            // 4. itag 140/251 as last resort (throttled, may stall)
+
+            val itag18ResolvedUrl = itag18Url?.let { com.hikemusic.app.util.YouTubeCipherDeobfuscator.resolveNParameter(it) }
+            val itag22ResolvedUrl = itag22Url?.let { com.hikemusic.app.util.YouTubeCipherDeobfuscator.resolveNParameter(it) }
+
+            if (!itag18ResolvedUrl.isNullOrBlank() && itag18ResolvedUrl != excludeUrl) {
+                return itag18ResolvedUrl
+            }
+            if (!itag22ResolvedUrl.isNullOrBlank() && itag22ResolvedUrl != excludeUrl) {
+                return itag22ResolvedUrl
             }
 
+            // For long songs without itag 18/22 - prefer HLS manifest over throttled adaptive formats
             val hlsManifest = streamingData.get("hlsManifestUrl")?.asString ?: ""
             if (hlsManifest.isNotBlank()) {
                 return hlsManifest
+            }
+
+            if (!bestUrl.isNullOrBlank()) {
+                return com.hikemusic.app.util.YouTubeCipherDeobfuscator.resolveNParameter(bestUrl)
             }
         }
         return null

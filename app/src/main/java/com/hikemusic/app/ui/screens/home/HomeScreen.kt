@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -214,128 +215,175 @@ fun HomeScreen(
             .fillMaxSize()
             .background(LiquidCanvas)
     ) {
-        // Apple Liquid Glass Profile Island & Action Row
+        // Apple Music style header with greeting
+        val calendar = remember { java.util.Calendar.getInstance() }
+        val hour = calendar.get(java.util.Calendar.HOUR_OF_DAY)
+        val greeting = when {
+            hour < 12 -> "Good Morning"
+            hour < 17 -> "Good Afternoon"
+            else -> "Good Evening"
+        }
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 12.dp),
+                .padding(horizontal = 20.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            UserAvatarHeader(
-                userProfile = userSession.userProfile,
-                isGuest = !userSession.isLoggedIn,
-                onClick = onOpenAccount
-            )
+            Column {
+                Text(
+                    text = greeting,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF111827),
+                    letterSpacing = (-0.5).sp
+                )
+                if (userSession.isLoggedIn && userSession.displayName.isNotBlank()) {
+                    Text(
+                        text = userSession.displayName,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFF6B7280)
+                    )
+                }
+            }
 
-            // Right Action Pill
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Notification bell
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.85f))
+                        .border(1.dp, Color.White, CircleShape)
+                        .clickable { },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Notifications,
+                        contentDescription = "Notifications",
+                        tint = Color(0xFF111827),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                // Avatar
+                UserAvatarHeader(
+                    userProfile = userSession.userProfile,
+                    isGuest = !userSession.isLoggedIn,
+                    onClick = onOpenAccount
+                )
+            }
+        }
+
+        // Apple Music style gradient hero banner
+        if (!hasPerformedSearch && !isSearchFocused) {
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Color.White.copy(alpha = 0.85f))
-                    .border(1.dp, Color.White.copy(alpha = 0.95f), RoundedCornerShape(22.dp))
-                    .clickable(onClick = onOpenAccount)
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
-            ) {
-                if (!userSession.isLoggedIn) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Person,
-                            contentDescription = "Sign In",
-                            tint = AppleDynamicBlue,
-                            modifier = Modifier.size(16.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .height(160.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                Color(0xFFFA233B),
+                                Color(0xFFFC5C7D),
+                                Color(0xFFFF8C94)
+                            ),
+                            start = androidx.compose.ui.geometry.Offset(0f, 0f),
+                            end = androidx.compose.ui.geometry.Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                    )
+            ) {
+                // Decorative circles
+                Box(
+                    modifier = Modifier
+                        .size(200.dp)
+                        .offset(x = 180.dp, y = (-40).dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.12f))
+                )
+                Box(
+                    modifier = Modifier
+                        .size(120.dp)
+                        .offset(x = 220.dp, y = 60.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.08f))
+                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    // Badge
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color.White.copy(alpha = 0.25f))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
                         Text(
-                            text = "Sign In",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AppleDynamicBlue
+                            text = "HIKE MUSIC RADIO",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.2.sp,
+                            color = Color.White
                         )
                     }
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF10B981))
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
+
+                    Column {
                         Text(
-                            text = "Hike Cloud",
+                            text = "Feel The Music",
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
+                            letterSpacing = (-0.5).sp
+                        )
+                        Text(
+                            text = "Stream unthrottled · Offline vault · Spatial audio",
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF111827)
+                            color = Color.White.copy(alpha = 0.85f),
+                            lineHeight = 17.sp
                         )
                     }
                 }
             }
         }
 
-        // Apple Liquid Glass Hero Discovery Banner (High-end Typography matching first banner)
+        // Quick Actions pills row
         if (!hasPerformedSearch && !isSearchFocused) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 4.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.92f),
-                                Color.White.copy(alpha = 0.80f)
-                            )
-                        )
-                    )
-                    .border(
-                        1.dp,
-                        Color.White.copy(alpha = 0.98f),
-                        RoundedCornerShape(24.dp)
-                    )
-                    .padding(18.dp)
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(vertical = 6.dp)
             ) {
-                Column {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                val quickActions = listOf(
+                    "Recently Played" to Icons.Rounded.History,
+                    "Top Charts" to Icons.Rounded.GraphicEq,
+                    "New Releases" to Icons.Rounded.PlayCircle,
+                    "Spatial Audio" to Icons.Rounded.GraphicEq
+                )
+                items(quickActions) { (label, icon) ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color.White.copy(alpha = 0.90f))
+                            .border(1.dp, Color(0xFFE5E7EB), RoundedCornerShape(20.dp))
+                            .clickable {
+                                searchQuery = label
+                                executeSearch(label)
+                            }
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0x1F007AFF))
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        ) {
-                            Text(
-                                text = "LOSSLESS SPATIAL AUDIO",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 1.1.sp,
-                                color = AppleDynamicBlue
-                            )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(imageVector = icon, contentDescription = null, tint = AppleDynamicBlue, modifier = Modifier.size(14.dp))
+                            Text(text = label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF111827))
                         }
-                        Text(
-                            text = "• 320kbps Streams",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color(0xFF6B7280)
-                        )
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Feel The Music In Motion",
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF111827),
-                        letterSpacing = (-0.5).sp
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "High-fidelity unthrottled playback, offline vault storage, and dynamic hardware equalizer.",
-                        fontSize = 12.sp,
-                        color = Color(0xFF6B7280),
-                        lineHeight = 17.sp
-                    )
                 }
             }
         }
@@ -737,13 +785,24 @@ fun HomeScreen(
                 // Section 1: "New Album" (Direct Screen 1 Reference: 28dp rounded vertical cards carousel)
                 item {
                     Column(modifier = Modifier.padding(top = 10.dp)) {
-                        Text(
-                            text = "New Album",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = FrostWhite,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "New Albums",
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF111827)
+                            )
+                            Text(
+                                text = "See All",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = AppleDynamicBlue
+                            )
+                        }
 
                         // Sample rich albums mapped from curated playlists or trending
                         val newAlbums = if (curatedPlaylists.isNotEmpty()) {
@@ -784,13 +843,24 @@ fun HomeScreen(
                 if (trendingTracks.isNotEmpty()) {
                     item {
                         Column(modifier = Modifier.padding(top = 22.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                text = "Popular Song",
-                                fontSize = 20.sp,
+                                text = "Popular Songs",
+                                fontSize = 22.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = FrostWhite,
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                                color = Color(0xFF111827)
                             )
+                            Text(
+                                text = "See All",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = AppleDynamicBlue
+                            )
+                        }
 
                             LazyRow(
                                 contentPadding = PaddingValues(horizontal = 18.dp),
@@ -813,14 +883,24 @@ fun HomeScreen(
                 if (recentlyPlayedTracks.isNotEmpty()) {
                     item {
                         Column(modifier = Modifier.padding(top = 22.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                text = "JUMP BACK IN • RECENTLY PLAYED",
-                                fontSize = 11.sp,
+                                text = "Jump Back In",
+                                fontSize = 22.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.2.sp,
-                                color = LiquidDurationText,
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                                color = Color(0xFF111827)
                             )
+                            Text(
+                                text = "See All",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = AppleDynamicBlue
+                            )
+                        }
 
                             LazyRow(
                                 contentPadding = PaddingValues(horizontal = 16.dp),
@@ -859,13 +939,18 @@ fun HomeScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "3D SPATIAL AUDIO MASTERED",
-                                        fontSize = 11.sp,
+                                        text = "Spatial Audio",
+                                        fontSize = 22.sp,
                                         fontWeight = FontWeight.Bold,
-                                        letterSpacing = 1.2.sp,
-                                        color = LiquidDurationText
+                                        color = Color(0xFF111827)
                                     )
                                 }
+                                Text(
+                                    text = "See All",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = AppleDynamicBlue
+                                )
                             }
 
                             Column(
@@ -892,14 +977,24 @@ fun HomeScreen(
                 if (curatedPlaylists.isNotEmpty()) {
                     item {
                         Column(modifier = Modifier.padding(top = 22.dp)) {
-                            Text(
-                                text = "QUICK PICKS & CURATED EXPERIENCES",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.2.sp,
-                                color = LiquidDurationText,
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Curated Playlists",
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF111827)
+                                )
+                                Text(
+                                    text = "See All",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = AppleDynamicBlue
+                                )
+                            }
 
                             LazyRow(
                                 contentPadding = PaddingValues(horizontal = 16.dp),
@@ -927,14 +1022,24 @@ fun HomeScreen(
                         "Post Malone", "Taylor Swift", "Coldplay", "Drake"
                     )
                     Column(modifier = Modifier.padding(top = 22.dp)) {
-                        Text(
-                            text = "RECOMMENDED ARTISTS",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.2.sp,
-                            color = LiquidDurationText,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Recommended Artists",
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF111827)
+                            )
+                            Text(
+                                text = "See All",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = AppleDynamicBlue
+                            )
+                        }
 
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 16.dp),

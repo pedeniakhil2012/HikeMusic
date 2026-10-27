@@ -480,8 +480,8 @@ class AudioPlayerManager(private val context: Context) {
 
                     if (c.playbackState == Player.STATE_BUFFERING) {
                         consecutiveBufferingTicks++
-                        // If buffering locks up continuously for > 15 seconds (75 ticks * 200ms) on a weak connection
-                        if (consecutiveBufferingTicks == 75) {
+                        // If buffering locks up continuously for > 9 seconds (45 ticks * 200ms) on a weak connection
+                        if (consecutiveBufferingTicks == 45) {
                             val current = _currentTrack.value
                             if (current != null && !current.isDownloaded) {
                                 Log.w("HikeAudio", "Persistent buffering stall at ${pos}ms. Triggering unthrottled failover...")
@@ -530,7 +530,7 @@ class AudioPlayerManager(private val context: Context) {
                 _playbackPosition.value = pos
             }
             _isPlaying.value = player.isPlaying
-            _isBuffering.value = (player.playbackState == Player.STATE_BUFFERING)
+            _isBuffering.value = (player.playbackState == Player.STATE_BUFFERING && !player.isPlaying)
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -556,7 +556,7 @@ class AudioPlayerManager(private val context: Context) {
             val currentPos = controller?.currentPosition ?: _playbackPosition.value
             Log.i(TAG, "Controller onPlaybackStateChanged: $stateName at ${currentPos}ms (playWhenReady=${controller?.playWhenReady}, isPlaying=${controller?.isPlaying})")
 
-            _isBuffering.value = (playbackState == Player.STATE_BUFFERING)
+            _isBuffering.value = (playbackState == Player.STATE_BUFFERING && controller?.isPlaying != true)
             if (playbackState == Player.STATE_BUFFERING) {
                 lastReportedPosition = currentPos
             } else if (playbackState == Player.STATE_READY) {
