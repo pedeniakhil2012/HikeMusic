@@ -29,7 +29,9 @@ class HomeViewModel(
     private val downloadManager: TrackDownloadManager
 ) : ViewModel() {
 
-    private val _trendingHero = MutableStateFlow<List<Track>>(CuratedCatalog.TRENDING_INITIAL_TRACKS)
+    private val _trendingHero = MutableStateFlow<List<Track>>(emptyList())
+    private var trendingPage = 0
+    private val pageSize = 20
 
     // Immediate cached state emission: Start with initial instant state so Compose never freezes
     private val _uiState = MutableStateFlow<HomeUiState>(

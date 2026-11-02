@@ -278,6 +278,53 @@ class TiDBManager private constructor() {
         )
     }
 
+    suspend fun getOrCreateUserFromGitHub(
+        githubUsername: String,
+        displayName: String,
+        email: String?,
+        avatarUrl: String?
+    ): TiDBUser = withContext(Dispatchers.IO) {
+        val cleanEmail = email?.takeIf { it.isNotBlank() && !it.contains("pedeniakhil", ignoreCase = true) && !it.contains("@hikemusic.app", ignoreCase = true) }
+
+        // 1. Check if email exists
+        if (cleanEmail != null) {
+            val existingByEmail = getUserByEmail(cleanEmail)
+            if (existingByEmail != null) {
+                updateUserProfile(existingByEmail.id, displayName.ifBlank { githubUsername }, existingByEmail.phoneNumber, avatarUrl ?: existingByEmail.profilePictureUrl)
+                return@withContext existingByEmail.copy(fullName = displayName.ifBlank { githubUsername }, profilePictureUrl = avatarUrl ?: existingByEmail.profilePictureUrl)
+            }
+        }
+
+        // 2. Check if username exists
+        val cleanUsername = "gh_${githubUsername.filter { it.isLetterOrDigit() || it == '_' }.take(25)}"
+        val existingByUsername = getUserByUsername(cleanUsername)
+        if (existingByUsername != null) {
+            updateUserProfile(existingByUsername.id, displayName.ifBlank { githubUsername }, existingByUsername.phoneNumber, avatarUrl ?: existingByUsername.profilePictureUrl)
+            return@withContext existingByUsername.copy(fullName = displayName.ifBlank { githubUsername }, profilePictureUrl = avatarUrl ?: existingByUsername.profilePictureUrl)
+        }
+
+        // 3. Register user
+        val regEmail = cleanEmail ?: "${cleanUsername.lowercase()}@github.users.hike"
+        val regResult = registerUser(
+            username = cleanUsername,
+            fullName = displayName.ifBlank { githubUsername },
+            email = regEmail,
+            phoneNumber = null,
+            passwordHash = "github_oauth_${githubUsername.hashCode()}",
+            profilePicUrl = avatarUrl
+        )
+
+        val newId = regResult.getOrDefault(System.currentTimeMillis())
+        TiDBUser(
+            id = newId,
+            username = cleanUsername,
+            fullName = displayName.ifBlank { githubUsername },
+            email = cleanEmail ?: "",
+            phoneNumber = null,
+            profilePictureUrl = avatarUrl
+        )
+    }
+
     suspend fun updateUserProfile(
         userId: Long,
         fullName: String,

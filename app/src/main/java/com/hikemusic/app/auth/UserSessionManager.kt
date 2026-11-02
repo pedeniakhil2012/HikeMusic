@@ -45,6 +45,22 @@ class UserSessionManager private constructor(private val context: Context) {
         }
     }
 
+    suspend fun saveGitHubSession(
+        username: String,
+        displayName: String,
+        avatarUrl: String?,
+        email: String? = null,
+        token: String? = null
+    ) {
+        authRepository.connectGitHub(
+            username = username,
+            displayName = displayName,
+            avatarUrl = avatarUrl,
+            email = email,
+            token = token
+        )
+    }
+
     suspend fun clearSession() {
         authRepository.logout()
     }

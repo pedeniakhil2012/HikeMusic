@@ -16,7 +16,9 @@ data class UserSession(
     val avatarUrl: String? = null,
     val authCookie: String? = null,
     val oauthToken: String? = null,
-    val isGoogleConnected: Boolean = false
+    val isGoogleConnected: Boolean = false,
+    val isGitHubConnected: Boolean = false,
+    val githubUsername: String? = null
 ) : Serializable {
 
     val isGuest: Boolean

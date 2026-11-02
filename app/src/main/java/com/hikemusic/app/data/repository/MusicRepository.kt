@@ -139,55 +139,80 @@ class MusicRepository(
         preferAac: Boolean = true,
         excludeUrl: String? = null
     ): Track = withContext(Dispatchers.IO) {
-        // 1. If track has a local file that exists, use it directly!
+        // 0. Quick local file shortcut
         if (track.isDownloaded && !track.localFilePath.isNullOrBlank()) {
             val localFile = java.io.File(track.localFilePath)
-            if (localFile.exists()) {
-                return@withContext track
-            }
+            if (localFile.exists()) return@withContext track
         }
 
-        // 2. Direct Audio Streams (MP3, OGG, AAC, HTTP streams) that are not googlevideo URLs don't expire
-        if (!forceRefresh && excludeUrl == null && !track.streamUrl.isNullOrBlank()) {
+        // 1. Determine if we should force a refresh. For long tracks (>4 min) or when the existing URL is a GoogleVideo token that may expire soon, we refresh.
+        val shouldForceRefresh = forceRefresh || (track.durationMs > 4 * 60 * 1000L)
+
+        // 2. Use existing non‑GoogleVideo URLs directly (they don't expire)
+        if (!shouldForceRefresh && excludeUrl == null && !track.streamUrl.isNullOrBlank()) {
             if (!track.streamUrl.contains("googlevideo.com")) {
                 return@withContext track
             }
-            // For googlevideo URLs, ensure token is not expired (300s / 5min safety buffer)
+            // Check token expiry for GoogleVideo URLs
             val expireMatch = Regex("[?&]expire=([0-9]+)").find(track.streamUrl)
             val expireTime = expireMatch?.groupValues?.get(1)?.toLongOrNull() ?: 0L
             val isExpired = expireTime > 0L && (System.currentTimeMillis() / 1000) > (expireTime - 300)
-            if (!isExpired) {
-                return@withContext track
-            }
+            if (!isExpired) return@withContext track
         }
 
-        // 3. Extract fresh direct playable stream via AudioStreamRepository multi-backend failover
-        val targetExcludeUrl = excludeUrl ?: if (forceRefresh) track.streamUrl else null
-        val playableUrl = AudioStreamRepository.getInstance().getPlayableAudioUrl(
-            videoId = track.id,
-            preferAac = preferAac,
-            excludeUrl = targetExcludeUrl
-        )
-        if (!playableUrl.isNullOrBlank()) {
-            val isOpus = playableUrl.contains("opus", ignoreCase = true) || playableUrl.contains("audio%2Fwebm", ignoreCase = true) || playableUrl.contains("itag=251")
-            val isAac = playableUrl.contains("audio%2Fmp4", ignoreCase = true) || playableUrl.contains("itag=140") || playableUrl.contains("itag=139") || playableUrl.contains("itag=18") || playableUrl.contains("itag=22")
-            val updated = track.copy(
-                streamUrl = playableUrl,
-                audioFormat = if (isOpus) "OPUS 160k" else if (isAac) "AAC 130k" else "HQ AUDIO",
-                bitRate = if (isOpus) 160000 else 130000
+        // 3. Attempt to fetch a fresh playable URL (retry up to 2 times)
+        var lastUrl: String? = null
+        repeat(2) { attempt ->
+            val targetExclude = if (attempt == 0) excludeUrl else lastUrl
+            val playableUrl = AudioStreamRepository.getInstance().getPlayableAudioUrl(
+                videoId = track.id,
+                preferAac = preferAac,
+                excludeUrl = targetExclude
             )
-            return@withContext updated
+            if (!playableUrl.isNullOrBlank()) {
+                val isOpus = playableUrl.contains("opus", true) || playableUrl.contains("audio%2Fwebm", true) || playableUrl.contains("itag=251")
+                val isAac = playableUrl.contains("audio%2Fmp4", true) || playableUrl.contains("itag=140") || playableUrl.contains("itag=139") || playableUrl.contains("itag=18") || playableUrl.contains("itag=22")
+                return@withContext track.copy(
+                    streamUrl = playableUrl,
+                    audioFormat = if (isOpus) "OPUS 160k" else if (isAac) "AAC 130k" else "HQ AUDIO",
+                    bitRate = if (isOpus) 160000 else 130000
+                )
+            }
+            lastUrl = null // ensure next attempt tries without exclusion
         }
 
-        // 4. Safe fallback: If resolution failed but the track already has a streamUrl (e.g. curated audio), retain it!
-        if (!track.streamUrl.isNullOrBlank() && track.streamUrl != targetExcludeUrl) {
-            android.util.Log.w("MusicRepository", "Falling back to existing streamUrl for track ${track.id} (${track.title})")
+        // 4. Fallback: keep existing URL if it exists and differs from excluded one
+        if (!track.streamUrl.isNullOrBlank() && track.streamUrl != excludeUrl) {
+            android.util.Log.w("MusicRepository", "Using existing streamUrl fallback for track ${track.id} (${track.title})")
             return@withContext track
         }
 
+        // 5. Ultimately return a track with empty streamUrl to signal error
         android.util.Log.e("MusicRepository", "Failed to resolve stream URL for videoId: ${track.id} (${track.title})")
-        // Return track with empty streamUrl so player handles error gracefully rather than playing fake song
         track.copy(streamUrl = "")
+    }
+
+    suspend fun fetchLyrics(artist: String, title: String, language: String = "en"): String = withContext(Dispatchers.IO) {
+        try {
+            val url = "https://lrclib.net/api/get?artist=${java.net.URLEncoder.encode(artist, "UTF-8")}" +
+                "&track=${java.net.URLEncoder.encode(title, "UTF-8")}" +
+                "&lang=${java.net.URLEncoder.encode(language, "UTF-8")}"
+            val client = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+            client.requestMethod = "GET"
+            client.connectTimeout = 5000
+            client.readTimeout = 5000
+            client.connect()
+            val stream = client.inputStream.bufferedReader().use { it.readText() }
+            val start = stream.indexOf("\"syncedLyrics\":\"")
+            if (start != -1) {
+                val end = stream.indexOf("\"", start + 16)
+                if (end != -1) return@withContext stream.substring(start + 16, end)
+            }
+            ""
+        } catch (e: Exception) {
+            android.util.Log.e("MusicRepository", "Lyrics fetch failed: ${e.message}")
+            ""
+        }
     }
 
     fun getDownloadedTracksFlow(): Flow<List<Track>> {

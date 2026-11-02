@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -80,9 +81,21 @@ fun AccountProfileBottomSheet(
     val context = LocalContext.current
 
     var showWebLogin by remember { mutableStateOf(false) }
+    var showGitHubLogin by remember { mutableStateOf(false) }
     var showCookieInput by remember { mutableStateOf(false) }
     var cookieString by remember { mutableStateOf("") }
     var isBusy by remember { mutableStateOf(false) }
+
+    if (showGitHubLogin) {
+        GitHubWebLoginSheet(
+            authRepository = authRepository,
+            onSuccess = {
+                showGitHubLogin = false
+                onDismiss()
+            },
+            onDismiss = { showGitHubLogin = false }
+        )
+    }
 
     if (showWebLogin) {
         YouTubeWebLoginSheet(
@@ -234,27 +247,53 @@ fun AccountProfileBottomSheet(
 
                         // Sync Status Chip
                         if (session.isLoggedIn) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0x2E34A853))
-                                    .border(1.dp, Color(0x6634A853), RoundedCornerShape(12.dp))
-                                    .padding(horizontal = 9.dp, vertical = 3.dp)
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.CloudDone,
-                                        contentDescription = "Synced",
-                                        tint = Color(0xFF34A853),
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text(
-                                        text = "Google Account Authenticated",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF34A853)
-                                    )
+                            if (session.isGitHubConnected) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF24292F))
+                                        .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
+                                        .padding(horizontal = 9.dp, vertical = 3.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            painter = painterResource(id = com.hikemusic.app.R.drawable.ic_github),
+                                            contentDescription = "GitHub",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text(
+                                            text = "GitHub: @${session.githubUsername ?: session.shortName}",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                    }
+                                }
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0x2E34A853))
+                                        .border(1.dp, Color(0x6634A853), RoundedCornerShape(12.dp))
+                                        .padding(horizontal = 9.dp, vertical = 3.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CloudDone,
+                                            contentDescription = "Synced",
+                                            tint = Color(0xFF34A853),
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text(
+                                            text = "Cloud Account Authenticated",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF34A853)
+                                        )
+                                    }
                                 }
                             }
                         } else {
@@ -362,6 +401,36 @@ fun AccountProfileBottomSheet(
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
                                 text = "Sign In with Google Account",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    }
+
+                    // GitHub Sign In Flow
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFF24292F))
+                            .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(16.dp))
+                            .clickable(enabled = !isBusy) {
+                                showGitHubLogin = true
+                            }
+                            .padding(vertical = 14.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                painter = painterResource(id = com.hikemusic.app.R.drawable.ic_github),
+                                contentDescription = "GitHub",
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = "Sign In with GitHub",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White

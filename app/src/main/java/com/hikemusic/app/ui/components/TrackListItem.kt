@@ -59,8 +59,10 @@ fun TrackListItem(
     onTrackClick: () -> Unit,
     onDownloadClick: () -> Unit = {},
     onOptionsClick: (() -> Unit)? = null,
+    onLyricsClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+
     val bgModifier = if (isSelected) {
         Modifier
             .background(LiquidAccentGlow)

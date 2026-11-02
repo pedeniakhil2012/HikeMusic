@@ -85,7 +85,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import com.hikemusic.app.R
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -122,6 +124,7 @@ fun UserProfileBottomSheet(
 
     var showEditProfileDialog by remember { mutableStateOf(false) }
     var showAuthModal by remember { mutableStateOf(false) }
+    var showGitHubLogin by remember { mutableStateOf(false) }
 
     // Live TiDB user details
     var tiDBUser by remember {
@@ -318,6 +321,26 @@ fun UserProfileBottomSheet(
                                         color = Color(0xFF94A3B8)
                                     )
                                 }
+                                if (session.isGitHubConnected) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(top = 2.dp)
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(id = R.drawable.ic_github),
+                                            contentDescription = "GitHub",
+                                            tint = Color(0xFF24292F),
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "GitHub: @${session.githubUsername ?: session.shortName}",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFF24292F)
+                                        )
+                                    }
+                                }
                             }
                         }
 
@@ -478,6 +501,29 @@ fun UserProfileBottomSheet(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(text = "Sign In / Register Hike Account", fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Button(
+                    onClick = { showGitHubLogin = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF24292F),
+                        contentColor = Color.White
+                    )
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_github),
+                        contentDescription = "GitHub",
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(text = "Sign In with GitHub", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
             } else {
                 // Logged In Options: Sign Out
                 Button(
@@ -561,6 +607,10 @@ fun UserProfileBottomSheet(
     if (showAuthModal) {
         HikeAccountAuthDialog(
             onDismiss = { showAuthModal = false },
+            onGitHubClick = {
+                showAuthModal = false
+                showGitHubLogin = true
+            },
             onSuccess = { newUser ->
                 tiDBUser = newUser
                 showAuthModal = false
@@ -569,6 +619,25 @@ fun UserProfileBottomSheet(
                     Toast.makeText(context, "Welcome, ${newUser.fullName}!", Toast.LENGTH_LONG).show()
                 }
             }
+        )
+    }
+
+    if (showGitHubLogin) {
+        GitHubWebLoginSheet(
+            authRepository = authRepository,
+            onSuccess = { profile ->
+                showGitHubLogin = false
+                scope.launch {
+                    val user = tiDBManager.getOrCreateUserFromGitHub(
+                        githubUsername = profile.username,
+                        displayName = profile.displayName,
+                        email = profile.email,
+                        avatarUrl = profile.avatarUrl
+                    )
+                    tiDBUser = user
+                }
+            },
+            onDismiss = { showGitHubLogin = false }
         )
     }
 }
@@ -846,6 +915,7 @@ fun EditProfileDialog(
 fun HikeAccountAuthDialog(
     initialTab: Int = 0,
     onDismiss: () -> Unit,
+    onGitHubClick: (() -> Unit)? = null,
     onSuccess: (TiDBUser) -> Unit
 ) {
     val context = LocalContext.current
@@ -1228,6 +1298,48 @@ fun HikeAccountAuthDialog(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Continue with Offline Account", color = AppleDynamicBlue, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                }
+
+                if (onGitHubClick != null) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Box(modifier = Modifier.weight(1f).height(1.dp).background(Color(0xFFE2E8F0)))
+                        Text(
+                            text = "  OR  ",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF94A3B8)
+                        )
+                        Box(modifier = Modifier.weight(1f).height(1.dp).background(Color(0xFFE2E8F0)))
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                    OutlinedButton(
+                        onClick = onGitHubClick,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = Color(0xFF1F2328)
+                        ),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD0D7DE))
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_github),
+                            contentDescription = "GitHub",
+                            tint = Color(0xFF1F2328),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Continue with GitHub",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        )
                     }
                 }
             }

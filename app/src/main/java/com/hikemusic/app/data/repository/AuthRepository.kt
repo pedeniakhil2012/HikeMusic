@@ -81,6 +81,33 @@ class AuthRepository(context: Context) {
         }
     }
 
+    suspend fun connectGitHub(
+        username: String,
+        displayName: String,
+        avatarUrl: String?,
+        email: String? = null,
+        token: String? = null
+    ): Result<UserSession> = withContext(Dispatchers.IO) {
+        try {
+            val cleanEmail = email?.takeIf { it.isNotBlank() && !it.contains("pedeniakhil", ignoreCase = true) && !it.contains("@hikemusic.app", ignoreCase = true) }
+            val updated = UserSession(
+                isLoggedIn = true,
+                userId = "github_${username.lowercase()}",
+                displayName = displayName.ifBlank { username },
+                email = cleanEmail,
+                avatarUrl = avatarUrl?.takeIf { it.isNotBlank() },
+                oauthToken = token,
+                isGoogleConnected = false,
+                isGitHubConnected = true,
+                githubUsername = username
+            )
+            persistSession(updated)
+            Result.success(updated)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun connectGoogle(
         displayName: String = "Google User",
         email: String = "",

@@ -73,8 +73,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.hikemusic.app.R
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.hikemusic.app.data.repository.AuthRepository
@@ -135,6 +137,7 @@ fun SettingsScreen(
     var showEqualizerSheet by remember { mutableStateOf(false) }
     var showClearConfirmDialog by remember { mutableStateOf(false) }
     var showAuthDialog by remember { mutableStateOf(false) }
+    var showGitHubLogin by remember { mutableStateOf(false) }
     var authDialogTab by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var showCropDialog by remember { mutableStateOf(false) }
     var cropTargetUri by remember { mutableStateOf<android.net.Uri?>(null) }
@@ -308,19 +311,35 @@ fun SettingsScreen(
                                         .padding(horizontal = 8.dp, vertical = 2.dp)
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.CloudDone,
-                                            contentDescription = "Synced",
-                                            tint = Color(0xFF10B981),
-                                            modifier = Modifier.size(12.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = "Synced with Hike Cloud (TiDB)",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF10B981)
-                                        )
+                                        if (userSession.isGitHubConnected) {
+                                            Icon(
+                                                painter = painterResource(id = R.drawable.ic_github),
+                                                contentDescription = "GitHub",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "GitHub: @${userSession.githubUsername ?: userSession.shortName}",
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Rounded.CloudDone,
+                                                contentDescription = "Synced",
+                                                tint = Color(0xFF10B981),
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "Synced with Hike Cloud (TiDB)",
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFF10B981)
+                                            )
+                                        }
                                     }
                                 }
                             } else {
