@@ -84,7 +84,6 @@ class HikeAudioService : MediaSessionService() {
                 val isYouTubeHost = host.contains("googlevideo.com") || host.contains("youtube.com")
                 val reqBuilder = origReq.newBuilder()
                     .header("Accept", "*/*")
-                    .header("Connection", "keep-alive")
 
                 if (isYouTubeHost) {
                     reqBuilder.header("User-Agent", youtubeAndroidUserAgent)
@@ -108,15 +107,15 @@ class HikeAudioService : MediaSessionService() {
             DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
         )
 
-        // Adaptive Load Control: Instantaneous audio startup (500ms initial buffer) with stable 30s forward buffer
+        // Adaptive Load Control: Instantaneous audio startup (500ms initial buffer) with stable buffer
         val aggressiveLoadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                /* minBufferMs = */ 2_000,           // 2 seconds min buffer for instant start
-                /* maxBufferMs = */ 60_000,          // Keep 60 seconds buffered ahead
+                /* minBufferMs = */ 3_000,           // 3 seconds min buffer
+                /* maxBufferMs = */ 30_000,          // Keep up to 30 seconds buffered ahead
                 /* bufferForPlaybackMs = */ 500,     // Start playback immediately after 0.5s!
                 /* bufferForPlaybackAfterRebufferMs = */ 1_000
             )
-            .setPrioritizeTimeOverSizeThresholds(true)
+            .setPrioritizeTimeOverSizeThresholds(false)
             .setBackBuffer(
                 /* backBufferDurationMs = */ 15_000, // Retain 15s past audio for rewind
                 /* retainBackBufferFromKeyframe = */ true

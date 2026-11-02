@@ -480,8 +480,8 @@ class AudioPlayerManager(private val context: Context) {
 
                     if (c.playbackState == Player.STATE_BUFFERING) {
                         consecutiveBufferingTicks++
-                        // If buffering locks up continuously for > 9 seconds (45 ticks * 200ms) on a weak connection
-                        if (consecutiveBufferingTicks == 45) {
+                        // If buffering locks up continuously for > 20 seconds (100 ticks * 200ms) on a weak connection
+                        if (consecutiveBufferingTicks == 100) {
                             val current = _currentTrack.value
                             if (current != null && !current.isDownloaded) {
                                 Log.w("HikeAudio", "Persistent buffering stall at ${pos}ms. Triggering unthrottled failover...")
