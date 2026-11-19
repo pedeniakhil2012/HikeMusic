@@ -228,7 +228,9 @@ fun NowPlayingScreen(
         ) {
             // Top Navigation Bar: Back button, album context, and 3-dots MoreVert button
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -236,43 +238,63 @@ fun NowPlayingScreen(
                     onClick = onDismiss,
                     modifier = Modifier
                         .size(42.dp)
-                        .clip(RoundedCornerShape(22.dp))
+                        .clip(CircleShape)
                         .background(LiquidPillBackground)
-                        .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(22.dp))
+                        .border(1.dp, LiquidBorderCrisp, CircleShape)
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        imageVector = Icons.Rounded.KeyboardArrowDown,
                         contentDescription = "Collapse",
                         tint = FrostWhite,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(24.dp)
                     )
                 }
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "Playing from",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
+                        text = "PLAYING FROM",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.1.sp,
                         color = LiquidDurationText
                     )
                     Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = if (track.album.isNotBlank()) track.album.uppercase() else "WHERE IS MY HEAD?",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = FrostWhite,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = if (track.album.isNotBlank()) track.album.uppercase() else "HIKE MUSIC",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = FrostWhite,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(AppleDynamicBlue.copy(alpha = 0.15f))
+                                .border(1.dp, AppleDynamicBlue.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 6.dp, vertical = 1.dp)
+                        ) {
+                            Text(
+                                text = if (track.audioFormat.isNotBlank()) track.audioFormat else "AAC 128k",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = AppleDynamicBlue
+                            )
+                        }
+                    }
                 }
 
                 IconButton(
                     onClick = { showOptionsMenu = true },
                     modifier = Modifier
                         .size(42.dp)
-                        .clip(RoundedCornerShape(22.dp))
+                        .clip(CircleShape)
                         .background(LiquidPillBackground)
-                        .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(22.dp))
+                        .border(1.dp, LiquidBorderCrisp, CircleShape)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.MoreVert,

@@ -470,29 +470,29 @@ fun FloatingIslandBottomNavigation(
             .padding(horizontal = 20.dp)
             .padding(bottom = 12.dp)
     ) {
-        // Floating Liquid Glass Dock
+        // Floating Liquid Glass Dock (LastWave-Native DockShape 32dp)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .shadow(
                     elevation = 16.dp,
-                    shape = RoundedCornerShape(36.dp),
+                    shape = com.hikemusic.app.ui.theme.DockShape,
                     spotColor = Color(0x33007AFF),
                     ambientColor = Color(0x1A000000)
                 )
-                .clip(RoundedCornerShape(36.dp))
+                .clip(com.hikemusic.app.ui.theme.DockShape)
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = 0.92f),
-                            Color.White.copy(alpha = 0.80f)
+                            Color.White.copy(alpha = 0.94f),
+                            Color.White.copy(alpha = 0.85f)
                         )
                     )
                 )
                 .border(
                     width = 1.2.dp,
                     color = Color.White.copy(alpha = 0.95f),
-                    shape = RoundedCornerShape(36.dp)
+                    shape = com.hikemusic.app.ui.theme.DockShape
                 )
                 .padding(horizontal = 8.dp, vertical = 6.dp)
         ) {

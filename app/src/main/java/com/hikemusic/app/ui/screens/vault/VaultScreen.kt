@@ -1478,10 +1478,10 @@ private fun ActiveDownloadCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color.White.copy(alpha = 0.85f))
-            .border(1.dp, Color(0xFFE5E7EB), RoundedCornerShape(16.dp))
-            .padding(12.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.White.copy(alpha = 0.88f))
+            .border(1.dp, Color(0x33007AFF), RoundedCornerShape(18.dp))
+            .padding(14.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -1490,27 +1490,17 @@ private fun ActiveDownloadCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(46.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFFF3F4F6))
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(AppleDynamicBlue),
+                    contentAlignment = Alignment.Center
                 ) {
-                    if (item.artworkUrl.isNotBlank()) {
-                        AsyncImage(
-                            model = item.artworkUrl,
-                            contentDescription = item.trackTitle,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.MusicNote,
-                            contentDescription = null,
-                            tint = AppleDynamicBlue,
-                            modifier = Modifier
-                                .size(24.dp)
-                                .align(Alignment.Center)
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.Downloading,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp)
+                    )
                 }
 
                 Spacer(modifier = Modifier.width(12.dp))
@@ -1547,7 +1537,7 @@ private fun ActiveDownloadCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = item.artist.ifBlank { "High-Quality Audio" },
+                            text = "${item.artist.ifBlank { "High-Quality Audio" }} • AAC 128k",
                             fontSize = 12.sp,
                             color = Color(0xFF6B7280),
                             maxLines = 1,
@@ -1569,39 +1559,39 @@ private fun ActiveDownloadCard(
                 IconButton(
                     onClick = onCancel,
                     modifier = Modifier
-                        .size(30.dp)
+                        .size(32.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFF3F4F6))
+                        .background(Color(0xFFFEE2E2))
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Cancel Download",
-                        tint = Color(0xFF6B7280),
+                        tint = Color(0xFFEF4444),
                         modifier = Modifier.size(16.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             if (isQueued) {
                 LinearProgressIndicator(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp)),
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp)),
                     color = AppleDynamicBlue,
-                    trackColor = Color(0xFFE5E7EB)
+                    trackColor = Color(0x26007AFF)
                 )
             } else {
                 LinearProgressIndicator(
                     progress = { item.progress.coerceIn(0f, 1f) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp)),
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp)),
                     color = AppleDynamicBlue,
-                    trackColor = Color(0xFFE5E7EB)
+                    trackColor = Color(0x26007AFF)
                 )
             }
         }

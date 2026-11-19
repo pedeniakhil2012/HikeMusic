@@ -1,11 +1,24 @@
 package com.hikemusic.app.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,12 +40,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,15 +56,18 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.hikemusic.app.model.SpatialAudioSettings
 import com.hikemusic.app.model.Track
+import com.hikemusic.app.ui.theme.AppleDynamicBlue
+import com.hikemusic.app.ui.theme.ArtworkShape
 import com.hikemusic.app.ui.theme.FrostSilver
 import com.hikemusic.app.ui.theme.FrostWhite
-import com.hikemusic.app.ui.theme.LiquidBorderCrisp
-import com.hikemusic.app.ui.theme.LiquidBorderSubtle
 import com.hikemusic.app.ui.theme.LiquidDurationText
-import com.hikemusic.app.ui.theme.LiquidPillElevated
-import com.hikemusic.app.ui.theme.LiquidSurfaceDark
 import com.hikemusic.app.ui.theme.TextPureWhite
 
+/**
+ * LastWave-Native Style Floating Glass Mini Player.
+ * Floats cleanly above the bottom navigation dock with spring press physics,
+ * 48dp squircle artwork, quality badge, and smooth progress tracking.
+ */
 @Composable
 fun MiniPlayerBar(
     track: Track?,
@@ -72,62 +90,95 @@ fun MiniPlayerBar(
         if (track == null) return@AnimatedVisibility
 
         val progress = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+        val playInteractionSource = remember { MutableInteractionSource() }
+        val isPressed by playInteractionSource.collectIsPressedAsState()
+        val playScale by animateFloatAsState(
+            targetValue = if (isPressed) 0.92f else 1f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium
+            ),
+            label = "miniPlayScale"
+        )
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .padding(horizontal = 14.dp, vertical = 4.dp)
                 .shadow(
-                    elevation = 12.dp,
-                    shape = RoundedCornerShape(20.dp),
-                    spotColor = Color(0x26007AFF),
-                    ambientColor = Color(0x14000000)
+                    elevation = 14.dp,
+                    shape = RoundedCornerShape(22.dp),
+                    spotColor = Color(0x33007AFF),
+                    ambientColor = Color(0x18000000)
                 )
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color.White.copy(alpha = 0.90f))
+                .clip(RoundedCornerShape(22.dp))
+                .background(Color.White.copy(alpha = 0.92f))
                 .border(
                     width = 1.dp,
                     color = Color.White.copy(alpha = 0.95f),
-                    shape = RoundedCornerShape(20.dp)
+                    shape = RoundedCornerShape(22.dp)
                 )
         ) {
             Column {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Left + Middle: Click body strictly to expand full player
+                    // Clickable track container to expand full player
                     Row(
                         modifier = Modifier
                             .weight(1f)
-                            .clickable { onExpandClick() },
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { onExpandClick() }
+                            .padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Thumbnail (42dp x 42dp, rounded 10dp)
+                        // 48dp squircle artwork (14dp radius)
                         AsyncImage(
                             model = track.artworkUrl,
                             contentDescription = track.title,
                             modifier = Modifier
-                                .size(42.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0x22FFFFFF)),
+                                .size(48.dp)
+                                .clip(ArtworkShape)
+                                .background(Color(0xFFE2E8F0)),
                             contentScale = ContentScale.Crop
                         )
 
                         Spacer(modifier = Modifier.width(12.dp))
 
-                        // Title & Artist Name
+                        // Title, Artist and Format Badge
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = track.title,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = TextPureWhite,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = track.title,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TextPureWhite,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                val format = track.audioFormat
+                                if (!format.isNullOrBlank()) {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(AppleDynamicBlue.copy(alpha = 0.10f))
+                                            .border(0.6.dp, AppleDynamicBlue.copy(alpha = 0.25f), RoundedCornerShape(6.dp))
+                                            .padding(horizontal = 4.dp, vertical = 1.dp)
+                                    ) {
+                                        Text(
+                                            text = if (format.contains("OPUS", true)) "OPUS" else "AAC",
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = AppleDynamicBlue
+                                        )
+                                    }
+                                }
+                            }
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = track.artist,
@@ -139,35 +190,53 @@ fun MiniPlayerBar(
                         }
                     }
 
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
 
-                    // Right: Quick Play/Pause and Next Vector Icon Buttons
-                    IconButton(
-                        onClick = onPlayPauseClick,
+                    // Play / Pause tactile circular button
+                    Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(40.dp)
+                            .graphicsLayer {
+                                scaleX = playScale
+                                scaleY = playScale
+                            }
                             .clip(CircleShape)
-                            .background(LiquidPillElevated)
-                            .border(1.dp, LiquidBorderSubtle, CircleShape)
+                            .background(AppleDynamicBlue)
+                            .clickable(
+                                interactionSource = playInteractionSource,
+                                indication = null,
+                                onClick = onPlayPauseClick
+                            ),
+                        contentAlignment = Alignment.Center
                     ) {
                         if (isBuffering) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
-                                color = FrostWhite,
+                                color = Color.White,
                                 strokeWidth = 2.dp
                             )
                         } else {
-                            Icon(
-                                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = if (isPlaying) "Pause" else "Play",
-                                tint = FrostWhite,
-                                modifier = Modifier.size(22.dp)
-                            )
+                            AnimatedContent(
+                                targetState = isPlaying,
+                                transitionSpec = {
+                                    (fadeIn(tween(150)) + scaleIn(initialScale = 0.7f))
+                                        .togetherWith(fadeOut(tween(150)) + scaleOut(targetScale = 0.7f))
+                                },
+                                label = "miniPlayPause"
+                            ) { playing ->
+                                Icon(
+                                    imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    contentDescription = if (playing) "Pause" else "Play",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
                         }
                     }
 
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
 
+                    // Skip Next button
                     IconButton(
                         onClick = onNextClick,
                         modifier = Modifier.size(36.dp)
@@ -175,20 +244,20 @@ fun MiniPlayerBar(
                         Icon(
                             imageVector = Icons.Rounded.SkipNext,
                             contentDescription = "Next Track",
-                            tint = FrostSilver,
+                            tint = Color(0xFF64748B),
                             modifier = Modifier.size(24.dp)
                         )
                     }
                 }
 
-                // Smooth Progress Indicator
+                // Smooth Bottom Progress Line
                 LinearProgressIndicator(
-                    progress = progress,
+                    progress = { progress },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(2.5.dp),
-                    color = Color(0xFF007AFF),
-                    trackColor = Color(0x1F000000)
+                    color = AppleDynamicBlue,
+                    trackColor = Color(0x14000000)
                 )
             }
         }
