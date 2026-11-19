@@ -66,12 +66,14 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.hikemusic.app.model.AppThemeMode
 import com.hikemusic.app.model.AudioQualityTier
+import com.hikemusic.app.model.DownloadState
 import com.hikemusic.app.model.Track
 import androidx.compose.ui.platform.LocalContext
 import com.hikemusic.app.ui.components.AccountProfileBottomSheet
 import com.hikemusic.app.ui.components.AddToPlaylistBottomSheet
 import com.hikemusic.app.ui.components.CreatePlaylistBottomSheet
 import com.hikemusic.app.ui.components.DownloadProgressBanner
+import com.hikemusic.app.ui.components.DraggableDownloadOverlay
 import com.hikemusic.app.ui.components.EqualizerSheet
 import com.hikemusic.app.ui.components.MiniPlayerBar
 import com.hikemusic.app.ui.components.SpatialSettingsSheet
@@ -367,6 +369,7 @@ class MainActivity : ComponentActivity() {
                                 onToggleSpatial = { playerManager.toggleSpatialAudio() },
                                 onUpdateSpatialSettings = { playerManager.updateSpatialSettings(it) },
                                 onStartDownload = { downloadManager.startDownload(trk) },
+                                onCancelDownload = { downloadManager.cancelDownload(trk.id) },
                                 onToggleShuffle = { playerManager.toggleShuffle() },
                                 onToggleRepeat = { playerManager.toggleRepeat() },
                                 onSelectQueueTrack = { nextTrk -> handleTrackSelection(nextTrk, queue) },
@@ -425,6 +428,21 @@ class MainActivity : ComponentActivity() {
                             onDismiss = { showCreateSheet = false }
                         )
                     }
+
+                    // Floating Draggable Download Overlay (Visual circular progress graph indicator)
+                    val activeDownloads = downloadStates.values.filter {
+                        it.state == DownloadState.DOWNLOADING || it.state == DownloadState.QUEUED
+                    }
+                    val latestProgressPercent = activeDownloads.firstOrNull()?.let { (it.progress * 100).toInt() } ?: 0
+
+                    DraggableDownloadOverlay(
+                        activeDownloadsCount = activeDownloads.size,
+                        latestProgressPercent = latestProgressPercent,
+                        onOpenDownloads = {
+                            currentScreen = Screen.Vault
+                            isPlayerExpanded = false
+                        }
+                    )
                 }
                 }
             }

@@ -49,6 +49,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -143,6 +146,7 @@ fun NowPlayingScreen(
     onToggleSpatial: () -> Unit = {},
     onUpdateSpatialSettings: (SpatialAudioSettings) -> Unit = {},
     onStartDownload: () -> Unit = {},
+    onCancelDownload: () -> Unit = {},
     onToggleShuffle: () -> Unit,
     onToggleRepeat: () -> Unit,
     onSelectQueueTrack: (Track) -> Unit = {},
@@ -153,6 +157,15 @@ fun NowPlayingScreen(
 ) {
     val view = LocalView.current
     val context = LocalContext.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+
+    // Guarantee that software keyboard is dismissed and focus cleared when in player
+    LaunchedEffect(Unit) {
+        keyboardController?.hide()
+        focusManager.clearFocus(force = true)
+    }
+
     val colors = rememberArtworkColors(track.artworkUrl)
 
     var showOptionsMenu by remember { mutableStateOf(false) }
@@ -276,6 +289,11 @@ fun NowPlayingScreen(
                                 .clip(RoundedCornerShape(6.dp))
                                 .background(AppleDynamicBlue.copy(alpha = 0.15f))
                                 .border(1.dp, AppleDynamicBlue.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+                                .clickable {
+                                    keyboardController?.hide()
+                                    focusManager.clearFocus(force = true)
+                                    showQualitySheet = true
+                                }
                                 .padding(horizontal = 6.dp, vertical = 1.dp)
                         ) {
                             Text(
@@ -364,9 +382,89 @@ fun NowPlayingScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.width(14.dp))
+                Spacer(modifier = Modifier.width(10.dp))
 
-                // Action Badge: Squircle frosted button
+                // Download Action & Live Progress Graph Pill
+                val isDownloading = downloadItem?.state == DownloadState.DOWNLOADING || downloadItem?.state == DownloadState.QUEUED
+                val isDownloaded = track.isDownloaded || downloadItem?.state == DownloadState.COMPLETED
+                val dlPercent = ((downloadItem?.progress ?: 0f) * 100).toInt().coerceIn(0, 100)
+
+                if (isDownloading) {
+                    // Live download progress graph ring with % and cancel button
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(AppleDynamicBlue.copy(alpha = 0.15f))
+                            .border(1.dp, AppleDynamicBlue.copy(alpha = 0.4f), RoundedCornerShape(22.dp))
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(
+                                progress = { (downloadItem?.progress ?: 0.1f).coerceIn(0.05f, 1f) },
+                                modifier = Modifier.size(26.dp),
+                                color = AppleDynamicBlue,
+                                strokeWidth = 2.5.dp,
+                                trackColor = AppleDynamicBlue.copy(alpha = 0.2f)
+                            )
+                            Text(
+                                text = "$dlPercent%",
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = AppleDynamicBlue
+                            )
+                        }
+                        IconButton(
+                            onClick = onCancelDownload,
+                            modifier = Modifier.size(26.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Cancel Download",
+                                tint = Color(0xFFEF4444),
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                } else if (isDownloaded) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(AppleDynamicBlue.copy(alpha = 0.18f))
+                            .border(1.dp, AppleDynamicBlue.copy(alpha = 0.5f), RoundedCornerShape(22.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DownloadDone,
+                            contentDescription = "Saved Offline",
+                            tint = AppleDynamicBlue,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(LiquidPillBackground)
+                            .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(22.dp))
+                            .clickable { onStartDownload() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Download,
+                            contentDescription = "Download Song",
+                            tint = FrostWhite,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                // Queue Action Badge
                 Box(
                     modifier = Modifier
                         .size(44.dp)
@@ -736,8 +834,14 @@ fun NowPlayingScreen(
                     onStartDownload()
                     showOptionsMenu = false
                 },
+                onCancelDownload = {
+                    onCancelDownload()
+                    showOptionsMenu = false
+                },
                 onOpenQuality = {
                     showOptionsMenu = false
+                    keyboardController?.hide()
+                    focusManager.clearFocus(force = true)
                     showQualitySheet = true
                 },
                 onOpenEqualizer = {
@@ -1221,6 +1325,7 @@ private fun NowPlayingOptionsBottomSheet(
     downloadItem: DownloadItem?,
     currentQuality: AudioQualityTier,
     onStartDownload: () -> Unit,
+    onCancelDownload: () -> Unit = {},
     onOpenQuality: () -> Unit,
     onOpenEqualizer: () -> Unit,
     onShare: () -> Unit,
@@ -1229,6 +1334,7 @@ private fun NowPlayingOptionsBottomSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isDownloaded = downloadItem?.state == DownloadState.COMPLETED || track.isDownloaded
+    val isDownloading = downloadItem?.state == DownloadState.DOWNLOADING || downloadItem?.state == DownloadState.QUEUED
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1293,14 +1399,25 @@ private fun NowPlayingOptionsBottomSheet(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Action 1: Download Song (Direct Scoped Storage download)
-            NowPlayingOptionRow(
-                icon = Icons.Rounded.Download,
-                title = if (isDownloaded) "Downloaded in Vault" else "Download Song",
-                subtitle = if (isDownloaded) "Available offline in HikeDownloads/" else "Save high quality audio to offline storage",
-                iconTint = if (isDownloaded) LiquidAccentCyan else FrostWhite,
-                onClick = onStartDownload
-            )
+            // Action 1: Download / Cancel Download
+            if (isDownloading) {
+                val dlPercent = ((downloadItem?.progress ?: 0f) * 100).toInt().coerceIn(0, 100)
+                NowPlayingOptionRow(
+                    icon = Icons.Rounded.Close,
+                    title = "Cancel Download ($dlPercent%)",
+                    subtitle = "Tap to cancel active background download and delete temporary file",
+                    iconTint = Color(0xFFEF4444),
+                    onClick = onCancelDownload
+                )
+            } else {
+                NowPlayingOptionRow(
+                    icon = if (isDownloaded) Icons.Rounded.DownloadDone else Icons.Rounded.Download,
+                    title = if (isDownloaded) "Downloaded in Vault" else "Download Song",
+                    subtitle = if (isDownloaded) "Available offline in HikeDownloads/" else "Save high quality audio to offline storage",
+                    iconTint = if (isDownloaded) AppleDynamicBlue else FrostWhite,
+                    onClick = onStartDownload
+                )
+            }
 
             // Action 2: View Artist
             NowPlayingOptionRow(
