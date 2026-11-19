@@ -53,6 +53,16 @@ class HikeMusicApplication : Application() {
         downloadManager = TrackDownloadManager.getInstance(this)
         playerManager = AudioPlayerManager.getInstance(this)
 
+        // Initialize BotGuard Headless PO-Token generator and prewarm for instant playback
+        com.hikemusic.app.data.potoken.BotGuardTokenGenerator.initialize(this)
+        applicationScope.launch {
+            try {
+                com.hikemusic.app.data.potoken.BotGuardTokenGenerator.preWarm()
+            } catch (e: Exception) {
+                Log.w("HikeMusicApp", "BotGuard prewarm failed: ${e.message}")
+            }
+        }
+
         // Restore persistent queue and playback state across app restarts
         applicationScope.launch {
             try {

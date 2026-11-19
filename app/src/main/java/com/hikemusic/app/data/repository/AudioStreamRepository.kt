@@ -3,6 +3,7 @@ package com.hikemusic.app.data.repository
 import android.util.Log
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.hikemusic.app.data.potoken.BotGuardTokenGenerator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -18,8 +19,8 @@ import javax.inject.Singleton
  * Direct YouTube InnerTube Audio Stream Repository (LastWave-Native Architecture).
  *
  * Obtains pristine, unthrottled, direct audio stream URLs directly from Google Video servers
- * via official YouTube InnerTube mobile client endpoints (ANDROID & IOS).
- * Completely eliminates slow, fragile third-party proxy scraping (Invidious / Piped).
+ * via official YouTube InnerTube mobile client endpoints (IOS, ANDROID_VR, ANDROID).
+ * Completely eliminates slow, fragile third-party proxy scraping.
  */
 @Singleton
 class AudioStreamRepository @Inject constructor() {
@@ -40,31 +41,69 @@ class AudioStreamRepository @Inject constructor() {
 
     // In-memory stream cache to avoid repeated round-trips for the same track
     private val streamCache = ConcurrentHashMap<String, CachedStream>()
+    @Volatile private var cachedVisitorData: String? = null
+    @Volatile private var lastVisitorFetchMs: Long = 0L
 
     private data class InnerTubeClient(
         val name: String,
         val version: String,
         val apiKey: String,
         val userAgent: String,
+        val clientId: String? = null,
+        val clientScreen: String? = null,
         val osName: String? = null,
         val osVersion: String? = null,
         val deviceMake: String? = null,
         val deviceModel: String? = null,
         val androidSdkVersion: Int? = null,
+        val formatVersion: String = "1",
         val gl: String = "US"
     )
 
     private val CLIENTS = listOf(
+        // iOS Watch Client: Returns pristine direct audio streams without cipher decoding
+        InnerTubeClient(
+            name = "IOS",
+            version = "21.10.3",
+            apiKey = "AIzaSyB-63vPrdThhKuerbB2N_l7Kwwcxj6yUAc",
+            userAgent = "com.google.ios.youtube/21.10.3 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X;)",
+            clientId = "5",
+            clientScreen = "WATCH",
+            osName = "iPhone",
+            osVersion = "18.1.0.22B83",
+            deviceMake = "Apple",
+            deviceModel = "iPhone16,2",
+            formatVersion = "2",
+            gl = "US"
+        ),
+        // Android VR Client (Oculus Quest 3): Token-free mobile streaming client
+        InnerTubeClient(
+            name = "ANDROID_VR",
+            version = "1.60.19",
+            apiKey = "AIzaSyD-p045F_WzU-vA_YgX20SCx4KAo",
+            userAgent = "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12; en_US; Quest 3; Build/SQ3A.220605.009.A1) gzip",
+            clientId = "28",
+            osName = "Android",
+            osVersion = "12",
+            deviceMake = "Oculus",
+            deviceModel = "Quest 3",
+            androidSdkVersion = 32,
+            formatVersion = "1",
+            gl = "US"
+        ),
+        // Android Mobile Client (Pixel 8)
         InnerTubeClient(
             name = "ANDROID",
             version = "20.10.38",
             apiKey = "AIzaSyD-p045F_WzU-vA_YgX20SCx4KAo",
             userAgent = "com.google.android.youtube/20.10.38 (Linux; U; Android 14; Pixel 8) gzip",
+            clientId = "3",
             osName = "Android",
             osVersion = "14",
             deviceMake = "Google",
             deviceModel = "Pixel 8",
             androidSdkVersion = 34,
+            formatVersion = "1",
             gl = "IN"
         ),
         InnerTubeClient(
@@ -72,22 +111,13 @@ class AudioStreamRepository @Inject constructor() {
             version = "20.10.38",
             apiKey = "AIzaSyD-p045F_WzU-vA_YgX20SCx4KAo",
             userAgent = "com.google.android.youtube/20.10.38 (Linux; U; Android 14; Pixel 8) gzip",
+            clientId = "3",
             osName = "Android",
             osVersion = "14",
             deviceMake = "Google",
             deviceModel = "Pixel 8",
             androidSdkVersion = 34,
-            gl = "US"
-        ),
-        InnerTubeClient(
-            name = "IOS",
-            version = "20.03.02",
-            apiKey = "AIzaSyB-63vPrdThhKuerbB2N_l7Kwwcxj6yUAc",
-            userAgent = "com.google.ios.youtube/20.03.02 (iPhone16,2; U; CPU iOS 18_2 like Mac OS X;)",
-            osName = "iOS",
-            osVersion = "18.2",
-            deviceMake = "Apple",
-            deviceModel = "iPhone16,2",
+            formatVersion = "1",
             gl = "US"
         )
     )
@@ -117,10 +147,24 @@ class AudioStreamRepository @Inject constructor() {
             }
         }
 
-        // 2. Query direct YouTube InnerTube clients in failover order
+        // 2. Fetch / ensure visitorData and mint PoToken
+        val visitorData = getOrFetchVisitorData()
+        val poTokenResult = runCatching {
+            BotGuardTokenGenerator.mintToken(videoId, visitorData ?: "lastwave_session")
+        }.getOrNull()
+        val poToken = poTokenResult?.playerToken
+
+        // 3. Query direct YouTube InnerTube clients in failover order
         for (client in CLIENTS) {
             try {
-                val resolved = resolveFromClient(videoId, client, preferAac = preferAac, excludeUrl = excludeUrl)
+                val resolved = resolveFromClient(
+                    videoId = videoId,
+                    client = client,
+                    visitorData = visitorData,
+                    poToken = poToken,
+                    preferAac = preferAac,
+                    excludeUrl = excludeUrl
+                )
                 if (!resolved.isNullOrBlank() && resolved != excludeUrl) {
                     Log.i(TAG, "Direct InnerTube stream resolved via ${client.name} (gl=${client.gl}) for $videoId")
                     // Google Video links expire after ~6 hours; cache for 5.5 hours
@@ -137,11 +181,18 @@ class AudioStreamRepository @Inject constructor() {
             }
         }
 
-        // 3. Fallback: try alternate format (Opus <-> AAC inversion) across clients
+        // 4. Fallback: try alternate format (Opus <-> AAC inversion) across clients
         if (excludeUrl != null) {
             for (client in CLIENTS) {
                 try {
-                    val alternate = resolveFromClient(videoId, client, preferAac = !preferAac, excludeUrl = excludeUrl)
+                    val alternate = resolveFromClient(
+                        videoId = videoId,
+                        client = client,
+                        visitorData = visitorData,
+                        poToken = poToken,
+                        preferAac = !preferAac,
+                        excludeUrl = excludeUrl
+                    )
                     if (!alternate.isNullOrBlank() && alternate != excludeUrl) {
                         Log.i(TAG, "Alternate format stream resolved via ${client.name} for $videoId")
                         return@withContext alternate
@@ -156,9 +207,57 @@ class AudioStreamRepository @Inject constructor() {
         null
     }
 
+    private fun getOrFetchVisitorData(): String? {
+        val now = System.currentTimeMillis()
+        if (!cachedVisitorData.isNullOrBlank() && now - lastVisitorFetchMs < 4 * 3600 * 1000L) {
+            return cachedVisitorData
+        }
+        try {
+            val body = JsonObject().apply {
+                val ctx = JsonObject().apply {
+                    val cl = JsonObject().apply {
+                        addProperty("clientName", "WEB_REMIX")
+                        addProperty("clientVersion", "1.20260707.12.00")
+                        addProperty("hl", "en")
+                        addProperty("gl", "US")
+                    }
+                    add("client", cl)
+                }
+                add("context", ctx)
+            }
+            val req = Request.Builder()
+                .url("https://music.youtube.com/youtubei/v1/visitor_id")
+                .header("Content-Type", "application/json")
+                .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0")
+                .header("Origin", "https://music.youtube.com")
+                .header("Referer", "https://music.youtube.com/")
+                .header("Cookie", "CONSENT=YES+cb.20210328-17-p0.en+FX+100; SOCS=CAISEwgDEgk0ODE3Nzk3MjQaAmVuIAEaBgiA_LyaBg")
+                .post(body.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+
+            httpClient.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    val jsonStr = resp.body?.string().orEmpty()
+                    val root = JsonParser.parseString(jsonStr).asJsonObject
+                    val token = root.getAsJsonObject("responseContext")?.get("visitorData")?.asString
+                    if (!token.isNullOrBlank()) {
+                        cachedVisitorData = token
+                        lastVisitorFetchMs = now
+                        return token
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to fetch visitorData: ${e.message}")
+        }
+        return cachedVisitorData
+    }
+
     private fun resolveFromClient(
         videoId: String,
         client: InnerTubeClient,
+        visitorData: String?,
+        poToken: String?,
         preferAac: Boolean,
         excludeUrl: String?
     ): String? {
@@ -167,11 +266,15 @@ class AudioStreamRepository @Inject constructor() {
             addProperty("clientVersion", client.version)
             addProperty("hl", "en")
             addProperty("gl", client.gl)
+            client.clientScreen?.let { addProperty("clientScreen", it) }
             client.osName?.let { addProperty("osName", it) }
             client.osVersion?.let { addProperty("osVersion", it) }
             client.deviceMake?.let { addProperty("deviceMake", it) }
             client.deviceModel?.let { addProperty("deviceModel", it) }
             client.androidSdkVersion?.let { addProperty("androidSdkVersion", it) }
+            if (!visitorData.isNullOrBlank()) {
+                addProperty("visitorData", visitorData)
+            }
         }
 
         val contextJson = JsonObject().apply {
@@ -183,17 +286,29 @@ class AudioStreamRepository @Inject constructor() {
             addProperty("videoId", videoId)
             addProperty("contentCheckOk", true)
             addProperty("racyCheckOk", true)
+            if (!poToken.isNullOrBlank()) {
+                val integrity = JsonObject().apply {
+                    addProperty("poToken", poToken)
+                }
+                add("serviceIntegrityDimensions", integrity)
+            }
         }
 
         val requestUrl = "https://www.youtube.com/youtubei/v1/player?key=${client.apiKey}&prettyPrint=false"
-        val request = Request.Builder()
+        val reqBuilder = Request.Builder()
             .url(requestUrl)
             .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
             .header("User-Agent", client.userAgent)
             .header("Content-Type", "application/json")
-            .build()
+            .header("X-Goog-Api-Format-Version", client.formatVersion)
 
-        httpClient.newCall(request).execute().use { response ->
+        client.clientId?.let { reqBuilder.header("X-YouTube-Client-Name", it) }
+        reqBuilder.header("X-YouTube-Client-Version", client.version)
+        if (!visitorData.isNullOrBlank()) {
+            reqBuilder.header("X-Goog-Visitor-Id", visitorData)
+        }
+
+        httpClient.newCall(reqBuilder.build()).execute().use { response ->
             if (!response.isSuccessful) {
                 Log.w(TAG, "InnerTube ${client.name} HTTP error: ${response.code} for $videoId")
                 return null
@@ -248,7 +363,7 @@ class AudioStreamRepository @Inject constructor() {
 
             // Probe candidates to guarantee stream playability before returning
             for ((_, candidateUrl) in scoredCandidates) {
-                if (probePlayable(candidateUrl)) {
+                if (probePlayable(candidateUrl, client.userAgent)) {
                     Log.i(TAG, "Stream probe validated (HTTP 206) for $videoId via ${client.name}")
                     return candidateUrl
                 }
@@ -263,12 +378,13 @@ class AudioStreamRepository @Inject constructor() {
         return null
     }
 
-    private fun probePlayable(url: String): Boolean {
+    private fun probePlayable(url: String, userAgent: String): Boolean {
         val request = Request.Builder()
             .url(url)
+            .header("User-Agent", userAgent)
             .header("Accept", "audio/*,*/*;q=0.8")
             .header("Accept-Encoding", "identity")
-            .header("Range", "bytes=0-1024")
+            .header("Range", "bytes=0-262143")
             .build()
         return try {
             httpClient.newCall(request).execute().use { response ->

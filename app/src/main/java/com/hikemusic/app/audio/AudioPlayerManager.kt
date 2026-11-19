@@ -145,6 +145,8 @@ class AudioPlayerManager(private val context: Context) {
         _currentTrack.value = track
         _duration.value = if (track.durationMs > 0L) track.durationMs else 180_000L
         _isBuffering.value = true
+        recoveryAttempts = 0
+        lastRecoveredTrackId = null
 
         scope.launch {
             val ctrl = getController() ?: run {
@@ -417,9 +419,25 @@ class AudioPlayerManager(private val context: Context) {
     }
 
     private var isRecoveringPlayback = false
+    private var recoveryAttempts = 0
+    private var lastRecoveredTrackId: String? = null
 
     private fun triggerStreamRecovery(stalledTrack: Track, targetPosition: Long = 0L) {
         if (isRecoveringPlayback) return
+
+        if (lastRecoveredTrackId != stalledTrack.id) {
+            lastRecoveredTrackId = stalledTrack.id
+            recoveryAttempts = 0
+        }
+
+        if (recoveryAttempts >= 2) {
+            Log.e(TAG, "Recovery attempts exhausted (count=$recoveryAttempts) for ${stalledTrack.id}. Stopping infinite recovery bounce.")
+            _isBuffering.value = false
+            _isPlaying.value = false
+            return
+        }
+        recoveryAttempts++
+
         isRecoveringPlayback = true
         _isBuffering.value = true
 

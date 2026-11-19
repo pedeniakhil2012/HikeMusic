@@ -100,10 +100,18 @@ class HikeAudioService : MediaSessionService() {
         val okHttpDataSourceFactory = OkHttpDataSource.Factory(streamingHttpClient)
             .setUserAgent(standardBrowserUserAgent)
 
-        // 3. Wrap in DefaultDataSource.Factory for file:/// and content:// local playback support
-        val defaultDataSourceFactory = DefaultDataSource.Factory(this, okHttpDataSourceFactory)
+        // 3. Wrap in ChunkedRangeDataSource for YouTube bounded range chunks (256 KB) to prevent HTTP 403 Forbidden
+        val chunkedDataSourceFactory = androidx.media3.datasource.DataSource.Factory {
+            ChunkedRangeDataSource(
+                upstream = okHttpDataSourceFactory.createDataSource(),
+                chunkSize = ChunkedRangeDataSource.DEFAULT_CHUNK_SIZE
+            )
+        }
 
-        // 4. Configure MediaSource Factory with Constant Bitrate Seeking Enabled (Continuous unfragmented streaming)
+        // 4. Wrap in DefaultDataSource.Factory for file:/// and content:// local playback support
+        val defaultDataSourceFactory = DefaultDataSource.Factory(this, chunkedDataSourceFactory)
+
+        // 5. Configure MediaSource Factory with Constant Bitrate Seeking Enabled (Continuous unfragmented streaming)
         val mediaSourceFactory = DefaultMediaSourceFactory(
             defaultDataSourceFactory,
             DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)

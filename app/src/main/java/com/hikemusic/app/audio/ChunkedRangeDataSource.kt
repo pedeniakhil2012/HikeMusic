@@ -215,7 +215,7 @@ class ChunkedRangeDataSource(
     }
 
     companion object {
-        const val DEFAULT_CHUNK_SIZE = 512 * 1024L
+        const val DEFAULT_CHUNK_SIZE = 256 * 1024L
         private const val MAX_REFRESHES_PER_OPEN = 2
 
         private val CONTENT_RANGE_TOTAL = Regex("""/\s*(\d+)\s*$""")
