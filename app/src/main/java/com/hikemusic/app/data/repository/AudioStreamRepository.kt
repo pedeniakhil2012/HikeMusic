@@ -1,6 +1,7 @@
 package com.hikemusic.app.data.repository
 
 import android.util.Log
+import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -8,11 +9,18 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/**
+ * Direct YouTube InnerTube Audio Stream Repository (LastWave-Native Architecture).
+ *
+ * Obtains pristine, unthrottled, direct audio stream URLs directly from Google Video servers
+ * via official YouTube InnerTube mobile client endpoints (ANDROID & IOS).
+ * Completely eliminates slow, fragile third-party proxy scraping (Invidious / Piped).
+ */
 @Singleton
 class AudioStreamRepository @Inject constructor() {
 
@@ -24,32 +32,69 @@ class AudioStreamRepository @Inject constructor() {
         .retryOnConnectionFailure(true)
         .build()
 
-    // Verified public Invidious instances supporting ?local=true proxying
-    private val invidiousInstances = CopyOnWriteArrayList(listOf(
-        "https://yt.chocolatemoo53.com",
-        "https://invidious.projectsegfau.lt",
-        "https://inv.nadeko.net",
-        "https://invidious.nerdvpn.de",
-        "https://invidious.jing.rocks",
-        "https://inv.tux.pizza",
-        "https://invidious.privacyredirect.com"
-    ))
+    private data class CachedStream(
+        val url: String,
+        val expiresAtMs: Long,
+        val isAac: Boolean
+    )
 
-    private val pipedInstances = listOf(
-        "https://pipedapi.kavin.rocks",
-        "https://pipedapi.leptons.xyz",
-        "https://pipedapi.adminforge.de",
-        "https://api.piped.privacydev.net"
+    // In-memory stream cache to avoid repeated round-trips for the same track
+    private val streamCache = ConcurrentHashMap<String, CachedStream>()
+
+    private data class InnerTubeClient(
+        val name: String,
+        val version: String,
+        val apiKey: String,
+        val userAgent: String,
+        val osName: String? = null,
+        val osVersion: String? = null,
+        val deviceMake: String? = null,
+        val deviceModel: String? = null,
+        val androidSdkVersion: Int? = null,
+        val gl: String = "US"
+    )
+
+    private val CLIENTS = listOf(
+        InnerTubeClient(
+            name = "ANDROID",
+            version = "20.10.38",
+            apiKey = "AIzaSyD-p045F_WzU-vA_YgX20SCx4KAo",
+            userAgent = "com.google.android.youtube/20.10.38 (Linux; U; Android 14; Pixel 8) gzip",
+            osName = "Android",
+            osVersion = "14",
+            deviceMake = "Google",
+            deviceModel = "Pixel 8",
+            androidSdkVersion = 34,
+            gl = "IN"
+        ),
+        InnerTubeClient(
+            name = "ANDROID",
+            version = "20.10.38",
+            apiKey = "AIzaSyD-p045F_WzU-vA_YgX20SCx4KAo",
+            userAgent = "com.google.android.youtube/20.10.38 (Linux; U; Android 14; Pixel 8) gzip",
+            osName = "Android",
+            osVersion = "14",
+            deviceMake = "Google",
+            deviceModel = "Pixel 8",
+            androidSdkVersion = 34,
+            gl = "US"
+        ),
+        InnerTubeClient(
+            name = "IOS",
+            version = "20.03.02",
+            apiKey = "AIzaSyB-63vPrdThhKuerbB2N_l7Kwwcxj6yUAc",
+            userAgent = "com.google.ios.youtube/20.03.02 (iPhone16,2; U; CPU iOS 18_2 like Mac OS X;)",
+            osName = "iOS",
+            osVersion = "18.2",
+            deviceMake = "Apple",
+            deviceModel = "iPhone16,2",
+            gl = "US"
+        )
     )
 
     /**
      * Resolves a direct, playable audio stream URL by videoId.
-     * Uses resilient multi-tier failover:
-     * 1. Primary: Direct InnerTube Android client extraction (Target Region IN - Instant <200ms latency, zero proxy delays)
-     * 2. Secondary: Direct InnerTube Android client extraction (Fallback Region US)
-     * 3. Alternate: Inverted format (AAC <-> Opus) extraction to bypass codec stalls
-     * 4. Tertiary: Verified Invidious with ?local=true proxying
-     * 5. Quaternary: Public Piped instances failover
+     * Checks in-memory cache first, then queries direct InnerTube clients in failover order.
      */
     suspend fun getPlayableAudioUrl(
         videoId: String,
@@ -58,105 +103,99 @@ class AudioStreamRepository @Inject constructor() {
     ): String? = withContext(Dispatchers.IO) {
         if (videoId.isBlank()) return@withContext null
 
-        // 1. Primary: Direct InnerTube Android client (Target Region IN - unthrottled direct stream)
-        try {
-            val innerTubeUrl = resolveDirectInnerTubeAudioUrl(videoId, gl = "IN", preferAac = preferAac, excludeUrl = excludeUrl)
-            if (!innerTubeUrl.isNullOrBlank() && innerTubeUrl != excludeUrl) {
-                Log.d(TAG, "Resolved audio stream via Direct InnerTube (IN) for $videoId (preferAac=$preferAac)")
-                return@withContext innerTubeUrl
+        val now = System.currentTimeMillis()
+
+        // 1. Check in-memory cache
+        val cached = streamCache[videoId]
+        if (cached != null) {
+            val remainingMs = cached.expiresAtMs - now
+            if (remainingMs > 60_000L && cached.url != excludeUrl) {
+                Log.d(TAG, "Serving audio stream from cache for $videoId (expires in ${remainingMs / 1000}s)")
+                return@withContext cached.url
+            } else {
+                streamCache.remove(videoId)
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "Direct InnerTube (IN) extraction failed for $videoId: ${e.message}")
         }
 
-        // 2. Secondary: Direct InnerTube Android client (Fallback Region US)
-        try {
-            val innerTubeUrlUS = resolveDirectInnerTubeAudioUrl(videoId, gl = "US", preferAac = preferAac, excludeUrl = excludeUrl)
-            if (!innerTubeUrlUS.isNullOrBlank() && innerTubeUrlUS != excludeUrl) {
-                Log.d(TAG, "Resolved audio stream via Direct InnerTube (US) for $videoId")
-                return@withContext innerTubeUrlUS
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "Direct InnerTube (US) extraction failed for $videoId: ${e.message}")
-        }
-
-        // 3. Alternate format fallback: Invert AAC <-> Opus preference to bypass potential container/codec stall
-        if (excludeUrl != null) {
+        // 2. Query direct YouTube InnerTube clients in failover order
+        for (client in CLIENTS) {
             try {
-                val alternateUrl = resolveDirectInnerTubeAudioUrl(videoId, gl = "IN", preferAac = !preferAac, excludeUrl = excludeUrl)
-                if (!alternateUrl.isNullOrBlank() && alternateUrl != excludeUrl) {
-                    Log.d(TAG, "Resolved audio stream via alternate format for $videoId (preferAac=${!preferAac})")
-                    return@withContext alternateUrl
+                val resolved = resolveFromClient(videoId, client, preferAac = preferAac, excludeUrl = excludeUrl)
+                if (!resolved.isNullOrBlank() && resolved != excludeUrl) {
+                    Log.i(TAG, "Direct InnerTube stream resolved via ${client.name} (gl=${client.gl}) for $videoId")
+                    // Google Video links expire after ~6 hours; cache for 5.5 hours
+                    val expiresAt = now + (5.5 * 3600 * 1000).toLong()
+                    streamCache[videoId] = CachedStream(
+                        url = resolved,
+                        expiresAtMs = expiresAt,
+                        isAac = preferAac
+                    )
+                    return@withContext resolved
                 }
             } catch (e: Exception) {
-                Log.w(TAG, "Direct InnerTube alternate format extraction failed for $videoId: ${e.message}")
+                Log.w(TAG, "InnerTube client ${client.name} (gl=${client.gl}) failed for $videoId: ${e.message}")
             }
         }
 
-        // 4. Tertiary: Verified Invidious instance resolution with ?local=true
-        try {
-            val invidiousUrl = resolveViaInvidious(videoId)
-            if (!invidiousUrl.isNullOrBlank() && invidiousUrl != excludeUrl) {
-                Log.d(TAG, "Resolved audio stream via Invidious (?local=true) for $videoId")
-                return@withContext invidiousUrl
+        // 3. Fallback: try alternate format (Opus <-> AAC inversion) across clients
+        if (excludeUrl != null) {
+            for (client in CLIENTS) {
+                try {
+                    val alternate = resolveFromClient(videoId, client, preferAac = !preferAac, excludeUrl = excludeUrl)
+                    if (!alternate.isNullOrBlank() && alternate != excludeUrl) {
+                        Log.i(TAG, "Alternate format stream resolved via ${client.name} for $videoId")
+                        return@withContext alternate
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Alternate format failed for ${client.name}: ${e.message}")
+                }
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "Invidious resolution failed for $videoId: ${e.message}")
         }
 
-        // 5. Quaternary: Public Piped instances failover
-        try {
-            val pipedUrl = resolveViaPiped(videoId)
-            if (!pipedUrl.isNullOrBlank() && pipedUrl != excludeUrl) {
-                Log.d(TAG, "Resolved audio stream via Piped for $videoId")
-                return@withContext pipedUrl
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "Piped resolution failed for $videoId: ${e.message}")
-        }
-
-        Log.e(TAG, "All audio stream resolution tiers exhausted for videoId: $videoId")
+        Log.e(TAG, "All direct InnerTube client tiers exhausted for videoId: $videoId")
         null
     }
 
-    /**
-     * Extracts direct, unthrottled audio streams using YouTube's Android mobile client endpoint.
-     * Bypasses botguard challenges and yields direct googlevideo.com URLs with status 206 partial content support.
-     */
-    private fun resolveDirectInnerTubeAudioUrl(
+    private fun resolveFromClient(
         videoId: String,
-        gl: String = "IN",
-        preferAac: Boolean = true,
-        excludeUrl: String? = null
+        client: InnerTubeClient,
+        preferAac: Boolean,
+        excludeUrl: String?
     ): String? {
-        val clientVersion = "20.10.38"
-        val payload = """
-            {
-                "context": {
-                    "client": {
-                        "clientName": "ANDROID",
-                        "clientVersion": "$clientVersion",
-                        "androidSdkVersion": 34,
-                        "hl": "en",
-                        "gl": "$gl"
-                    }
-                },
-                "videoId": "$videoId",
-                "contentCheckOk": true,
-                "racyCheckOk": true
-            }
-        """.trimIndent()
+        val clientJson = JsonObject().apply {
+            addProperty("clientName", client.name)
+            addProperty("clientVersion", client.version)
+            addProperty("hl", "en")
+            addProperty("gl", client.gl)
+            client.osName?.let { addProperty("osName", it) }
+            client.osVersion?.let { addProperty("osVersion", it) }
+            client.deviceMake?.let { addProperty("deviceMake", it) }
+            client.deviceModel?.let { addProperty("deviceModel", it) }
+            client.androidSdkVersion?.let { addProperty("androidSdkVersion", it) }
+        }
 
+        val contextJson = JsonObject().apply {
+            add("client", clientJson)
+        }
+
+        val payload = JsonObject().apply {
+            add("context", contextJson)
+            addProperty("videoId", videoId)
+            addProperty("contentCheckOk", true)
+            addProperty("racyCheckOk", true)
+        }
+
+        val requestUrl = "https://www.youtube.com/youtubei/v1/player?key=${client.apiKey}&prettyPrint=false"
         val request = Request.Builder()
-            .url("https://www.youtube.com/youtubei/v1/player")
-            .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
-            .header("User-Agent", "com.google.android.youtube/$clientVersion (Linux; U; Android 14; Pixel 8) gzip")
+            .url(requestUrl)
+            .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .header("User-Agent", client.userAgent)
             .header("Content-Type", "application/json")
             .build()
 
         httpClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
-                Log.w(TAG, "InnerTube HTTP error: ${response.code} for $videoId")
+                Log.w(TAG, "InnerTube ${client.name} HTTP error: ${response.code} for $videoId")
                 return null
             }
             val bodyString = response.body?.string() ?: return null
@@ -170,7 +209,7 @@ class AudioStreamRepository @Inject constructor() {
             val status = playability?.get("status")?.asString ?: ""
             if (status != "OK") {
                 val reason = playability?.get("reason")?.asString ?: "unknown"
-                Log.w(TAG, "InnerTube playability status '$status' for $videoId: $reason")
+                Log.w(TAG, "InnerTube ${client.name} status '$status' for $videoId: $reason")
                 return null
             }
 
@@ -178,14 +217,12 @@ class AudioStreamRepository @Inject constructor() {
             val adaptiveFormats = streamingData.getAsJsonArray("adaptiveFormats")
             val muxedFormats = streamingData.getAsJsonArray("formats")
 
-            val formatsToInspect = mutableListOf<com.google.gson.JsonObject>()
+            val formatsToInspect = mutableListOf<JsonObject>()
             adaptiveFormats?.forEach { if (it.isJsonObject) formatsToInspect.add(it.asJsonObject) }
             muxedFormats?.forEach { if (it.isJsonObject) formatsToInspect.add(it.asJsonObject) }
 
             if (formatsToInspect.isEmpty()) return null
 
-            var itag18Url: String? = null
-            var itag22Url: String? = null
             var bestUrl: String? = null
             var bestScore = 0
 
@@ -196,27 +233,18 @@ class AudioStreamRepository @Inject constructor() {
 
                 val itag = formatObj.get("itag")?.asInt ?: 0
                 val bitrate = formatObj.get("bitrate")?.asInt ?: 0
-                val isItag18 = (itag == 18)
-                val isItag22 = (itag == 22)
                 val isOpus251 = (itag == 251)
                 val isAac140 = (itag == 140)
                 val isAudioOnly = mimeType.contains("audio", ignoreCase = true) && !mimeType.contains("video", ignoreCase = true)
                 val isMuxed = mimeType.contains("video", ignoreCase = true) && mimeType.contains("audio", ignoreCase = true)
 
-                // Must contain audio track
                 if (!isAudioOnly && !isMuxed && !mimeType.contains("audio", ignoreCase = true)) continue
 
-                if (isItag18 && itag18Url == null) itag18Url = streamUrl
-                if (isItag22 && itag22Url == null) itag22Url = streamUrl
-
-                // Prioritize pure audio-only streams (itag 140 AAC 128k, itag 251 Opus 160k)
-                // Over heavy muxed video streams (itag 18/22 which waste 50-150MB of bandwidth)
+                // Prioritize pure audio streams (itag 140 AAC 128k, itag 251 Opus 160k)
                 val baseScore = when {
                     isAac140 -> if (preferAac) 10_000_000 else 9_000_000
                     isOpus251 -> if (!preferAac) 10_000_000 else 9_000_000
                     isAudioOnly -> 8_000_000
-                    isItag18 -> 5_000_000
-                    isItag22 -> 4_000_000
                     else -> 3_000_000
                 }
                 val score = baseScore + bitrate
@@ -226,171 +254,14 @@ class AudioStreamRepository @Inject constructor() {
                 }
             }
 
-            // Return best audio stream (pure audio itag 140 / itag 251 prioritized)
             if (!bestUrl.isNullOrBlank()) {
                 return com.hikemusic.app.util.YouTubeCipherDeobfuscator.resolveNParameter(bestUrl)
             }
 
-            // Fallback to progressive muxed MP4 if audio-only was not found
-            val itag18ResolvedUrl = itag18Url?.let { com.hikemusic.app.util.YouTubeCipherDeobfuscator.resolveNParameter(it) }
-            if (!itag18ResolvedUrl.isNullOrBlank() && itag18ResolvedUrl != excludeUrl) {
-                return itag18ResolvedUrl
-            }
-
-            // Last resort: HLS segmented manifest
+            // Fallback: HLS segmented manifest
             val hlsManifest = streamingData.get("hlsManifestUrl")?.asString ?: ""
             if (hlsManifest.isNotBlank()) {
                 return hlsManifest
-            }
-        }
-        return null
-    }
-
-    /**
-     * Queries Invidious /api/v1/videos/{videoId}?local=true.
-     * "?local=true" ensures media streams are proxied through the Invidious server,
-     * bypassing Google's IP-bound signature blocks that cause 403 Forbidden.
-     */
-    private fun resolveViaInvidious(videoId: String): String? {
-        for (base in invidiousInstances) {
-            try {
-                val endpoint = "$base/api/v1/videos/$videoId?local=true"
-                val request = Request.Builder()
-                    .url(endpoint)
-                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36")
-                    .build()
-
-                httpClient.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) return@use
-
-                    val body = response.body?.string() ?: return@use
-                    val root = try {
-                        JsonParser.parseString(body).asJsonObject
-                    } catch (e: Exception) {
-                        return@use
-                    }
-                    val adaptiveFormats = root.getAsJsonArray("adaptiveFormats")
-                    val formatStreams = root.getAsJsonArray("formatStreams")
-                    val allFormats = mutableListOf<com.google.gson.JsonObject>()
-                    adaptiveFormats?.forEach { if (it.isJsonObject) allFormats.add(it.asJsonObject) }
-                    formatStreams?.forEach { if (it.isJsonObject) allFormats.add(it.asJsonObject) }
-
-                    if (allFormats.isEmpty()) return@use
-
-                    var bestUrl: String? = null
-                    var bestScore = 0
-
-                    for (formatObj in allFormats) {
-                        val mimeType = (formatObj.get("type") ?: formatObj.get("mimeType"))?.asString ?: ""
-                        var streamUrl = formatObj.get("url")?.asString ?: ""
-                        if (streamUrl.isBlank()) continue
-
-                        // Convert relative proxy URLs to absolute
-                        if (streamUrl.startsWith("/")) {
-                            streamUrl = base + streamUrl
-                        }
-
-                        val itag = formatObj.get("itag")?.asInt ?: 0
-                        val bitrate = formatObj.get("bitrate")?.asInt ?: 0
-                        val isItag18 = (itag == 18)
-                        val isItag22 = (itag == 22)
-                        val isOpus251 = (itag == 251)
-                        val isAac140 = (itag == 140)
-                        val isAudioOnly = mimeType.contains("audio", ignoreCase = true) && !mimeType.contains("video", ignoreCase = true)
-                        val isMuxed = mimeType.contains("video", ignoreCase = true) && mimeType.contains("audio", ignoreCase = true)
-
-                        if (!isAudioOnly && !isMuxed && !mimeType.contains("audio", ignoreCase = true)) continue
-
-                        val baseScore = when {
-                            isItag18 -> 10_000_000
-                            isItag22 -> 9_000_000
-                            isAac140 -> 8_000_000
-                            isOpus251 -> 7_000_000
-                            isAudioOnly -> 6_000_000
-                            else -> 5_000_000
-                        }
-                        val score = baseScore + bitrate
-                        if (score > bestScore) {
-                            bestScore = score
-                            bestUrl = streamUrl
-                        }
-                    }
-
-                    if (!bestUrl.isNullOrBlank()) {
-                        // Promote successful instance to front of list for instant future playback
-                        if (invidiousInstances.firstOrNull() != base) {
-                            invidiousInstances.remove(base)
-                            invidiousInstances.add(0, base)
-                        }
-                        return if (bestUrl.contains("googlevideo.com")) {
-                            com.hikemusic.app.util.YouTubeCipherDeobfuscator.resolveNParameter(bestUrl)
-                        } else {
-                            bestUrl
-                        }
-                    }
-
-                    // Fallback to HLS manifest if present
-                    val hlsUrl = root.get("hlsUrl")?.asString ?: ""
-                    if (hlsUrl.isNotBlank()) {
-                        val fullHls = if (hlsUrl.startsWith("/")) base + hlsUrl else hlsUrl
-                        return fullHls
-                    }
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "Invidious instance $base failed for $videoId: ${e.message}")
-            }
-        }
-        return null
-    }
-
-    private fun resolveViaPiped(videoId: String): String? {
-        for (baseUrl in pipedInstances) {
-            try {
-                val endpoint = "$baseUrl/streams/$videoId"
-                val request = Request.Builder()
-                    .url(endpoint)
-                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36")
-                    .build()
-
-                httpClient.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) return@use
-
-                    val bodyString = response.body?.string() ?: return@use
-                    val json = try {
-                        JsonParser.parseString(bodyString).asJsonObject
-                    } catch (e: Exception) {
-                        return@use
-                    }
-
-                    val audioStreams = json.getAsJsonArray("audioStreams")
-                    if (audioStreams != null && audioStreams.size() > 0) {
-                        var selectedUrl: String? = null
-                        for (i in 0 until audioStreams.size()) {
-                            val streamObj = audioStreams.get(i).asJsonObject
-                            val format = streamObj.get("format")?.asString ?: ""
-                            val url = streamObj.get("url")?.asString ?: ""
-
-                            if (url.isNotBlank()) {
-                                if (format.contains("OPUS", ignoreCase = true) || format.contains("WEB", ignoreCase = true)) {
-                                    selectedUrl = url
-                                    break
-                                }
-                                if (selectedUrl == null) selectedUrl = url
-                            }
-                        }
-                        if (!selectedUrl.isNullOrBlank()) {
-                            Log.d(TAG, "Resolved stream via $baseUrl for $videoId")
-                            return com.hikemusic.app.util.YouTubeCipherDeobfuscator.resolveNParameter(selectedUrl)
-                        }
-                    }
-
-                    val hlsUrl = json.get("hls")?.asString ?: ""
-                    if (hlsUrl.isNotBlank()) {
-                        return hlsUrl
-                    }
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "Piped instance $baseUrl failed for $videoId: ${e.message}")
             }
         }
         return null
