@@ -293,18 +293,86 @@ class AudioPlayerManager(private val context: Context) {
 
     fun next() {
         val queue = _playbackQueue.value
-        if (queue.isEmpty()) return
+        if (queue.isEmpty()) {
+            triggerAutoPlayNext()
+            return
+        }
+
+        if (_repeatMode.value == Player.REPEAT_MODE_ONE) {
+            seekTo(0L)
+            try {
+                controller?.play()
+            } catch (e: Exception) {
+                Log.w(TAG, "Replay failed", e)
+            }
+            return
+        }
 
         var nextIndex = _queueIndex.value + 1
         if (nextIndex >= queue.size) {
             if (_repeatMode.value == Player.REPEAT_MODE_ALL) {
                 nextIndex = 0
+                _queueIndex.value = nextIndex
+                playTrack(queue[nextIndex])
             } else {
-                return
+                // Seamless Autoplay: automatically fetch and play another related song when queue finishes
+                triggerAutoPlayNext()
+            }
+        } else {
+            _queueIndex.value = nextIndex
+            playTrack(queue[nextIndex])
+        }
+    }
+
+    /**
+     * Seamless Autoplay / Continuous Playback:
+     * When current playlist or song completes, automatically queries candidate related tracks
+     * by the same artist or trending hits, appends to the queue, and begins playback.
+     */
+    private fun triggerAutoPlayNext() {
+        val current = _currentTrack.value
+        scope.launch {
+            try {
+                val repo = com.hikemusic.app.data.repository.MusicRepository.getInstance(context)
+                val existingIds = _playbackQueue.value.map { it.id }.toSet()
+
+                // 1. Try artist search candidates
+                var candidateTracks: List<Track> = emptyList()
+                if (current != null && current.artist.isNotBlank() && current.artist != "Unknown Artist") {
+                    candidateTracks = repo.searchTracks(current.artist).filter { it.id !in existingIds }
+                }
+
+                // 2. Fall back to trending tracks
+                if (candidateTracks.isEmpty()) {
+                    candidateTracks = repo.getTrendingTracks().filter { it.id !in existingIds }
+                }
+
+                // 3. Fall back to spatial catalogue
+                if (candidateTracks.isEmpty()) {
+                    candidateTracks = repo.getSpatialExperienceTracks().filter { it.id !in existingIds }
+                }
+
+                val nextTrack = candidateTracks.firstOrNull()
+                if (nextTrack != null) {
+                    Log.i(TAG, "Autoplay: Enqueueing next track '${nextTrack.title}' by '${nextTrack.artist}'")
+                    val updatedQueue = _playbackQueue.value + nextTrack
+                    _playbackQueue.value = updatedQueue
+                    _queueIndex.value = updatedQueue.size - 1
+                    playTrack(nextTrack, updatedQueue)
+                } else if (_playbackQueue.value.isNotEmpty()) {
+                    // Loop queue back to start if no new remote tracks found
+                    Log.i(TAG, "Autoplay: Looping back to first song in queue")
+                    _queueIndex.value = 0
+                    playTrack(_playbackQueue.value[0])
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Autoplay next song failed gracefully", e)
+                if (_playbackQueue.value.isNotEmpty()) {
+                    _queueIndex.value = 0
+                    playTrack(_playbackQueue.value[0])
+                }
             }
         }
-        _queueIndex.value = nextIndex
-        playTrack(queue[nextIndex])
     }
 
     fun previous() {
@@ -608,8 +676,9 @@ class AudioPlayerManager(private val context: Context) {
             } else if (playbackState == Player.STATE_ENDED) {
                 val dur = _duration.value
                 val pos = _playbackPosition.value
-                // Only advance to next track if track actually reached near its end (within 3 seconds or duration unknown)
-                if (dur <= 0L || pos >= (dur - 3000L).coerceAtLeast(0L)) {
+                val isNearEnd = dur <= 0L || pos >= (dur - 6000L).coerceAtLeast(0L) || (dur > 30000L && pos >= (dur * 0.95f).toLong())
+                if (isNearEnd) {
+                    Log.i(TAG, "Track completed normally at ${pos}ms / ${dur}ms. Advancing to next track automatically.")
                     next()
                 } else {
                     Log.w(TAG, "STATE_ENDED received prematurely at ${pos}ms / ${dur}ms, attempting stream recovery")

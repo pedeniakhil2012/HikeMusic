@@ -626,6 +626,7 @@ fun NowPlayingScreen(
             Spacer(modifier = Modifier.height(14.dp))
 
             // 4. Media Control Cluster: Squircle Buttons (RoundedCornerShape 22.dp) and Main Play Button (72x72dp squircle #E2E8F0)
+            val isLight = com.hikemusic.app.ui.theme.HikeTheme.colors.isLight
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
@@ -642,6 +643,10 @@ fun NowPlayingScreen(
                                 androidx.compose.ui.graphics.Brush.verticalGradient(
                                     listOf(Color(0x550067D9), Color(0x330067D9))
                                 )
+                            } else if (isLight) {
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(Color(0x12000000), Color(0x06000000))
+                                )
                             } else {
                                 androidx.compose.ui.graphics.Brush.verticalGradient(
                                     listOf(Color(0x22FFFFFF), Color(0x0FFFFFFF))
@@ -650,19 +655,19 @@ fun NowPlayingScreen(
                         )
                         .border(
                             1.dp,
-                            if (shuffleEnabled) Color(0x800067D9) else Color(0x26FFFFFF),
+                            if (shuffleEnabled) Color(0x800067D9) else if (isLight) Color(0x1E000000) else Color(0x26FFFFFF),
                             RoundedCornerShape(22.dp)
                         )
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Shuffle,
                         contentDescription = "Shuffle",
-                        tint = if (shuffleEnabled) Color.White else Color(0xFF8E8E93),
+                        tint = if (shuffleEnabled) Color.White else if (isLight) com.hikemusic.app.ui.theme.HikeTheme.colors.textSecondary else Color(0xFF8E8E93),
                         modifier = Modifier.size(22.dp)
                     )
                 }
 
-                // Previous Button (Glassy Slab)
+                // Previous Button (Glassy Slab) - Left Player Button
                 IconButton(
                     onClick = {
                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -672,22 +677,34 @@ fun NowPlayingScreen(
                         .size(54.dp)
                         .clip(RoundedCornerShape(22.dp))
                         .background(
-                            androidx.compose.ui.graphics.Brush.verticalGradient(
-                                listOf(Color(0x33FFFFFF), Color(0x14FFFFFF))
-                            )
+                            if (isLight) {
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(Color(0x18000000), Color(0x0A000000))
+                                )
+                            } else {
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(Color(0x33FFFFFF), Color(0x14FFFFFF))
+                                )
+                            }
                         )
                         .border(
                             1.dp,
-                            androidx.compose.ui.graphics.Brush.verticalGradient(
-                                listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.08f))
-                            ),
+                            if (isLight) {
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(Color(0x2E000000), Color(0x14000000))
+                                )
+                            } else {
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.08f))
+                                )
+                            },
                             RoundedCornerShape(22.dp)
                         )
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.SkipPrevious,
                         contentDescription = "Previous",
-                        tint = Color(0xFFF5F5F7),
+                        tint = com.hikemusic.app.ui.theme.HikeTheme.colors.textPrimary,
                         modifier = Modifier.size(28.dp)
                     )
                 }
@@ -743,7 +760,7 @@ fun NowPlayingScreen(
                     }
                 }
 
-                // Next Button (Glassy Slab)
+                // Next Button (Glassy Slab) - Right Player Button
                 IconButton(
                     onClick = {
                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -753,22 +770,34 @@ fun NowPlayingScreen(
                         .size(54.dp)
                         .clip(RoundedCornerShape(22.dp))
                         .background(
-                            androidx.compose.ui.graphics.Brush.verticalGradient(
-                                listOf(Color(0x33FFFFFF), Color(0x14FFFFFF))
-                            )
+                            if (isLight) {
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(Color(0x18000000), Color(0x0A000000))
+                                )
+                            } else {
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(Color(0x33FFFFFF), Color(0x14FFFFFF))
+                                )
+                            }
                         )
                         .border(
                             1.dp,
-                            androidx.compose.ui.graphics.Brush.verticalGradient(
-                                listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.08f))
-                            ),
+                            if (isLight) {
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(Color(0x2E000000), Color(0x14000000))
+                                )
+                            } else {
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.08f))
+                                )
+                            },
                             RoundedCornerShape(22.dp)
                         )
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.SkipNext,
                         contentDescription = "Next",
-                        tint = Color(0xFFF5F5F7),
+                        tint = com.hikemusic.app.ui.theme.HikeTheme.colors.textPrimary,
                         modifier = Modifier.size(28.dp)
                     )
                 }
@@ -784,6 +813,10 @@ fun NowPlayingScreen(
                                 androidx.compose.ui.graphics.Brush.verticalGradient(
                                     listOf(Color(0x550067D9), Color(0x330067D9))
                                 )
+                            } else if (isLight) {
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(Color(0x12000000), Color(0x06000000))
+                                )
                             } else {
                                 androidx.compose.ui.graphics.Brush.verticalGradient(
                                     listOf(Color(0x22FFFFFF), Color(0x0FFFFFFF))
@@ -792,14 +825,14 @@ fun NowPlayingScreen(
                         )
                         .border(
                             1.dp,
-                            if (repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF) Color(0x800067D9) else Color(0x26FFFFFF),
+                            if (repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF) Color(0x800067D9) else if (isLight) Color(0x1E000000) else Color(0x26FFFFFF),
                             RoundedCornerShape(22.dp)
                         )
                 ) {
                     Icon(
                         imageVector = if (repeatMode == androidx.media3.common.Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
                         contentDescription = "Repeat",
-                        tint = if (repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF) Color.White else Color(0xFF8E8E93),
+                        tint = if (repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF) Color.White else if (isLight) com.hikemusic.app.ui.theme.HikeTheme.colors.textSecondary else Color(0xFF8E8E93),
                         modifier = Modifier.size(22.dp)
                     )
                 }

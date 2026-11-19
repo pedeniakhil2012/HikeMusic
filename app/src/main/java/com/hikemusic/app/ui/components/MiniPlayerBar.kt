@@ -282,7 +282,7 @@ fun MiniPlayerBar(
                         Icon(
                             imageVector = Icons.Rounded.SkipNext,
                             contentDescription = "Next Track",
-                            tint = com.hikemusic.app.ui.theme.HikeTheme.colors.textSecondary,
+                            tint = com.hikemusic.app.ui.theme.HikeTheme.colors.textPrimary,
                             modifier = Modifier.size(24.dp)
                         )
                     }

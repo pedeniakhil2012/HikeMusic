@@ -739,7 +739,7 @@ fun HomeScreen(
                                 isCurrentTrack = currentTrack?.id == track.id,
                                 isPlaying = isPlaying,
                                 downloadItem = downloadStates[track.id],
-                                onTrackClick = { onTrackSelect(track, listOf(track)) },
+                                onTrackClick = { onTrackSelect(track, searchResults) },
                                 onDownloadClick = { downloadManager.startDownload(track) },
                                 onOptionsClick = if (onAddToPlaylist != null) { { onAddToPlaylist(track) } } else null
                             )
