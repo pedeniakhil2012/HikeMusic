@@ -90,6 +90,7 @@ import com.hikemusic.app.ui.components.GlassSearchBar
 import com.hikemusic.app.ui.components.TrackListItem
 import com.hikemusic.app.ui.components.UserAvatarHeader
 import com.hikemusic.app.ui.theme.AppleDynamicBlue
+import com.hikemusic.app.ui.theme.HikeTheme
 import com.hikemusic.app.ui.theme.ArtworkShape
 import com.hikemusic.app.ui.theme.BadgePillShape
 import com.hikemusic.app.ui.theme.FrostSilver
@@ -257,8 +258,8 @@ fun HomeScreen(
             Box(
                 modifier = Modifier
                     .clip(BadgePillShape)
-                    .background(LiquidPillBackground)
-                    .border(1.dp, LiquidBorderCrisp, BadgePillShape)
+                    .background(HikeTheme.colors.cardBackground)
+                    .border(1.dp, HikeTheme.colors.cardBorder, BadgePillShape)
                     .padding(horizontal = 14.dp, vertical = 8.dp)
             ) {
                 Row(
@@ -269,7 +270,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .size(10.dp)
                             .clip(CircleShape)
-                            .background(AppleDynamicBlue)
+                            .background(Color(0xFF0067D9))
                     )
                     Text(
                         text = if (userSession.isLoggedIn && userSession.displayName.isNotBlank()) {
@@ -279,7 +280,7 @@ fun HomeScreen(
                         },
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextPureWhite,
+                        color = HikeTheme.colors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -297,8 +298,8 @@ fun HomeScreen(
                         .size(40.dp)
                         .shadow(elevation = 6.dp, shape = CircleShape, spotColor = Color(0x33007AFF), ambientColor = Color(0x1A000000))
                         .clip(CircleShape)
-                        .background(LiquidPillBackground)
-                        .border(1.dp, LiquidBorderCrisp, CircleShape)
+                        .background(HikeTheme.colors.cardBackground)
+                        .border(1.dp, HikeTheme.colors.cardBorder, CircleShape)
                         .clickable {
                             if (onOpenSearch != null && !initialSearchFocus) {
                                 onOpenSearch()
@@ -314,7 +315,7 @@ fun HomeScreen(
                     Icon(
                         imageVector = Icons.Rounded.Search,
                         contentDescription = "Search",
-                        tint = TextPureWhite,
+                        tint = HikeTheme.colors.textPrimary,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -389,25 +390,30 @@ fun HomeScreen(
             items(moodChips) { chip ->
                 val isSelected = selectedMoodChip == chip
                 val isCreate = chip == "+ Create"
+
+                val chipBackground = when {
+                    isSelected -> if (HikeTheme.colors.isLight) Color(0x200067D9) else Color(0x350067D9)
+                    isCreate -> if (HikeTheme.colors.isLight) Color(0x120067D9) else Color(0x200067D9)
+                    else -> HikeTheme.colors.cardBackground
+                }
+
+                val chipBorder = when {
+                    isSelected -> if (HikeTheme.colors.isLight) Color(0x600067D9) else Color(0x700067D9)
+                    isCreate -> if (HikeTheme.colors.isLight) Color(0x350067D9) else Color(0x450067D9)
+                    else -> HikeTheme.colors.cardBorder
+                }
+
+                val chipTextColor = when {
+                    isSelected -> if (HikeTheme.colors.isLight) Color(0xFF0067D9) else Color(0xFF64B5F6)
+                    isCreate -> if (HikeTheme.colors.isLight) Color(0xFF0067D9) else Color(0xFF64B5F6)
+                    else -> HikeTheme.colors.textPrimary
+                }
+
                 Box(
                     modifier = Modifier
                         .clip(BadgePillShape)
-                        .background(
-                            when {
-                                isSelected -> AppleDynamicBlue
-                                isCreate -> AppleDynamicBlue.copy(alpha = 0.15f)
-                                else -> LiquidPillBackground
-                            }
-                        )
-                        .border(
-                            1.dp,
-                            when {
-                                isSelected -> AppleDynamicBlue
-                                isCreate -> AppleDynamicBlue.copy(alpha = 0.4f)
-                                else -> LiquidBorderCrisp
-                            },
-                            BadgePillShape
-                        )
+                        .background(chipBackground)
+                        .border(1.dp, chipBorder, BadgePillShape)
                         .clickable {
                             if (isCreate) {
                                 showCreateAlbumSheet = true
@@ -424,12 +430,8 @@ fun HomeScreen(
                     Text(
                         text = chip,
                         fontSize = 13.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = when {
-                            isSelected -> Color.White
-                            isCreate -> AppleDynamicBlue
-                            else -> TextPureWhite
-                        }
+                        fontWeight = if (isSelected || isCreate) FontWeight.Bold else FontWeight.Medium,
+                        color = chipTextColor
                     )
                 }
             }
@@ -469,8 +471,8 @@ fun HomeScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 6.dp)
                     .clip(TrackRowShape)
-                    .background(LiquidSurfaceDark)
-                    .border(1.dp, LiquidBorderCrisp, TrackRowShape)
+                    .background(HikeTheme.colors.cardBackground)
+                    .border(1.dp, HikeTheme.colors.cardBorder, TrackRowShape)
                     .padding(vertical = 8.dp)
             ) {
                 Row(
@@ -524,7 +526,7 @@ fun HomeScreen(
                             Spacer(modifier = Modifier.width(12.dp))
                             Text(
                                 text = historyQuery,
-                                color = FrostWhite,
+                                color = HikeTheme.colors.textPrimary,
                                 fontSize = 13.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -554,8 +556,8 @@ fun HomeScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 4.dp)
                     .clip(TrackRowShape)
-                    .background(LiquidSurfaceDark)
-                    .border(1.dp, LiquidBorderCrisp, TrackRowShape)
+                    .background(HikeTheme.colors.cardBackground)
+                    .border(1.dp, HikeTheme.colors.cardBorder, TrackRowShape)
             ) {
                 suggestions.take(5).forEach { item ->
                     Row(
@@ -577,7 +579,7 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = item,
-                            color = FrostWhite,
+                            color = HikeTheme.colors.textPrimary,
                             fontSize = 13.sp
                         )
                     }
@@ -888,7 +890,12 @@ fun HomeScreen(
                                     Box(
                                         modifier = Modifier
                                             .clip(BadgePillShape)
-                                            .background(AppleDynamicBlue)
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(Color(0x550067D9), Color(0x330067D9))
+                                                )
+                                            )
+                                            .border(1.dp, Color(0x770067D9), BadgePillShape)
                                             .padding(horizontal = 10.dp, vertical = 4.dp)
                                     ) {
                                         Text(
@@ -973,7 +980,7 @@ fun HomeScreen(
                                 text = "Quick Play",
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = TextPureWhite
+                                color = HikeTheme.colors.textPrimary
                             )
                         }
 
@@ -1062,7 +1069,7 @@ fun HomeScreen(
                                 text = "New Albums",
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = TextPureWhite
+                                color = HikeTheme.colors.textPrimary
                             )
 
                             Row(
@@ -1145,7 +1152,7 @@ fun HomeScreen(
                                     text = "Quick Picks",
                                     fontSize = 20.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = TextPureWhite
+                                    color = HikeTheme.colors.textPrimary
                                 )
                                 Text(
                                     text = "See All",
@@ -1200,7 +1207,7 @@ fun HomeScreen(
                                         text = "Spatial Audio Experience",
                                         fontSize = 20.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = TextPureWhite
+                                        color = HikeTheme.colors.textPrimary
                                     )
                                 }
                             }
@@ -1290,7 +1297,7 @@ fun QuickPlayTile(
                 text = title,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = TextPureWhite,
+                color = HikeTheme.colors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1347,7 +1354,7 @@ fun LastWaveAlbumCard(
             text = title,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
-            color = TextPureWhite,
+            color = HikeTheme.colors.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

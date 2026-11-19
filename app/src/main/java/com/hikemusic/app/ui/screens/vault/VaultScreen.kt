@@ -367,7 +367,18 @@ fun VaultScreen(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(20.dp))
-                                    .background(AppleDynamicBlue)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(Color(0xFF0D7EFA), Color(0xFF0067D9))
+                                        )
+                                    )
+                                    .border(
+                                        1.dp,
+                                        Brush.verticalGradient(
+                                            listOf(Color.White.copy(alpha = 0.45f), Color.Transparent)
+                                        ),
+                                        RoundedCornerShape(20.dp)
+                                    )
                                     .clickable(enabled = playlist.tracks.isNotEmpty()) {
                                         if (playlist.tracks.isNotEmpty()) {
                                             onTrackSelect(playlist.tracks.first(), playlist.tracks)
@@ -452,7 +463,18 @@ fun VaultScreen(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(20.dp))
-                                    .background(AppleDynamicBlue)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(Color(0xFF0D7EFA), Color(0xFF0067D9))
+                                        )
+                                    )
+                                    .border(
+                                        1.dp,
+                                        Brush.verticalGradient(
+                                            listOf(Color.White.copy(alpha = 0.45f), Color.Transparent)
+                                        ),
+                                        RoundedCornerShape(20.dp)
+                                    )
                                     .clickable { playlistToAddSongsTo = playlist }
                                     .padding(horizontal = 20.dp, vertical = 10.dp)
                             ) {
@@ -627,11 +649,19 @@ fun VaultScreen(
                 ) {
                     tabs.forEachIndexed { index, title ->
                         val isSelected = selectedTab == index
+                        val tabBg = if (isSelected) {
+                            if (HikeTheme.colors.isLight) Color(0x200067D9) else Color(0x350067D9)
+                        } else Color.Transparent
+                        val tabBorder = if (isSelected) {
+                            if (HikeTheme.colors.isLight) Color(0x600067D9) else Color(0x700067D9)
+                        } else Color.Transparent
+
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(18.dp))
-                                .background(if (isSelected) AppleDynamicBlue else Color.Transparent)
+                                .background(tabBg)
+                                .border(1.dp, tabBorder, RoundedCornerShape(18.dp))
                                 .clickable {
                                     selectedTab = index
                                     isSelectionMode = false
@@ -643,7 +673,9 @@ fun VaultScreen(
                             Text(
                                 text = title,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) Color.White else HikeTheme.colors.textSecondary,
+                                color = if (isSelected) {
+                                    if (HikeTheme.colors.isLight) Color(0xFF0067D9) else Color(0xFF64B5F6)
+                                } else HikeTheme.colors.textSecondary,
                                 fontSize = 12.sp
                             )
                         }
@@ -732,7 +764,18 @@ fun VaultScreen(
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(18.dp))
-                                            .background(AppleDynamicBlue)
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(Color(0xFF0D7EFA), Color(0xFF0067D9))
+                                                )
+                                            )
+                                            .border(
+                                                1.dp,
+                                                Brush.verticalGradient(
+                                                    listOf(Color.White.copy(alpha = 0.45f), Color.Transparent)
+                                                ),
+                                                RoundedCornerShape(18.dp)
+                                            )
                                             .clickable {
                                                 if (favoriteTracks.isNotEmpty()) {
                                                     onTrackSelect(favoriteTracks.first(), favoriteTracks)
@@ -1047,7 +1090,18 @@ fun VaultScreen(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(20.dp))
-                                    .background(AppleDynamicBlue)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(Color(0xFF0D7EFA), Color(0xFF0067D9))
+                                        )
+                                    )
+                                    .border(
+                                        1.dp,
+                                        Brush.verticalGradient(
+                                            listOf(Color.White.copy(alpha = 0.45f), Color.Transparent)
+                                        ),
+                                        RoundedCornerShape(20.dp)
+                                    )
                                     .clickable { showCreateSheet = true }
                                     .padding(horizontal = 20.dp, vertical = 10.dp)
                             ) {

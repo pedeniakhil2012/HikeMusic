@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import com.hikemusic.app.model.AudioQualityTier
 import com.hikemusic.app.ui.theme.FrostSilver
 import com.hikemusic.app.ui.theme.FrostWhite
+import com.hikemusic.app.ui.theme.HikeTheme
 import com.hikemusic.app.ui.theme.LiquidAccentCyan
 import com.hikemusic.app.ui.theme.LiquidAccentGlow
 import com.hikemusic.app.ui.theme.LiquidBorderCrisp
@@ -106,12 +107,12 @@ fun AudioQualityBottomSheet(
                             text = "Streaming Quality",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
-                            color = TextPureWhite
+                            color = HikeTheme.colors.textPrimary
                         )
                         Text(
                             text = "Select preferred audio resolution & bit depth",
                             fontSize = 12.sp,
-                            color = LiquidDurationText
+                            color = HikeTheme.colors.textSecondary
                         )
                     }
                 }
@@ -121,12 +122,12 @@ fun AudioQualityBottomSheet(
                     modifier = Modifier
                         .size(32.dp)
                         .clip(CircleShape)
-                        .background(LiquidPillBackground)
+                        .background(HikeTheme.colors.cardBackground)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Close",
-                        tint = FrostSilver,
+                        tint = HikeTheme.colors.textSecondary,
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -137,7 +138,7 @@ fun AudioQualityBottomSheet(
             Text(
                 text = "If a track is unavailable in the chosen quality, the highest available quality will be streamed automatically.",
                 fontSize = 12.sp,
-                color = FrostSilver.copy(alpha = 0.8f),
+                color = HikeTheme.colors.textSecondary,
                 lineHeight = 16.sp
             )
 
@@ -147,8 +148,12 @@ fun AudioQualityBottomSheet(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 AudioQualityTier.values().forEach { tier ->
                     val isSelected = (tier == selectedTier)
-                    val cardBg = if (isSelected) LiquidAccentGlow else LiquidSurfaceDark
-                    val cardBorder = if (isSelected) LiquidAccentCyan.copy(alpha = 0.6f) else LiquidBorderSubtle
+                    val cardBg = if (isSelected) {
+                        if (HikeTheme.colors.isLight) Color(0x200067D9) else Color(0x350067D9)
+                    } else HikeTheme.colors.cardBackground
+                    val cardBorder = if (isSelected) {
+                        if (HikeTheme.colors.isLight) Color(0x600067D9) else Color(0x700067D9)
+                    } else HikeTheme.colors.cardBorder
 
                     Box(
                         modifier = Modifier
@@ -173,21 +178,35 @@ fun AudioQualityBottomSheet(
                                         text = tier.title,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isSelected) FrostWhite else FrostSilver
+                                        color = if (isSelected) {
+                                            if (HikeTheme.colors.isLight) Color(0xFF0067D9) else Color(0xFF64B5F6)
+                                        } else HikeTheme.colors.textPrimary
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(8.dp))
-                                            .background(if (isSelected) LiquidAccentCyan.copy(alpha = 0.3f) else LiquidPillBackground)
-                                            .border(1.dp, if (isSelected) LiquidAccentCyan.copy(alpha = 0.5f) else LiquidBorderSubtle, RoundedCornerShape(8.dp))
+                                            .background(
+                                                if (isSelected) {
+                                                    if (HikeTheme.colors.isLight) Color(0x250067D9) else Color(0x350067D9)
+                                                } else HikeTheme.colors.canvasElevated
+                                            )
+                                            .border(
+                                                1.dp,
+                                                if (isSelected) {
+                                                    if (HikeTheme.colors.isLight) Color(0x600067D9) else Color(0x700067D9)
+                                                } else HikeTheme.colors.cardBorder,
+                                                RoundedCornerShape(8.dp)
+                                            )
                                             .padding(horizontal = 8.dp, vertical = 2.dp)
                                     ) {
                                         Text(
                                             text = tier.badge,
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = if (isSelected) LiquidAccentCyan else LiquidDurationText
+                                            color = if (isSelected) {
+                                                if (HikeTheme.colors.isLight) Color(0xFF0067D9) else Color(0xFF64B5F6)
+                                            } else HikeTheme.colors.textSecondary
                                         )
                                     }
                                 }
@@ -196,7 +215,7 @@ fun AudioQualityBottomSheet(
                                 Text(
                                     text = tier.description,
                                     fontSize = 12.sp,
-                                    color = LiquidDurationText,
+                                    color = HikeTheme.colors.textSecondary,
                                     lineHeight = 16.sp
                                 )
                             }
@@ -206,7 +225,7 @@ fun AudioQualityBottomSheet(
                                 Icon(
                                     imageVector = Icons.Rounded.CheckCircle,
                                     contentDescription = "Selected",
-                                    tint = LiquidAccentCyan,
+                                    tint = if (HikeTheme.colors.isLight) Color(0xFF0067D9) else Color(0xFF64B5F6),
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
