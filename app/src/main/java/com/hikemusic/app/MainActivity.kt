@@ -207,11 +207,7 @@ class MainActivity : ComponentActivity() {
             HikeMusicTheme(themeMode = themeMode) {
                 if (showOnboarding) {
                     OnboardingScreen(
-                        onFinish = { showOnboarding = false },
-                        onOpenSignIn = {
-                            showOnboarding = false
-                            showAccountSheet = true
-                        }
+                        onFinish = { showOnboarding = false }
                     )
                 } else {
                     Box(

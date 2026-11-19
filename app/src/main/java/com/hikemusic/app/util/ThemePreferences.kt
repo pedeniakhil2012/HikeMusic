@@ -9,7 +9,7 @@ object ThemePreferences {
 
     fun getTheme(context: Context): AppThemeMode {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val name = prefs.getString(KEY_THEME, AppThemeMode.DARK_GLASSY.name)
+        val name = prefs.getString(KEY_THEME, AppThemeMode.LIGHT_GLASSY.name)
         return AppThemeMode.fromStoredName(name)
     }
 

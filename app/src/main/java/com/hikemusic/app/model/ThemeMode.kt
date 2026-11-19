@@ -13,7 +13,7 @@ enum class AppThemeMode(val title: String, val subtitle: String) {
                 "LIGHT_GLASSY" -> LIGHT_GLASSY
                 "OLED_TRUE_BLACK" -> OLED_TRUE_BLACK
                 "DARK_GLASSY", "FROSTED_GLASSMORPHISM" -> DARK_GLASSY
-                else -> DARK_GLASSY
+                else -> LIGHT_GLASSY
             }
         }
     }

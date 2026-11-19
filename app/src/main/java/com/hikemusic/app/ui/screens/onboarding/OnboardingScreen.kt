@@ -93,7 +93,7 @@ object OnboardingPreferences {
 @Composable
 fun OnboardingScreen(
     onFinish: () -> Unit,
-    onOpenSignIn: () -> Unit,
+    onOpenSignIn: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -103,11 +103,11 @@ fun OnboardingScreen(
         listOf(
             OnboardingPageData(
                 title = "Welcome to HikeMusic",
-                subtitle = "Lossless sound resolution with instant InnerTube streaming, synchronized lyrics, and decentralized failover.",
+                subtitle = "Lossless sound resolution with instant InnerTube streaming, synchronized lyrics, and adaptive audio engine.",
                 highlightPill = "AUDIO ENGINE",
                 icon = Icons.Rounded.GraphicEq,
                 gradientColors = listOf(Color(0xFF007AFF), Color(0xFF00C6FF)),
-                tags = listOf("Lossless Audio", "Synced Lyrics", "3D Spatial")
+                tags = listOf("Lossless Audio", "Synced Lyrics", "High Fidelity")
             ),
             OnboardingPageData(
                 title = "3D Spatial Virtualizer",
@@ -118,20 +118,20 @@ fun OnboardingScreen(
                 tags = listOf("10-Band EQ", "Bass Boost", "Spatializer")
             ),
             OnboardingPageData(
-                title = "TiDB Cloud Sync",
-                subtitle = "Your playlists, liked songs, and listening history safely synchronized across devices in distributed SQL.",
-                highlightPill = "DISTRIBUTED CLOUD",
+                title = "High-Speed Offline Vault",
+                subtitle = "Multi-worker parallel chunk streaming with zero bandwidth throttling and offline synchronized lyrics.",
+                highlightPill = "OFFLINE VAULT",
                 icon = Icons.Rounded.CloudDone,
                 gradientColors = listOf(Color(0xFF6366F1), Color(0xFF8B5CF6)),
-                tags = listOf("MySQL 8.0", "Auto-Sync", "Offline Vault")
+                tags = listOf("Fast Downloads", "Synced Lyrics", "Offline Vault")
             ),
             OnboardingPageData(
-                title = "Apple Liquid-Glass",
-                subtitle = "Tactile spring physics, translucent ceramic materials, and clarity tailored for Android.",
-                highlightPill = "DESIGN SYSTEM",
+                title = "True Liquid Glass UI",
+                subtitle = "Tactile spring physics, frosted translucent materials, and crystal clarity tailored for Android.",
+                highlightPill = "LIQUID GLASS",
                 icon = Icons.Rounded.AutoAwesome,
-                gradientColors = listOf(Color(0xFF0F172A), Color(0xFF334155)),
-                tags = listOf("Frosted Glass", "Spring Physics", "Ceramic")
+                gradientColors = listOf(Color(0xFF007AFF), Color(0xFF5856D6)),
+                tags = listOf("Frosted Glass", "Spring Physics", "Glassy UI")
             )
         )
     }
@@ -145,8 +145,8 @@ fun OnboardingScreen(
                 Brush.verticalGradient(
                     colors = listOf(
                         Color(0xFFFFFFFF),
-                        CeramicCanvasLight,
-                        Color(0xFFF1F5F9)
+                        Color(0xFFF8FAFC),
+                        Color(0xFFEDF2F7)
                     )
                 )
             )
@@ -187,7 +187,7 @@ fun OnboardingScreen(
                         text = "Skip",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = FrostSilver
+                        color = Color(0xFF64748B)
                     )
                 }
             }
@@ -220,7 +220,7 @@ fun OnboardingScreen(
                             targetValue = if (isSelected) 24.dp else 8.dp,
                             label = "indicator_width"
                         )
-                        val color = if (isSelected) AppleDynamicBlue else Color(0xFFCBD5E1)
+                        val color = if (isSelected) Color(0xFF0067D9) else Color(0xFFCBD5E1)
 
                         Box(
                             modifier = Modifier
@@ -252,7 +252,7 @@ fun OnboardingScreen(
                         .height(54.dp),
                     shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = AppleDynamicBlue,
+                        containerColor = Color(0xFF0067D9),
                         contentColor = Color.White
                     )
                 ) {
@@ -272,30 +272,6 @@ fun OnboardingScreen(
                             modifier = Modifier.size(18.dp)
                         )
                     }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Sign In Link
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = "Already have an account? ",
-                        fontSize = 13.sp,
-                        color = Color(0xFF64748B)
-                    )
-                    Text(
-                        text = "Sign In",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AppleDynamicBlue,
-                        modifier = Modifier.clickable {
-                            OnboardingPreferences.setCompletedOnboarding(context, true)
-                            onOpenSignIn()
-                        }
-                    )
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -332,16 +308,16 @@ fun OnboardingPageView(
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color.White.copy(alpha = 0.85f))
-                .border(1.dp, Color.White.copy(alpha = 0.95f), RoundedCornerShape(12.dp))
-                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .background(Color(0x18007AFF))
+                .border(1.dp, Color(0x33007AFF), RoundedCornerShape(12.dp))
+                .padding(horizontal = 14.dp, vertical = 6.dp)
         ) {
             Text(
                 text = page.highlightPill,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.2.sp,
-                color = AppleDynamicBlue
+                color = Color(0xFF0067D9)
             )
         }
 
@@ -413,15 +389,15 @@ fun OnboardingPageView(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Color.White.copy(alpha = 0.70f))
-                        .border(1.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                        .background(Color.White.copy(alpha = 0.85f))
+                        .border(1.dp, Color(0x22000000), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Text(
                         text = tag,
-                        fontSize = 11.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF334155)
+                        color = Color(0xFF1E293B)
                     )
                 }
             }
