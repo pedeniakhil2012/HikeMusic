@@ -15,9 +15,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 data class ExtractedColors(
-    val dominant: Color = FrostWhite,
-    val vibrant: Color = FrostSilver,
-    val darkMuted: Color = ObsidianSurface,
+    val dominant: Color = Color(0xFFF5F5F7),
+    val vibrant: Color = Color(0xFFB8B8BE),
+    val darkMuted: Color = Color(0xB326262C),
     val accentGlow: Color = Color(0x18FFFFFF)
 )
 

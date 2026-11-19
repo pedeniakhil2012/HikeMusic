@@ -20,7 +20,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -172,8 +175,8 @@ fun SettingsToggleCard(
     Card(
         shape = shape,
         colors = CardDefaults.cardColors(
-            containerColor = Color.White.copy(alpha = 0.85f),
-            disabledContainerColor = Color.White.copy(alpha = 0.50f),
+            containerColor = com.hikemusic.app.ui.theme.HikeTheme.colors.cardBackground,
+            disabledContainerColor = com.hikemusic.app.ui.theme.HikeTheme.colors.cardBackground.copy(alpha = 0.50f),
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = Modifier
@@ -183,7 +186,7 @@ fun SettingsToggleCard(
                 scaleX = s
                 scaleY = s
             }
-            .border(0.8.dp, AppleLiquidGlassBorder, shape)
+            .border(0.8.dp, com.hikemusic.app.ui.theme.HikeTheme.colors.cardBorder, shape)
             .clip(shape)
             .clickable(
                 interactionSource = interactionSource,
@@ -209,14 +212,14 @@ fun SettingsToggleCard(
                     text = title,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (enabled) TextPureWhite else TextPureWhite.copy(alpha = 0.45f),
+                    color = if (enabled) com.hikemusic.app.ui.theme.HikeTheme.colors.textPrimary else com.hikemusic.app.ui.theme.HikeTheme.colors.textPrimary.copy(alpha = 0.45f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (enabled) LiquidDurationText else LiquidDurationText.copy(alpha = 0.45f),
+                    color = if (enabled) com.hikemusic.app.ui.theme.HikeTheme.colors.textSecondary else com.hikemusic.app.ui.theme.HikeTheme.colors.textSecondary.copy(alpha = 0.45f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -262,13 +265,13 @@ fun SettingsActionCard(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val scale = rememberPressScale(interactionSource)
-    val titleColor = if (danger) Color(0xFFEF4444) else TextPureWhite
+    val titleColor = if (danger) Color(0xFFEF4444) else com.hikemusic.app.ui.theme.HikeTheme.colors.textPrimary
     val shape = groupShape(position)
 
     Card(
         shape = shape,
         colors = CardDefaults.cardColors(
-            containerColor = Color.White.copy(alpha = 0.85f)
+            containerColor = com.hikemusic.app.ui.theme.HikeTheme.colors.cardBackground
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = Modifier
@@ -277,7 +280,7 @@ fun SettingsActionCard(
                 scaleX = scale
                 scaleY = scale
             }
-            .border(0.8.dp, AppleLiquidGlassBorder, shape)
+            .border(0.8.dp, com.hikemusic.app.ui.theme.HikeTheme.colors.cardBorder, shape)
             .clip(shape)
             .clickable(
                 interactionSource = interactionSource,
@@ -342,6 +345,113 @@ fun SettingsActionCard(
                     tint = if (danger) Color(0xFFEF4444) else LiquidDurationText.copy(alpha = 0.7f),
                     modifier = Modifier.size(13.dp)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsThemeOptionCard(
+    themeMode: com.hikemusic.app.model.AppThemeMode,
+    isSelected: Boolean,
+    onSelect: () -> Unit,
+    position: GroupPosition = GroupPosition.SINGLE
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val scale = rememberPressScale(interactionSource)
+    val shape = groupShape(position)
+    val haptic = LocalHapticFeedback.current
+
+    Card(
+        shape = shape,
+        colors = CardDefaults.cardColors(
+            containerColor = if (isSelected) {
+                if (com.hikemusic.app.ui.theme.HikeTheme.colors.isLight) Color(0xFFE8F1FC) else Color(0x330067D9)
+            } else {
+                com.hikemusic.app.ui.theme.HikeTheme.colors.cardBackground
+            }
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .border(
+                width = if (isSelected) 1.5.dp else 0.8.dp,
+                color = if (isSelected) AppleDynamicBlue else com.hikemusic.app.ui.theme.HikeTheme.colors.cardBorder,
+                shape = shape
+            )
+            .clip(shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onSelect()
+                }
+            )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val (icon, iconBg, iconTint) = when (themeMode) {
+                com.hikemusic.app.model.AppThemeMode.DARK_GLASSY -> Triple(
+                    androidx.compose.material.icons.Icons.Rounded.BlurOn,
+                    Color(0xFF2C2C34),
+                    Color(0xFF90CAF9)
+                )
+                com.hikemusic.app.model.AppThemeMode.LIGHT_GLASSY -> Triple(
+                    androidx.compose.material.icons.Icons.Rounded.AutoAwesome,
+                    Color(0xFFFEF3C7),
+                    Color(0xFFD97706)
+                )
+                com.hikemusic.app.model.AppThemeMode.OLED_TRUE_BLACK -> Triple(
+                    androidx.compose.material.icons.Icons.Rounded.Tune,
+                    Color(0xFF141416),
+                    Color(0xFFFFFFFF)
+                )
+            }
+
+            IconBadge(icon = icon, container = iconBg, tint = iconTint)
+            Spacer(Modifier.width(13.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = themeMode.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                    color = com.hikemusic.app.ui.theme.HikeTheme.colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = themeMode.subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = com.hikemusic.app.ui.theme.HikeTheme.colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            if (isSelected) {
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(AppleDynamicBlue),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = "Selected",
+                        tint = Color.White,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
             }
         }
     }

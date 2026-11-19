@@ -200,11 +200,11 @@ fun SettingsScreen(
         // 1. Account & Profile Surface (GroupPosition.SINGLE)
         Card(
             shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.88f)),
+            colors = CardDefaults.cardColors(containerColor = com.hikemusic.app.ui.theme.HikeTheme.colors.cardBackground),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .border(0.8.dp, AppleLiquidGlassBorder, RoundedCornerShape(24.dp))
+                .border(0.8.dp, com.hikemusic.app.ui.theme.HikeTheme.colors.cardBorder, RoundedCornerShape(24.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Row(
@@ -452,12 +452,12 @@ fun SettingsScreen(
         ) {
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.82f)),
+                colors = CardDefaults.cardColors(containerColor = com.hikemusic.app.ui.theme.HikeTheme.colors.cardBackground),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 4.dp)
-                    .border(0.8.dp, AppleLiquidGlassBorder, RoundedCornerShape(16.dp))
+                    .border(0.8.dp, com.hikemusic.app.ui.theme.HikeTheme.colors.cardBorder, RoundedCornerShape(16.dp))
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
@@ -499,8 +499,30 @@ fun SettingsScreen(
             }
         }
 
-        // 3. Appearance & Liquid Glass Group
-        SectionLabel("Appearance & Interface")
+        // 3. Appearance & Theme Selection Group
+        SectionLabel("Theme & Glass Style")
+        val themeModes = listOf(
+            com.hikemusic.app.model.AppThemeMode.DARK_GLASSY,
+            com.hikemusic.app.model.AppThemeMode.LIGHT_GLASSY,
+            com.hikemusic.app.model.AppThemeMode.OLED_TRUE_BLACK
+        )
+        SettingsGroup(rowCount = themeModes.size) { index, position ->
+            val mode = themeModes[index]
+            SettingsThemeOptionCard(
+                themeMode = mode,
+                isSelected = currentTheme == mode,
+                position = position,
+                onSelect = {
+                    onThemeChanged(mode)
+                    com.hikemusic.app.util.ThemePreferences.setTheme(context, mode)
+                }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // 4. Interface & Animation Group
+        SectionLabel("Interface & Gestures")
         SettingsGroup(rowCount = 3) { index, position ->
             when (index) {
                 0 -> SettingsToggleCard(

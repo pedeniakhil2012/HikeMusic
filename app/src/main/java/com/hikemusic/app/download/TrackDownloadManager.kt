@@ -15,19 +15,25 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
+import java.io.RandomAccessFile
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
 class TrackDownloadManager(
     private val context: Context,
@@ -147,7 +153,7 @@ class TrackDownloadManager(
                     .header("User-Agent", mediaUserAgent)
                     .header("Accept", "audio/*,*/*;q=0.8")
                     .header("Accept-Encoding", "identity")
-                    .header("Range", "bytes=0-")
+                    .header("Range", "bytes=0-0")
                     .header("Connection", "keep-alive")
 
                 var request = requestBuilder.build()
@@ -170,54 +176,162 @@ class TrackDownloadManager(
                     }
                 }
 
-                response.use { resp ->
-                    if (!resp.isSuccessful) {
-                        failDownload(track.id, "HTTP Error: ${resp.code}")
-                        return@launch
+                var totalBytes = -1L
+                val contentRange = response.header("Content-Range")
+                if (contentRange != null) {
+                    totalBytes = Regex("""/\s*(\d+)\s*$""").find(contentRange)?.groupValues?.get(1)?.toLongOrNull() ?: -1L
+                }
+                if (totalBytes <= 0) {
+                    val cl = response.header("Content-Length")?.toLongOrNull() ?: -1L
+                    if (cl > 1) totalBytes = cl
+                }
+
+                // If range probe was successful and total size known, use high-speed 4-worker chunked range downloads (512 KB chunks)
+                // This completely bypasses YouTube's 50-100 KB/s progressive stream throttle and saturates the user's connection (~2.5-3.75 MB/s).
+                if (totalBytes > 0 && (response.code == 206 || response.code == 200)) {
+                    response.close()
+                    activeCalls.remove(track.id)
+
+                    // Pre-allocate target temp file
+                    RandomAccessFile(downloadFile, "rw").use { raf ->
+                        raf.setLength(totalBytes)
                     }
 
-                    val body = resp.body ?: run {
-                        failDownload(track.id, "Empty response body")
-                        return@launch
-                    }
-
-                    val contentRange = resp.header("Content-Range")
-                    val parsedTotal = contentRange?.let { Regex("""/\s*(\d+)\s*$""").find(it)?.groupValues?.get(1)?.toLongOrNull() }
-                    val totalBytes = if (body.contentLength() > 0) body.contentLength() else (parsedTotal ?: -1L)
-                    var downloaded = 0L
-                    val inputStream = body.byteStream()
-                    val outputStream = FileOutputStream(downloadFile)
-
-                    val buffer = ByteArray(16384)
-                    var read = 0
+                    val chunkSize = 512 * 1024L // 512 KB per range chunk
+                    val numChunks = ((totalBytes + chunkSize - 1) / chunkSize).toInt()
+                    val semaphore = Semaphore(4)
+                    val downloadedBytes = AtomicLong(0L)
                     var lastUpdateTime = System.currentTimeMillis()
+                    var activeStreamUrl: String = streamUrl ?: return@launch
 
-                    outputStream.use { out ->
-                        while (coroutineContext.isActive && inputStream.read(buffer).also { read = it } != -1) {
-                            if (!coroutineContext.isActive) break
-                            out.write(buffer, 0, read)
-                            downloaded += read
-
-                            val now = System.currentTimeMillis()
-                            if (now - lastUpdateTime > 200 || (totalBytes > 0 && downloaded == totalBytes)) {
-                                lastUpdateTime = now
-                                val progress = if (totalBytes > 0) downloaded.toFloat() / totalBytes else 0.5f
-                                updateItemState(
-                                    initialItem.copy(
-                                        progress = progress.coerceIn(0f, 1f),
-                                        bytesDownloaded = downloaded,
-                                        totalBytes = totalBytes,
-                                        state = DownloadState.DOWNLOADING
-                                    )
-                                )
+                    val chunkJobs = (0 until numChunks).map { chunkIndex ->
+                        val start = chunkIndex * chunkSize
+                        val end = minOf(start + chunkSize - 1, totalBytes - 1)
+                        async(Dispatchers.IO) {
+                            semaphore.withPermit {
+                                var chunkSuccess = false
+                                var chunkAttempts = 0
+                                while (coroutineContext.isActive && chunkAttempts < 3 && !chunkSuccess) {
+                                    chunkAttempts++
+                                    val chunkReq = Request.Builder()
+                                        .url(activeStreamUrl)
+                                        .header("User-Agent", mediaUserAgent)
+                                        .header("Accept", "audio/*,*/*;q=0.8")
+                                        .header("Accept-Encoding", "identity")
+                                        .header("Range", "bytes=$start-$end")
+                                        .header("Connection", "keep-alive")
+                                        .build()
+                                    val chunkCall = client.newCall(chunkReq)
+                                    val callKey = "${track.id}_$chunkIndex"
+                                    activeCalls[callKey] = chunkCall
+                                    try {
+                                        val chunkResp = chunkCall.execute()
+                                        if (chunkResp.code == 403) {
+                                            chunkResp.close()
+                                            com.hikemusic.app.data.repository.AudioStreamRepository.getInstance().evictCache(track.id)
+                                            val fresh = com.hikemusic.app.data.repository.AudioStreamRepository.getInstance().getPlayableAudioUrl(track.id, excludeUrl = activeStreamUrl)
+                                            if (!fresh.isNullOrBlank()) {
+                                                activeStreamUrl = fresh
+                                            }
+                                            continue
+                                        }
+                                        if (!chunkResp.isSuccessful) {
+                                            chunkResp.close()
+                                            continue
+                                        }
+                                        val chunkBody = chunkResp.body
+                                        if (chunkBody == null) {
+                                            chunkResp.close()
+                                            continue
+                                        }
+                                        chunkBody.byteStream().use { inputStream ->
+                                            RandomAccessFile(downloadFile, "rw").use { raf ->
+                                                raf.seek(start)
+                                                val buf = ByteArray(16384)
+                                                var read = 0
+                                                while (coroutineContext.isActive && inputStream.read(buf).also { read = it } != -1) {
+                                                    raf.write(buf, 0, read)
+                                                    val currentTotal = downloadedBytes.addAndGet(read.toLong())
+                                                    val now = System.currentTimeMillis()
+                                                    if (now - lastUpdateTime > 150 || currentTotal >= totalBytes) {
+                                                        lastUpdateTime = now
+                                                        val progress = (currentTotal.toFloat() / totalBytes).coerceIn(0f, 1f)
+                                                        updateItemState(
+                                                            initialItem.copy(
+                                                                progress = progress,
+                                                                bytesDownloaded = currentTotal,
+                                                                totalBytes = totalBytes,
+                                                                state = DownloadState.DOWNLOADING
+                                                            )
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        chunkSuccess = true
+                                    } catch (t: Throwable) {
+                                        if (!coroutineContext.isActive) throw t
+                                        Log.w(TAG, "Chunk $chunkIndex attempt $chunkAttempts failed: ${t.message}")
+                                    } finally {
+                                        activeCalls.remove(callKey)
+                                    }
+                                }
+                                if (!chunkSuccess) {
+                                    throw java.io.IOException("Failed downloading chunk $chunkIndex of ${track.id}")
+                                }
                             }
                         }
                     }
+                    chunkJobs.awaitAll()
+                } else {
+                    // Fallback to sequential streaming if range probe was rejected or totalBytes unknown
+                    response.use { resp ->
+                        if (!resp.isSuccessful) {
+                            failDownload(track.id, "HTTP Error: ${resp.code}")
+                            return@launch
+                        }
 
-                    if (!coroutineContext.isActive) {
-                        downloadFile.delete()
-                        return@launch
+                        val body = resp.body ?: run {
+                            failDownload(track.id, "Empty response body")
+                            return@launch
+                        }
+
+                        var downloaded = 0L
+                        val inputStream = body.byteStream()
+                        val outputStream = FileOutputStream(downloadFile)
+
+                        val buffer = ByteArray(16384)
+                        var read = 0
+                        var lastUpdateTime = System.currentTimeMillis()
+
+                        outputStream.use { out ->
+                            while (coroutineContext.isActive && inputStream.read(buffer).also { read = it } != -1) {
+                                if (!coroutineContext.isActive) break
+                                out.write(buffer, 0, read)
+                                downloaded += read
+
+                                val now = System.currentTimeMillis()
+                                if (now - lastUpdateTime > 150 || (totalBytes > 0 && downloaded == totalBytes)) {
+                                    lastUpdateTime = now
+                                    val progress = if (totalBytes > 0) downloaded.toFloat() / totalBytes else 0.5f
+                                    updateItemState(
+                                        initialItem.copy(
+                                            progress = progress.coerceIn(0f, 1f),
+                                            bytesDownloaded = downloaded,
+                                            totalBytes = totalBytes,
+                                            state = DownloadState.DOWNLOADING
+                                        )
+                                    )
+                                }
+                            }
+                        }
                     }
+                }
+
+                if (!coroutineContext.isActive) {
+                    downloadFile.delete()
+                    return@launch
+                }
 
                     // 3. Atomic finalize: Safely handle existing file replace and cross-filesystem movements
                     if (targetFile.exists()) {
@@ -264,7 +378,6 @@ class TrackDownloadManager(
                         downloadFile.delete()
                         failDownload(track.id, "Failed to finalize downloaded file in permanent storage.")
                     }
-                }
             } catch (e: Exception) {
                 if (e is CancellationException || !coroutineContext.isActive) {
                     Log.i(TAG, "Download cleanly cancelled for ${track.id}")
@@ -298,9 +411,10 @@ class TrackDownloadManager(
     }
 
     fun cancelDownload(trackId: String) {
-        // 1. Immediately abort active network call
-        activeCalls[trackId]?.cancel()
-        activeCalls.remove(trackId)
+        // 1. Immediately abort active network calls (both main and chunk calls)
+        activeCalls.keys.filter { it == trackId || it.startsWith("${trackId}_") }.forEach { key ->
+            activeCalls.remove(key)?.cancel()
+        }
 
         // 2. Immediately cancel coroutine job
         activeJobs[trackId]?.cancel()

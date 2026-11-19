@@ -130,7 +130,9 @@ class MainActivity : ComponentActivity() {
             var showOnboarding by remember {
                 mutableStateOf(!OnboardingPreferences.hasCompletedOnboarding(context))
             }
-            var themeMode by remember { mutableStateOf(AppThemeMode.FROSTED_GLASSMORPHISM) }
+            var themeMode by remember {
+                mutableStateOf(com.hikemusic.app.util.ThemePreferences.getTheme(context))
+            }
             var currentScreen by remember { mutableStateOf<Screen>(Screen.Home) }
             var isPlayerExpanded by remember { mutableStateOf(false) }
             var showSpatialConfigSheet by remember { mutableStateOf(false) }
@@ -307,7 +309,10 @@ class MainActivity : ComponentActivity() {
                                         val storageMb = "%.1f MB".format(storageBytes.toFloat() / (1024 * 1024))
                                         SettingsScreen(
                                             currentTheme = themeMode,
-                                            onThemeChanged = { themeMode = it },
+                                            onThemeChanged = { mode ->
+                                                themeMode = mode
+                                                com.hikemusic.app.util.ThemePreferences.setTheme(context, mode)
+                                            },
                                             spatialSettings = spatialSettings,
                                             onUpdateSpatialSettings = { playerManager.updateSpatialSettings(it) },
                                             userSession = userSession,
@@ -496,25 +501,19 @@ fun FloatingIslandBottomNavigation(
                 .shadow(
                     elevation = 18.dp,
                     shape = com.hikemusic.app.ui.theme.DockShape,
-                    spotColor = Color(0x550067D9),
-                    ambientColor = Color(0x66000000)
+                    spotColor = if (com.hikemusic.app.ui.theme.HikeTheme.colors.isLight) Color(0x330067D9) else Color(0x550067D9),
+                    ambientColor = if (com.hikemusic.app.ui.theme.HikeTheme.colors.isLight) Color(0x18000000) else Color(0x66000000)
                 )
                 .clip(com.hikemusic.app.ui.theme.DockShape)
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xEE2A2A32),
-                            Color(0xDD1C1C20)
-                        )
+                        colors = com.hikemusic.app.ui.theme.HikeTheme.colors.dockGradient
                     )
                 )
                 .border(
                     width = 1.dp,
                     brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.36f), // Glassy rim reflection
-                            Color.White.copy(alpha = 0.08f)
-                        )
+                        colors = com.hikemusic.app.ui.theme.HikeTheme.colors.dockBorder
                     ),
                     shape = com.hikemusic.app.ui.theme.DockShape
                 )
@@ -538,7 +537,7 @@ fun FloatingIslandBottomNavigation(
 
                     // Apple Spring Physics on Pill Padding & Icon Scale
                     val animatedPadding by animateDpAsState(
-                        targetValue = if (isSelected) 14.dp else 9.dp,
+                        targetValue = if (isSelected) 14.dp else 10.dp,
                         animationSpec = spring(
                             dampingRatio = Spring.DampingRatioMediumBouncy,
                             stiffness = Spring.StiffnessLow
@@ -547,7 +546,7 @@ fun FloatingIslandBottomNavigation(
                     )
 
                     val iconScale by animateFloatAsState(
-                        targetValue = if (isSelected) 1.15f else 1.0f,
+                        targetValue = if (isSelected) 1.12f else 1.0f,
                         animationSpec = spring(
                             dampingRatio = Spring.DampingRatioMediumBouncy,
                             stiffness = Spring.StiffnessLow
@@ -558,13 +557,14 @@ fun FloatingIslandBottomNavigation(
                     // Glassy UI Dock Button with Blue Tinted Glass on Selection
                     Box(
                         modifier = Modifier
+                            .height(46.dp)
                             .clip(RoundedCornerShape(24.dp))
                             .background(
                                 if (isSelected) {
                                     Brush.horizontalGradient(
                                         listOf(
-                                            Color(0x4D0067D9),
-                                            Color(0x330067D9)
+                                            if (com.hikemusic.app.ui.theme.HikeTheme.colors.isLight) Color(0x280067D9) else Color(0x4D0067D9),
+                                            if (com.hikemusic.app.ui.theme.HikeTheme.colors.isLight) Color(0x180067D9) else Color(0x330067D9)
                                         )
                                     )
                                 } else {
@@ -575,13 +575,15 @@ fun FloatingIslandBottomNavigation(
                             )
                             .border(
                                 width = 1.dp,
-                                color = if (isSelected) Color(0x800067D9) else Color.Transparent,
+                                color = if (isSelected) {
+                                    if (com.hikemusic.app.ui.theme.HikeTheme.colors.isLight) Color(0x660067D9) else Color(0x800067D9)
+                                } else Color.Transparent,
                                 shape = RoundedCornerShape(24.dp)
                             )
                             .debouncedClickable(intervalMs = 300L) {
                                 onScreenSelected(screen)
                             }
-                            .padding(horizontal = animatedPadding, vertical = 8.dp),
+                            .padding(horizontal = animatedPadding, vertical = 6.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Row(
@@ -591,18 +593,20 @@ fun FloatingIslandBottomNavigation(
                             Icon(
                                 imageVector = screen.icon,
                                 contentDescription = screen.title,
-                                tint = if (isSelected) Color.White else Color(0xFF8E8E93),
+                                tint = if (isSelected) {
+                                    if (com.hikemusic.app.ui.theme.HikeTheme.colors.isLight) com.hikemusic.app.ui.theme.GlassyProminentBlue else Color.White
+                                } else com.hikemusic.app.ui.theme.HikeTheme.colors.textTertiary,
                                 modifier = Modifier
-                                    .size(20.dp)
+                                    .size(22.dp)
                                     .scale(iconScale)
                             )
                             if (isSelected) {
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = screen.title,
-                                    fontSize = 11.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White
+                                    color = if (com.hikemusic.app.ui.theme.HikeTheme.colors.isLight) com.hikemusic.app.ui.theme.GlassyProminentBlue else Color.White
                                 )
                             }
                         }

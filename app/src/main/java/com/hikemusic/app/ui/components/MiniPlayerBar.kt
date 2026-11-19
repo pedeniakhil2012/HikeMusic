@@ -114,19 +114,13 @@ fun MiniPlayerBar(
                 .clip(RoundedCornerShape(22.dp))
                 .background(
                     androidx.compose.ui.graphics.Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xEE2A2A32),
-                            Color(0xDD1C1C22)
-                        )
+                        colors = com.hikemusic.app.ui.theme.HikeTheme.colors.miniPlayerGradient
                     )
                 )
                 .border(
                     width = 1.dp,
                     brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.35f), // Specular top rim
-                            Color.White.copy(alpha = 0.08f)
-                        )
+                        colors = com.hikemusic.app.ui.theme.HikeTheme.colors.miniPlayerBorder
                     ),
                     shape = RoundedCornerShape(22.dp)
                 )
@@ -207,7 +201,7 @@ fun MiniPlayerBar(
                     // Play / Pause prominent glass button
                     Box(
                         modifier = Modifier
-                            .size(42.dp)
+                            .size(44.dp)
                             .graphicsLayer {
                                 scaleX = playScale
                                 scaleY = playScale
@@ -235,7 +229,7 @@ fun MiniPlayerBar(
                     ) {
                         if (isBuffering) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(20.dp),
                                 color = Color.White,
                                 strokeWidth = 2.dp
                             )
@@ -252,23 +246,23 @@ fun MiniPlayerBar(
                                     imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                     contentDescription = if (playing) "Pause" else "Play",
                                     tint = Color.White,
-                                    modifier = Modifier.size(22.dp)
+                                    modifier = Modifier.size(24.dp)
                                 )
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
 
                     // Skip Next button
                     IconButton(
                         onClick = onNextClick,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(40.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.SkipNext,
                             contentDescription = "Next Track",
-                            tint = Color(0xFFB8B8BE),
+                            tint = com.hikemusic.app.ui.theme.HikeTheme.colors.textSecondary,
                             modifier = Modifier.size(24.dp)
                         )
                     }

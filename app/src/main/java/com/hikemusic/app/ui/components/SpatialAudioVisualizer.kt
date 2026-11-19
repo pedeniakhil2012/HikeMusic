@@ -41,6 +41,8 @@ fun SpatialAudioVisualizer(
     )
 
     val widthFactor = settings.soundstageWidth
+    val primaryColor = com.hikemusic.app.ui.theme.HikeTheme.colors.textPrimary
+    val secondaryColor = com.hikemusic.app.ui.theme.HikeTheme.colors.textSecondary
 
     Canvas(modifier = modifier) {
         val centerX = size.width / 2f
@@ -48,13 +50,13 @@ fun SpatialAudioVisualizer(
 
         // Center Listener Head
         drawCircle(
-            color = if (settings.isEnabled) FrostWhite else Color(0x44FFFFFF),
+            color = if (settings.isEnabled) primaryColor else Color(0x44FFFFFF),
             radius = 12.dp.toPx(),
             center = Offset(centerX, centerY),
             style = Stroke(width = 2.5.dp.toPx())
         )
         drawCircle(
-            color = if (settings.isEnabled) FrostWhite.copy(alpha = 0.25f) else Color(0x18FFFFFF),
+            color = if (settings.isEnabled) primaryColor.copy(alpha = 0.25f) else Color(0x18FFFFFF),
             radius = 6.dp.toPx(),
             center = Offset(centerX, centerY)
         )
@@ -69,7 +71,7 @@ fun SpatialAudioVisualizer(
                 val alpha = (1f - progress) * 0.5f
 
                 drawCircle(
-                    color = FrostWhite.copy(alpha = alpha),
+                    color = primaryColor.copy(alpha = alpha),
                     radius = currentRadius,
                     center = Offset(centerX, centerY),
                     style = Stroke(
@@ -89,7 +91,7 @@ fun SpatialAudioVisualizer(
                 val y = centerY - (orbitRadius * cos(rad) * 0.65f).toFloat()
 
                 drawCircle(
-                    color = FrostSilver.copy(alpha = 0.85f),
+                    color = secondaryColor.copy(alpha = 0.85f),
                     radius = 3.5.dp.toPx(),
                     center = Offset(x, y)
                 )

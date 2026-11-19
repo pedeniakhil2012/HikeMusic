@@ -160,7 +160,7 @@ fun UserProfileBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xF21C1C22),
+        containerColor = com.hikemusic.app.ui.theme.HikeTheme.colors.canvasElevated,
         scrimColor = Color(0x80000000),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
