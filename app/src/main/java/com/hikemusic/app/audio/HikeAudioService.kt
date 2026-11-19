@@ -103,11 +103,16 @@ class HikeAudioService : MediaSessionService() {
                 refresher = { failedUri ->
                     try {
                         val currentTrack = AudioPlayerManager.getInstance(this).currentTrack.value
+                        val currentQuality = AudioPlayerManager.getInstance(this).currentQuality.value
                         if (currentTrack != null) {
                             com.hikemusic.app.data.repository.AudioStreamRepository.getInstance().evictCache(currentTrack.id)
                             val refreshed = kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
                                 com.hikemusic.app.data.repository.AudioStreamRepository.getInstance()
-                                    .getPlayableAudioUrl(currentTrack.id, excludeUrl = failedUri.toString())
+                                    .getPlayableAudioUrl(
+                                        videoId = currentTrack.id,
+                                        qualityTier = currentQuality,
+                                        excludeUrl = failedUri.toString()
+                                    )
                             }
                             if (!refreshed.isNullOrBlank() && refreshed != failedUri.toString()) {
                                 ChunkedRangeDataSource.Replacement(

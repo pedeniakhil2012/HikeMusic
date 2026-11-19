@@ -4,6 +4,7 @@ import android.util.Log
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.hikemusic.app.data.potoken.BotGuardTokenGenerator
+import com.hikemusic.app.model.AudioQualityTier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -119,28 +120,32 @@ class AudioStreamRepository @Inject constructor() {
         )
     )
 
+    private fun cacheKey(videoId: String, qualityTier: AudioQualityTier): String = "$videoId:${qualityTier.name}"
+
     /**
-     * Resolves a direct, playable audio stream URL by videoId.
+     * Resolves a direct, playable audio stream URL by videoId and quality tier.
      * Checks in-memory cache first, then queries direct InnerTube clients in failover order.
      */
     suspend fun getPlayableAudioUrl(
         videoId: String,
-        preferAac: Boolean = true,
+        qualityTier: AudioQualityTier = AudioQualityTier.MAX_QUALITY,
+        preferAac: Boolean = (qualityTier == AudioQualityTier.HIGH_QUALITY),
         excludeUrl: String? = null
     ): String? = withContext(Dispatchers.IO) {
         if (videoId.isBlank()) return@withContext null
 
         val now = System.currentTimeMillis()
+        val cKey = cacheKey(videoId, qualityTier)
 
         // 1. Check in-memory cache
-        val cached = streamCache[videoId]
+        val cached = streamCache[cKey]
         if (cached != null) {
             val remainingMs = cached.expiresAtMs - now
             if (remainingMs > 60_000L && cached.url != excludeUrl) {
-                Log.d(TAG, "Serving audio stream from cache for $videoId (expires in ${remainingMs / 1000}s)")
+                Log.d(TAG, "Serving audio stream from cache for $videoId [${qualityTier.name}] (expires in ${remainingMs / 1000}s)")
                 return@withContext cached.url
             } else {
-                streamCache.remove(videoId)
+                streamCache.remove(cKey)
             }
         }
 
@@ -159,14 +164,15 @@ class AudioStreamRepository @Inject constructor() {
                     client = client,
                     visitorData = visitorData,
                     poToken = poToken,
+                    qualityTier = qualityTier,
                     preferAac = preferAac,
                     excludeUrl = excludeUrl
                 )
                 if (!resolved.isNullOrBlank() && resolved != excludeUrl) {
-                    Log.i(TAG, "Direct InnerTube stream resolved via ${client.name} (gl=${client.gl}) for $videoId")
+                    Log.i(TAG, "Direct InnerTube stream resolved via ${client.name} (gl=${client.gl}, tier=${qualityTier.name}) for $videoId")
                     // Google Video links expire after ~6 hours; cache for 5.5 hours
                     val expiresAt = now + (5.5 * 3600 * 1000).toLong()
-                    streamCache[videoId] = CachedStream(
+                    streamCache[cKey] = CachedStream(
                         url = resolved,
                         expiresAtMs = expiresAt,
                         isAac = preferAac
@@ -187,6 +193,7 @@ class AudioStreamRepository @Inject constructor() {
                         client = client,
                         visitorData = visitorData,
                         poToken = poToken,
+                        qualityTier = qualityTier,
                         preferAac = !preferAac,
                         excludeUrl = excludeUrl
                     )
@@ -255,6 +262,7 @@ class AudioStreamRepository @Inject constructor() {
         client: InnerTubeClient,
         visitorData: String?,
         poToken: String?,
+        qualityTier: AudioQualityTier,
         preferAac: Boolean,
         excludeUrl: String?
     ): String? {
@@ -342,26 +350,62 @@ class AudioStreamRepository @Inject constructor() {
                 val mimeType = formatObj.get("mimeType")?.asString ?: ""
                 val itag = formatObj.get("itag")?.asInt ?: 0
                 val bitrate = formatObj.get("bitrate")?.asInt ?: 0
-                val isOpus251 = (itag == 251)
-                val isAac140 = (itag == 140)
                 val isAudioOnly = mimeType.contains("audio", ignoreCase = true) && !mimeType.contains("video", ignoreCase = true)
                 val isMuxed = mimeType.contains("video", ignoreCase = true) && mimeType.contains("audio", ignoreCase = true)
 
                 if (!isAudioOnly && !isMuxed && !mimeType.contains("audio", ignoreCase = true)) return@mapNotNull null
 
-                val baseScore = when {
-                    isAac140 -> if (preferAac) 10_000_000 else 9_000_000
-                    isOpus251 -> if (!preferAac) 10_000_000 else 9_000_000
-                    isAudioOnly -> 8_000_000
-                    else -> 3_000_000
+                // Precise scoring by user-selected AudioQualityTier to directly control streaming bitrate & data usage:
+                val score: Long = when (qualityTier) {
+                    AudioQualityTier.DATA_SAVER -> {
+                        // Data Saver: Priority on low-bitrate streams (itag 249 ~50kbps OPUS, itag 139 ~48kbps AAC)
+                        when {
+                            itag == 249 -> 10_000_000L - bitrate
+                            itag == 139 -> 9_500_000L - bitrate
+                            itag == 250 -> 8_000_000L - bitrate
+                            isAudioOnly -> 6_000_000L - bitrate
+                            else -> 2_000_000L - bitrate
+                        }
+                    }
+                    AudioQualityTier.STANDARD_QUALITY -> {
+                        // Medium Quality: Priority on ~70kbps OPUS (itag 250) or low-data fallback
+                        when {
+                            itag == 250 -> 10_000_000L
+                            itag == 249 -> 9_000_000L
+                            itag == 139 -> 8_500_000L
+                            itag == 140 -> 8_000_000L
+                            isAudioOnly -> 6_000_000L - kotlin.math.abs(bitrate - 70_000)
+                            else -> 2_000_000L
+                        }
+                    }
+                    AudioQualityTier.HIGH_QUALITY -> {
+                        // Balanced Audio: Priority on standard 128kbps AAC (itag 140)
+                        when {
+                            itag == 140 -> 10_000_000L
+                            itag == 251 -> 9_000_000L
+                            itag == 250 -> 8_000_000L
+                            isAudioOnly -> 7_000_000L - kotlin.math.abs(bitrate - 128_000)
+                            else -> 3_000_000L
+                        }
+                    }
+                    AudioQualityTier.MAX_QUALITY -> {
+                        // High Quality (HQ): Pristine 160kbps OPUS (itag 251) or highest available audio stream (itag 141)
+                        when {
+                            itag == 141 -> 12_000_000L + bitrate
+                            itag == 251 -> 11_000_000L + bitrate
+                            itag == 140 -> 9_000_000L + bitrate
+                            isAudioOnly -> 8_000_000L + bitrate
+                            else -> 3_000_000L + bitrate
+                        }
+                    }
                 }
-                (baseScore + bitrate) to streamUrl
+                score to streamUrl
             }.sortedByDescending { it.first }
 
             // Probe candidates to guarantee stream playability before returning
             for ((_, candidateUrl) in scoredCandidates) {
                 if (probePlayable(candidateUrl, client.userAgent)) {
-                    Log.i(TAG, "Stream probe validated (HTTP 206) for $videoId via ${client.name}")
+                    Log.i(TAG, "Stream probe validated (HTTP 206) for $videoId [${qualityTier.name}] via ${client.name}")
                     return candidateUrl
                 }
             }
@@ -376,7 +420,9 @@ class AudioStreamRepository @Inject constructor() {
     }
 
     fun evictCache(videoId: String) {
-        streamCache.remove(videoId)
+        val prefix = "$videoId:"
+        val toRemove = streamCache.keys.filter { it == videoId || it.startsWith(prefix) }
+        toRemove.forEach { streamCache.remove(it) }
     }
 
     private fun probePlayable(url: String, userAgent: String): Boolean {

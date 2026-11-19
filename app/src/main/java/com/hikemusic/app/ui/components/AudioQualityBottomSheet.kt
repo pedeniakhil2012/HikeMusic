@@ -110,7 +110,7 @@ fun AudioQualityBottomSheet(
                             color = HikeTheme.colors.textPrimary
                         )
                         Text(
-                            text = "Select preferred audio resolution & bit depth",
+                            text = "Real stream bitrate & mobile data saver",
                             fontSize = 12.sp,
                             color = HikeTheme.colors.textSecondary
                         )
@@ -136,7 +136,7 @@ fun AudioQualityBottomSheet(
             Spacer(modifier = Modifier.height(10.dp))
 
             Text(
-                text = "If a track is unavailable in the chosen quality, the highest available quality will be streamed automatically.",
+                text = "Stream bitrates directly control internet usage. Data Saver saves up to 70% data (~22 MB/hr), while High Quality delivers pristine 160 kbps Opus (~75 MB/hr).",
                 fontSize = 12.sp,
                 color = HikeTheme.colors.textSecondary,
                 lineHeight = 16.sp
@@ -207,6 +207,32 @@ fun AudioQualityBottomSheet(
                                             color = if (isSelected) {
                                                 if (HikeTheme.colors.isLight) Color(0xFF0067D9) else Color(0xFF64B5F6)
                                             } else HikeTheme.colors.textSecondary
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    // Data usage pill
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(
+                                                if (tier == AudioQualityTier.DATA_SAVER) {
+                                                    Color(0x2534C759)
+                                                } else {
+                                                    HikeTheme.colors.canvasElevated
+                                                }
+                                            )
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = tier.dataUsage,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (tier == AudioQualityTier.DATA_SAVER) {
+                                                Color(0xFF34C759)
+                                            } else {
+                                                HikeTheme.colors.textSecondary
+                                            }
                                         )
                                     }
                                 }

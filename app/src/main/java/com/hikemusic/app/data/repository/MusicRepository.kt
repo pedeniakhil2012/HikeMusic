@@ -11,6 +11,7 @@ import com.hikemusic.app.data.local.entities.PlaylistEntity
 import com.hikemusic.app.data.local.entities.RecentlyPlayedEntity
 import com.hikemusic.app.data.local.entities.SearchHistoryEntity
 import com.hikemusic.app.data.local.entities.TrackEntity
+import com.hikemusic.app.model.AudioQualityTier
 import com.hikemusic.app.model.Playlist
 import com.hikemusic.app.model.SpatialAudioSettings
 import com.hikemusic.app.model.SpatialPreset
@@ -136,7 +137,8 @@ class MusicRepository(
     suspend fun resolveStreamUrl(
         track: Track,
         forceRefresh: Boolean = false,
-        preferAac: Boolean = true,
+        qualityTier: AudioQualityTier = AudioQualityTier.MAX_QUALITY,
+        preferAac: Boolean = (qualityTier == AudioQualityTier.HIGH_QUALITY),
         excludeUrl: String? = null
     ): Track = withContext(Dispatchers.IO) {
         // 0. Quick local file shortcut
@@ -145,7 +147,7 @@ class MusicRepository(
             if (localFile.exists()) return@withContext track
         }
 
-        // 1. Determine if we should force a refresh. For long tracks (>4 min) or when the existing URL is a GoogleVideo token that may expire soon, we refresh.
+        // 1. Determine if we should force a refresh. For long tracks (>4 min) or when the existing URL is a GoogleVideo token that may expire soon, we refresh.
         val shouldForceRefresh = forceRefresh || (track.durationMs > 4 * 60 * 1000L)
 
         // 2. Use existing non‑GoogleVideo URLs directly (they don't expire)
@@ -166,16 +168,59 @@ class MusicRepository(
             val targetExclude = if (attempt == 0) excludeUrl else lastUrl
             val playableUrl = AudioStreamRepository.getInstance().getPlayableAudioUrl(
                 videoId = track.id,
+                qualityTier = qualityTier,
                 preferAac = preferAac,
                 excludeUrl = targetExclude
             )
             if (!playableUrl.isNullOrBlank()) {
-                val isOpus = playableUrl.contains("opus", true) || playableUrl.contains("audio%2Fwebm", true) || playableUrl.contains("itag=251")
-                val isAac = playableUrl.contains("audio%2Fmp4", true) || playableUrl.contains("itag=140") || playableUrl.contains("itag=139") || playableUrl.contains("itag=18") || playableUrl.contains("itag=22")
+                val isItag249 = playableUrl.contains("itag=249")
+                val isItag139 = playableUrl.contains("itag=139")
+                val isItag250 = playableUrl.contains("itag=250")
+                val isItag140 = playableUrl.contains("itag=140")
+                val isItag251 = playableUrl.contains("itag=251")
+                val isItag141 = playableUrl.contains("itag=141")
+
+                val formatBadge: String
+                val bitRate: Int
+                when {
+                    isItag249 -> {
+                        formatBadge = "OPUS 50k (Eco)"
+                        bitRate = 50_000
+                    }
+                    isItag139 -> {
+                        formatBadge = "AAC 48k (Eco)"
+                        bitRate = 48_000
+                    }
+                    isItag250 -> {
+                        formatBadge = "OPUS 70k"
+                        bitRate = 70_000
+                    }
+                    isItag140 -> {
+                        formatBadge = "AAC 128k"
+                        bitRate = 128_000
+                    }
+                    isItag251 -> {
+                        formatBadge = "OPUS 160k HQ"
+                        bitRate = 160_000
+                    }
+                    isItag141 -> {
+                        formatBadge = "AAC 256k HQ"
+                        bitRate = 256_000
+                    }
+                    playableUrl.contains("opus", true) || playableUrl.contains("audio%2Fwebm", true) -> {
+                        formatBadge = "OPUS ${qualityTier.bitrateKbps}k"
+                        bitRate = qualityTier.bitrateKbps * 1000
+                    }
+                    else -> {
+                        formatBadge = "AAC ${qualityTier.bitrateKbps}k"
+                        bitRate = qualityTier.bitrateKbps * 1000
+                    }
+                }
+
                 return@withContext track.copy(
                     streamUrl = playableUrl,
-                    audioFormat = if (isOpus) "OPUS 160k" else if (isAac) "AAC 130k" else "HQ AUDIO",
-                    bitRate = if (isOpus) 160000 else 130000
+                    audioFormat = formatBadge,
+                    bitRate = bitRate
                 )
             }
             lastUrl = null // ensure next attempt tries without exclusion

@@ -10,11 +10,7 @@ object AudioQualityPreferences {
     fun getQuality(context: Context): AudioQualityTier {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val name = prefs.getString(KEY_QUALITY, AudioQualityTier.MAX_QUALITY.name)
-        return try {
-            AudioQualityTier.valueOf(name ?: AudioQualityTier.MAX_QUALITY.name)
-        } catch (e: Exception) {
-            AudioQualityTier.MAX_QUALITY
-        }
+        return AudioQualityTier.fromString(name)
     }
 
     fun getQualityTier(context: Context): AudioQualityTier = getQuality(context)

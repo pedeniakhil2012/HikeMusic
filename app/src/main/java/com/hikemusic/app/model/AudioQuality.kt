@@ -6,30 +6,52 @@ enum class AudioQualityTier(
     val title: String,
     val badge: String,
     val description: String,
+    val dataUsage: String,
     val bitrateKbps: Int
 ) : Serializable {
     MAX_QUALITY(
-        title = "Max Quality",
-        badge = "24-BIT / 192k",
-        description = "Up to 24-bit / 192 kHz • Lossless Studio FLAC",
-        bitrateKbps = 1920
+        title = "High Quality (HQ)",
+        badge = "160k OPUS HQ",
+        description = "160 kbps • Pristine Studio Opus Audio (Full Dynamics)",
+        dataUsage = "~75 MB/hr",
+        bitrateKbps = 160
     ),
-    HI_RES_AUDIO(
-        title = "Hi-Res Audio",
-        badge = "24-BIT / 96k",
-        description = "24-bit / 96 kHz • Lossless Studio FLAC",
-        bitrateKbps = 960
-    ),
-    CD_LOSSLESS(
-        title = "CD Lossless",
-        badge = "16-BIT / 44.1k",
-        description = "16-bit / 44.1 kHz • Lossless CD FLAC",
-        bitrateKbps = 1411
+    HIGH_QUALITY(
+        title = "Balanced Audio",
+        badge = "128k AAC",
+        description = "128 kbps • High Compatibility AAC Audio",
+        dataUsage = "~55 MB/hr",
+        bitrateKbps = 128
     ),
     STANDARD_QUALITY(
-        title = "Standard Quality",
-        badge = "320 kbps",
-        description = "320 kbps • MP3 (Data Saver)",
-        bitrateKbps = 320
-    )
+        title = "Medium Quality",
+        badge = "70k OPUS",
+        description = "70 kbps • Balanced Opus Audio Stream",
+        dataUsage = "~32 MB/hr",
+        bitrateKbps = 70
+    ),
+    DATA_SAVER(
+        title = "Data Saver (Eco)",
+        badge = "48k ECO",
+        description = "48–50 kbps • Minimum Data Usage (Saves ~70% Data)",
+        dataUsage = "~22 MB/hr",
+        bitrateKbps = 48
+    );
+
+    companion object {
+        fun fromString(name: String?): AudioQualityTier {
+            if (name.isNullOrBlank()) return MAX_QUALITY
+            return when (name.uppercase()) {
+                "MAX_QUALITY", "HI_RES_AUDIO" -> MAX_QUALITY
+                "HIGH_QUALITY", "CD_LOSSLESS" -> HIGH_QUALITY
+                "STANDARD_QUALITY" -> STANDARD_QUALITY
+                "DATA_SAVER" -> DATA_SAVER
+                else -> try {
+                    valueOf(name)
+                } catch (e: Exception) {
+                    MAX_QUALITY
+                }
+            }
+        }
+    }
 }

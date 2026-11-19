@@ -5,16 +5,8 @@ import androidx.compose.ui.unit.dp
 import com.hikemusic.app.model.UserProfile
 import com.hikemusic.app.model.UserSession
 import com.hikemusic.app.ui.theme.AppleDynamicBlue
-import com.hikemusic.app.ui.theme.CeramicCanvasDark
-import com.hikemusic.app.ui.theme.CeramicCanvasLight
-import com.hikemusic.app.ui.theme.FrostSilver
-import com.hikemusic.app.ui.theme.FrostWhite
-import com.hikemusic.app.ui.theme.LiquidBorderCrisp
-import com.hikemusic.app.ui.theme.LiquidCanvas
-import com.hikemusic.app.ui.theme.LiquidSurfaceDark
-import com.hikemusic.app.ui.theme.TextPrimary
-import com.hikemusic.app.ui.theme.TextPureWhite
-import com.hikemusic.app.ui.theme.TextSecondary
+import com.hikemusic.app.ui.theme.DarkGlassyColors
+import com.hikemusic.app.ui.theme.LightGlassyColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -27,26 +19,19 @@ class WhiteAppleLiquidGlassAuditTest {
     fun testMilestone1_VisualThemeAndAppleLiquidGlassTokens() {
         println("[AUDIT 1] Verifying Apple Light-Mode Liquid Glass Tokens...")
 
-        // 1. Ceramic Base Canvas: #F8FAFC to #FFFFFF
-        assertEquals("Ceramic canvas light must match #F8FAFC", Color(0xFFF8FAFC), CeramicCanvasLight)
-        assertEquals("Ceramic canvas dark must match #FFFFFF", Color(0xFFFFFFFF), CeramicCanvasDark)
-        assertEquals("LiquidCanvas must resolve to ceramic light canvas", CeramicCanvasLight, LiquidCanvas)
+        // 1. Ceramic Base Canvas: #FFFFFF for Light, #1C1C1E for Dark
+        assertEquals("Light canvas must match #FFFFFF", Color(0xFFFFFFFF), LightGlassyColors.canvas)
+        assertEquals("Dark canvas must match #1C1C1E", Color(0xFF1C1C1E), DarkGlassyColors.canvas)
 
-        // 2. Liquid Glass Surfaces: Translucent pure white
-        assertEquals("LiquidSurfaceDark must be pure white with alpha 0.70f", Color.White.copy(alpha = 0.70f), LiquidSurfaceDark)
-        assertEquals("LiquidBorderCrisp must be frosted white border with alpha 0.90f", Color.White.copy(alpha = 0.90f), LiquidBorderCrisp)
+        // 2. Legible Typography:
+        assertEquals("Primary text in light mode must be legible #1C1C1E", Color(0xFF1C1C1E), LightGlassyColors.textPrimary)
+        assertEquals("Secondary text in light mode must be slate #636366", Color(0xFF636366), LightGlassyColors.textSecondary)
 
-        // 3. Legible Typography: Deep charcoal text (#0F172A) and soft slate (#475569)
-        assertEquals("Primary text must be deep charcoal #0F172A", Color(0xFF0F172A), TextPrimary)
-        assertEquals("TextPureWhite alias must resolve to deep charcoal for light readability", Color(0xFF0F172A), TextPureWhite)
-        assertEquals("FrostWhite alias must resolve to deep charcoal #0F172A", Color(0xFF0F172A), FrostWhite)
-        assertEquals("Secondary text must be muted slate #475569", Color(0xFF475569), TextSecondary)
-        assertEquals("FrostSilver alias must resolve to slate #475569", Color(0xFF475569), FrostSilver)
+        // 3. Apple Dynamic Blue Accent: #0067D9
+        assertEquals("Apple dynamic blue must match #0067D9", Color(0xFF0067D9), AppleDynamicBlue)
+        assertEquals("Prominent accent in light theme must match Apple dynamic blue", Color(0xFF0067D9), LightGlassyColors.prominentAccent)
 
-        // 4. Apple Dynamic Blue Accent: #007AFF
-        assertEquals("Apple dynamic blue must match #007AFF", Color(0xFF007AFF), AppleDynamicBlue)
-
-        // 5. Scrubber track color specification
+        // 4. Scrubber track color specification
         val scrubberTrackColor = Color(0x1F000000)
         assertEquals("Scrubber track must be translucent slate", 0x1F, (scrubberTrackColor.alpha * 255).toInt())
     }

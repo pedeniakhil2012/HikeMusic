@@ -93,10 +93,45 @@ class AudioPlayerManager(private val context: Context) {
     val currentQuality: StateFlow<com.hikemusic.app.model.AudioQualityTier> = _currentQuality.asStateFlow()
 
     fun setAudioQualityTier(tier: com.hikemusic.app.model.AudioQualityTier) {
+        if (_currentQuality.value == tier) return
         _currentQuality.value = tier
-        val cur = _currentTrack.value
-        if (cur != null) {
-            _currentTrack.value = cur.copy(audioFormat = tier.badge)
+        com.hikemusic.app.util.AudioQualityPreferences.setQuality(context, tier)
+
+        val cur = _currentTrack.value ?: return
+        if (cur.isDownloaded && !cur.localFilePath.isNullOrBlank() && java.io.File(cur.localFilePath).exists()) {
+            _currentTrack.value = cur.copy(audioFormat = "${tier.badge} (Offline)")
+            return
+        }
+
+        // Live Dynamic Hot-Switch of audio stream bitrate at current playback position:
+        val ctrl = controller
+        val currentPos = ctrl?.currentPosition ?: _playbackPosition.value
+        val isPlaying = ctrl?.isPlaying == true
+
+        scope.launch {
+            try {
+                _isBuffering.value = true
+                com.hikemusic.app.data.repository.AudioStreamRepository.getInstance().evictCache(cur.id)
+                val refreshed = com.hikemusic.app.data.repository.MusicRepository.getInstance(context).resolveStreamUrl(
+                    track = cur,
+                    forceRefresh = true,
+                    qualityTier = tier
+                )
+                if (refreshed.playbackUri.isNotBlank()) {
+                    _currentTrack.value = refreshed
+                    val activeCtrl = getController() ?: return@launch
+                    val mediaItem = buildMediaItem(refreshed)
+                    activeCtrl.setMediaItem(mediaItem, currentPos)
+                    activeCtrl.prepare()
+                    activeCtrl.playWhenReady = isPlaying
+                    if (isPlaying) activeCtrl.play()
+                    Log.i(TAG, "Audio quality dynamically switched to ${tier.title} (${refreshed.audioFormat}) at ${currentPos}ms")
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to dynamically switch audio quality tier", e)
+            } finally {
+                _isBuffering.value = false
+            }
         }
     }
 
@@ -175,7 +210,10 @@ class AudioPlayerManager(private val context: Context) {
                 val playableTrack = if (track.isDownloaded && !track.localFilePath.isNullOrBlank() && java.io.File(track.localFilePath).exists()) {
                     track
                 } else {
-                    com.hikemusic.app.data.repository.MusicRepository.getInstance(context).resolveStreamUrl(track)
+                    com.hikemusic.app.data.repository.MusicRepository.getInstance(context).resolveStreamUrl(
+                        track = track,
+                        qualityTier = _currentQuality.value
+                    )
                 }
 
                 // Discard stale resolution if user tapped another track during async fetch
@@ -190,18 +228,17 @@ class AudioPlayerManager(private val context: Context) {
                     return@launch
                 }
 
-                val trackWithFormat = playableTrack.copy(audioFormat = _currentQuality.value.badge)
-                _currentTrack.value = trackWithFormat
-                val mediaItem = buildMediaItem(trackWithFormat)
+                _currentTrack.value = playableTrack
+                val mediaItem = buildMediaItem(playableTrack)
                 ctrl.setMediaItem(mediaItem)
                 ctrl.prepare()
                 ctrl.playWhenReady = true
                 ctrl.play()
-                Log.d("PlaybackSync", "Requested ID: ${track.id} | MediaItem ID: ${mediaItem.mediaId} | Playing: ${trackWithFormat.title}")
+                Log.d("PlaybackSync", "Requested ID: ${track.id} | MediaItem ID: ${mediaItem.mediaId} | Format: ${playableTrack.audioFormat} | Playing: ${playableTrack.title}")
 
                 // Push current spatial settings to ensure active pipeline
                 dispatchSpatialSettingsToService(_spatialSettings.value)
-                com.hikemusic.app.stats.UserStatsManager.getInstance(context).recordSongPlayed(trackWithFormat)
+                com.hikemusic.app.stats.UserStatsManager.getInstance(context).recordSongPlayed(playableTrack)
                 startProgressTracker()
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to start playback for ${track.id}: ${e.message}", e)
@@ -534,6 +571,7 @@ class AudioPlayerManager(private val context: Context) {
                     .resolveStreamUrl(
                         track = stalledTrack,
                         forceRefresh = true,
+                        qualityTier = _currentQuality.value,
                         preferAac = preferAac,
                         excludeUrl = previousUrl
                     )
