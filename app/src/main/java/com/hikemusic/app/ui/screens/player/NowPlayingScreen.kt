@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,6 +37,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import android.content.Intent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -155,6 +158,7 @@ fun NowPlayingScreen(
     onToggleShuffle: () -> Unit,
     onToggleRepeat: () -> Unit,
     onSelectQueueTrack: (Track) -> Unit = {},
+    onTrackSelect: ((Track, List<Track>) -> Unit)? = null,
     onOpenEqualizer: () -> Unit = {},
     onAddToPlaylist: () -> Unit = {},
     onDismiss: () -> Unit,
@@ -179,10 +183,12 @@ fun NowPlayingScreen(
     var showEqualizerSheet by remember { mutableStateOf(false) }
     var showLyricsSheet by remember { mutableStateOf(false) }
     var showQueueSheet by remember { mutableStateOf(false) }
+    var showArtistSheet by remember { mutableStateOf(false) }
 
     // Android Back Handler: If sub-sheets are open, close them; otherwise collapse NowPlayingScreen back to home/vault!
     BackHandler(enabled = true) {
         when {
+            showArtistSheet -> showArtistSheet = false
             showOptionsMenu -> showOptionsMenu = false
             showQualitySheet -> showQualitySheet = false
             showSpatialSheet -> showSpatialSheet = false
@@ -383,7 +389,11 @@ fun NowPlayingScreen(
                         fontWeight = FontWeight.Medium,
                         color = LiquidDurationText,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable { showArtistSheet = true }
+                            .padding(vertical = 2.dp)
                     )
                 }
 
@@ -963,6 +973,10 @@ fun NowPlayingScreen(
                 track = track,
                 downloadItem = downloadItem,
                 currentQuality = currentQuality,
+                onViewArtist = {
+                    showOptionsMenu = false
+                    showArtistSheet = true
+                },
                 onStartDownload = {
                     onStartDownload()
                     showOptionsMenu = false
@@ -996,6 +1010,26 @@ fun NowPlayingScreen(
                     onAddToPlaylist()
                 },
                 onDismiss = { showOptionsMenu = false }
+            )
+        }
+
+        // Artist Details & Releases Bottom Sheet
+        if (showArtistSheet) {
+            ArtistDetailBottomSheet(
+                artistName = track.artist,
+                currentTrackId = track.id,
+                onTrackSelect = { trk, q ->
+                    if (onTrackSelect != null) {
+                        onTrackSelect(trk, q)
+                    } else {
+                        onSelectQueueTrack(trk)
+                    }
+                    showArtistSheet = false
+                },
+                onStartDownload = { artistTrack ->
+                    com.hikemusic.app.HikeMusicApplication.instance.downloadManager.startDownload(artistTrack)
+                },
+                onDismiss = { showArtistSheet = false }
             )
         }
 
@@ -1457,6 +1491,7 @@ private fun NowPlayingOptionsBottomSheet(
     track: Track,
     downloadItem: DownloadItem?,
     currentQuality: AudioQualityTier,
+    onViewArtist: () -> Unit = {},
     onStartDownload: () -> Unit,
     onCancelDownload: () -> Unit = {},
     onOpenQuality: () -> Unit,
@@ -1557,8 +1592,8 @@ private fun NowPlayingOptionsBottomSheet(
                 icon = Icons.Rounded.Person,
                 title = "View Artist",
                 subtitle = "Browse releases and tracks by ${track.artist}",
-                iconTint = FrostWhite,
-                onClick = onDismiss
+                iconTint = com.hikemusic.app.ui.theme.HikeTheme.colors.textPrimary,
+                onClick = onViewArtist
             )
 
             // Action 3: Add to Playlist
@@ -1599,6 +1634,255 @@ private fun NowPlayingOptionsBottomSheet(
                 iconTint = FrostWhite,
                 onClick = onShare
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ArtistDetailBottomSheet(
+    artistName: String,
+    currentTrackId: String?,
+    onTrackSelect: (Track, List<Track>) -> Unit,
+    onStartDownload: (Track) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val repository = remember { com.hikemusic.app.data.repository.MusicRepository.getInstance(context) }
+    var artistTracks by remember { mutableStateOf<List<Track>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+
+    LaunchedEffect(artistName) {
+        isLoading = true
+        artistTracks = try {
+            repository.searchTracks(artistName)
+        } catch (_: Exception) {
+            emptyList()
+        }
+        isLoading = false
+    }
+
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = com.hikemusic.app.ui.theme.HikeTheme.colors.canvasElevated,
+        scrimColor = Color(0xB3000000),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 32.dp)
+        ) {
+            // Artist Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(Color(0xFF0067D9), Color(0xFF5856D6))
+                                )
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = artistName.firstOrNull()?.uppercase() ?: "A",
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(14.dp))
+
+                    Column {
+                        Text(
+                            text = artistName,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = com.hikemusic.app.ui.theme.HikeTheme.colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = if (isLoading) "Loading artist songs..." else "${artistTracks.size} songs found",
+                            fontSize = 12.sp,
+                            color = com.hikemusic.app.ui.theme.HikeTheme.colors.textSecondary
+                        )
+                    }
+                }
+
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(com.hikemusic.app.ui.theme.HikeTheme.colors.cardBackground)
+                        .border(1.dp, com.hikemusic.app.ui.theme.HikeTheme.colors.cardBorder, CircleShape)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Close",
+                        tint = com.hikemusic.app.ui.theme.HikeTheme.colors.textPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Action: Play All Button
+            if (artistTracks.isNotEmpty()) {
+                Button(
+                    onClick = {
+                        onTrackSelect(artistTracks.first(), artistTracks)
+                        onDismiss()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF0067D9),
+                        contentColor = Color.White
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Play All Songs (${artistTracks.size})", fontWeight = FontWeight.Bold)
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+
+            // Artist Songs List
+            if (isLoading) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 40.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(
+                        color = Color(0xFF0067D9),
+                        strokeWidth = 2.5.dp,
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
+            } else if (artistTracks.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 40.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No songs found for $artistName",
+                        color = com.hikemusic.app.ui.theme.HikeTheme.colors.textSecondary,
+                        fontSize = 14.sp
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    itemsIndexed(artistTracks) { index, trk ->
+                        val isCurrent = currentTrackId == trk.id
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(
+                                    if (isCurrent) {
+                                        if (com.hikemusic.app.ui.theme.HikeTheme.colors.isLight) Color(0x180067D9) else Color(0x330067D9)
+                                    } else {
+                                        com.hikemusic.app.ui.theme.HikeTheme.colors.cardBackground
+                                    }
+                                )
+                                .border(
+                                    1.dp,
+                                    if (isCurrent) Color(0xFF0067D9) else com.hikemusic.app.ui.theme.HikeTheme.colors.cardBorder,
+                                    RoundedCornerShape(16.dp)
+                                )
+                                .clickable {
+                                    onTrackSelect(trk, artistTracks)
+                                    onDismiss()
+                                }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${index + 1}",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isCurrent) Color(0xFF0067D9) else com.hikemusic.app.ui.theme.HikeTheme.colors.textSecondary,
+                                modifier = Modifier.width(24.dp)
+                            )
+
+                            AsyncImage(
+                                model = trk.artworkUrl,
+                                contentDescription = trk.title,
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(RoundedCornerShape(10.dp)),
+                                contentScale = ContentScale.Crop
+                            )
+
+                            Spacer(modifier = Modifier.width(12.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = trk.title,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isCurrent) Color(0xFF0067D9) else com.hikemusic.app.ui.theme.HikeTheme.colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = trk.album.ifBlank { trk.artist },
+                                    fontSize = 11.sp,
+                                    color = com.hikemusic.app.ui.theme.HikeTheme.colors.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            IconButton(
+                                onClick = { onStartDownload(trk) },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Download,
+                                    contentDescription = "Download",
+                                    tint = com.hikemusic.app.ui.theme.HikeTheme.colors.textSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

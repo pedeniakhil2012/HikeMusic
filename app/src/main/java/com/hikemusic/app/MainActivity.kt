@@ -408,6 +408,7 @@ class MainActivity : ComponentActivity() {
                                 onToggleShuffle = { playerManager.toggleShuffle() },
                                 onToggleRepeat = { playerManager.toggleRepeat() },
                                 onSelectQueueTrack = { nextTrk -> handleTrackSelection(nextTrk, queue) },
+                                onTrackSelect = { selectedTrack, artistQueue -> handleTrackSelection(selectedTrack, artistQueue) },
                                 onOpenEqualizer = { showEqualizerSheet = true },
                                 onAddToPlaylist = { trackToAddToPlaylist = trk },
                                 onDismiss = { isPlayerExpanded = false }

@@ -199,12 +199,12 @@ fun UserProfileBottomSheet(
                             text = "Your Profile",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFFF5F5F7)
+                            color = com.hikemusic.app.ui.theme.HikeTheme.colors.textPrimary
                         )
                         Text(
                             text = "Personalize your name and profile photo",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFFB8B8BE)
+                            color = com.hikemusic.app.ui.theme.HikeTheme.colors.textSecondary
                         )
                     }
                 }
@@ -214,13 +214,13 @@ fun UserProfileBottomSheet(
                     modifier = Modifier
                         .size(34.dp)
                         .clip(CircleShape)
-                        .background(Color(0x26FFFFFF))
-                        .border(1.dp, Color(0x26FFFFFF), CircleShape)
+                        .background(com.hikemusic.app.ui.theme.HikeTheme.colors.cardBackground)
+                        .border(1.dp, com.hikemusic.app.ui.theme.HikeTheme.colors.cardBorder, CircleShape)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Close",
-                        tint = Color(0xFFF5F5F7),
+                        tint = com.hikemusic.app.ui.theme.HikeTheme.colors.textPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -233,16 +233,10 @@ fun UserProfileBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(22.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color(0xFF2C2C34), Color(0xFF1E1E24))
-                        )
-                    )
+                    .background(com.hikemusic.app.ui.theme.HikeTheme.colors.cardBackground)
                     .border(
                         1.dp,
-                        Brush.verticalGradient(
-                            listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.08f))
-                        ),
+                        com.hikemusic.app.ui.theme.HikeTheme.colors.cardBorder,
                         RoundedCornerShape(22.dp)
                     )
                     .padding(vertical = 20.dp, horizontal = 16.dp),
@@ -398,7 +392,7 @@ fun UserProfileBottomSheet(
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp,
-                        color = Color(0xFFB8B8BE),
+                        color = com.hikemusic.app.ui.theme.HikeTheme.colors.textSecondary,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
 
@@ -418,7 +412,7 @@ fun UserProfileBottomSheet(
                                         .clip(CircleShape)
                                         .border(
                                             width = if (isSelected) 2.5.dp else 1.dp,
-                                            color = if (isSelected) Color(0xFF0067D9) else Color(0x33FFFFFF),
+                                            color = if (isSelected) Color(0xFF0067D9) else com.hikemusic.app.ui.theme.HikeTheme.colors.cardBorder,
                                             shape = CircleShape
                                         )
                                 ) {
@@ -434,7 +428,7 @@ fun UserProfileBottomSheet(
                                     text = preset.name,
                                     fontSize = 10.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) Color(0xFF0067D9) else Color(0xFFB8B8BE)
+                                    color = if (isSelected) Color(0xFF0067D9) else com.hikemusic.app.ui.theme.HikeTheme.colors.textSecondary
                                 )
                             }
                         }
@@ -450,14 +444,14 @@ fun UserProfileBottomSheet(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp,
-                color = Color(0xFFB8B8BE),
+                color = com.hikemusic.app.ui.theme.HikeTheme.colors.textSecondary,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
             )
 
             OutlinedTextField(
                 value = nameInput,
                 onValueChange = { nameInput = it },
-                placeholder = { Text("Enter your name", color = Color(0xFF71717A), fontSize = 14.sp) },
+                placeholder = { Text("Enter your name", color = com.hikemusic.app.ui.theme.HikeTheme.colors.textTertiary, fontSize = 14.sp) },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Rounded.Person,
@@ -472,7 +466,7 @@ fun UserProfileBottomSheet(
                             Icon(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = "Clear",
-                                tint = Color(0xFFB8B8BE),
+                                tint = com.hikemusic.app.ui.theme.HikeTheme.colors.textSecondary,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -482,11 +476,11 @@ fun UserProfileBottomSheet(
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = AppleDynamicBlue,
-                    unfocusedBorderColor = Color(0x26FFFFFF),
-                    focusedContainerColor = Color(0x2AFFFFFF),
-                    unfocusedContainerColor = Color(0x18FFFFFF),
-                    focusedTextColor = Color(0xFFF5F5F7),
-                    unfocusedTextColor = Color(0xFFF5F5F7)
+                    unfocusedBorderColor = com.hikemusic.app.ui.theme.HikeTheme.colors.cardBorder,
+                    focusedContainerColor = com.hikemusic.app.ui.theme.HikeTheme.colors.cardBackground,
+                    unfocusedContainerColor = if (com.hikemusic.app.ui.theme.HikeTheme.colors.isLight) Color(0x0C000000) else Color(0x18FFFFFF),
+                    focusedTextColor = com.hikemusic.app.ui.theme.HikeTheme.colors.textPrimary,
+                    unfocusedTextColor = com.hikemusic.app.ui.theme.HikeTheme.colors.textPrimary
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
