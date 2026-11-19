@@ -23,6 +23,13 @@ class UserSessionManager private constructor(private val context: Context) {
         )
     }
 
+    suspend fun updateCustomProfile(
+        name: String,
+        avatarUrl: String?
+    ) {
+        authRepository.updateCustomProfile(name, avatarUrl)
+    }
+
     suspend fun saveSession(
         displayName: String,
         avatarUrl: String?,

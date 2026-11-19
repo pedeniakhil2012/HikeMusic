@@ -69,7 +69,6 @@ import com.hikemusic.app.model.AudioQualityTier
 import com.hikemusic.app.model.DownloadState
 import com.hikemusic.app.model.Track
 import androidx.compose.ui.platform.LocalContext
-import com.hikemusic.app.ui.components.AccountProfileBottomSheet
 import com.hikemusic.app.ui.components.AddToPlaylistBottomSheet
 import com.hikemusic.app.ui.components.CreatePlaylistBottomSheet
 import com.hikemusic.app.ui.components.DownloadProgressBanner

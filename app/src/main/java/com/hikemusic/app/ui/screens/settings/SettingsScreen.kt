@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Lyrics
@@ -80,7 +81,6 @@ import com.hikemusic.app.ui.components.AudioQualityBottomSheet
 import com.hikemusic.app.ui.components.AvatarCropDialog
 import com.hikemusic.app.ui.components.EnhancedAboutSection
 import com.hikemusic.app.ui.components.EqualizerSheet
-import com.hikemusic.app.ui.components.HikeAccountAuthDialog
 import com.hikemusic.app.ui.components.UserProfileBottomSheet
 import com.hikemusic.app.ui.theme.AppleDynamicBlue
 import com.hikemusic.app.ui.theme.AppleLiquidGlassBorder
@@ -116,8 +116,6 @@ fun SettingsScreen(
     var showAccountSheet by remember { mutableStateOf(false) }
     var showEqualizerSheet by remember { mutableStateOf(false) }
     var showClearConfirmDialog by remember { mutableStateOf(false) }
-    var showAuthDialog by remember { mutableStateOf(false) }
-    var authDialogTab by remember { mutableIntStateOf(0) }
     var showCropDialog by remember { mutableStateOf(false) }
     var cropTargetUri by remember { mutableStateOf<Uri?>(null) }
 
@@ -345,83 +343,51 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (!userSession.isLoggedIn) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(AppleDynamicBlue)
-                                .clickable {
-                                    authDialogTab = 0
-                                    showAuthDialog = true
-                                }
-                                .padding(vertical = 11.dp),
-                            contentAlignment = Alignment.Center
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(AppleDynamicBlue)
+                            .clickable { showAccountSheet = true }
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
                             Text(
-                                text = "Sign In",
+                                text = "Edit Profile & Photo",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
                         }
+                    }
 
+                    if (userSession.isLoggedIn) {
                         Box(
                             modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFFF1F5F9))
-                                .border(1.dp, AppleLiquidGlassBorder, RoundedCornerShape(12.dp))
-                                .clickable {
-                                    authDialogTab = 1
-                                    showAuthDialog = true
-                                }
-                                .padding(vertical = 11.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Create Account",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = TextPureWhite
-                            )
-                        }
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(AppleDynamicBlue.copy(alpha = 0.12f))
-                                .border(1.dp, AppleDynamicBlue.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                                .clickable { showAccountSheet = true }
-                                .padding(vertical = 11.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Profile & Cloud Sync",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = AppleDynamicBlue
-                            )
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(Color(0x15EF4444))
                                 .border(1.dp, Color(0x35EF4444), RoundedCornerShape(12.dp))
                                 .clickable {
                                     scope.launch {
                                         authRepository.logout()
-                                        Toast.makeText(context, "Signed out of Hike Cloud", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Profile reset to default", Toast.LENGTH_SHORT).show()
                                     }
                                 }
-                                .padding(vertical = 11.dp),
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Sign Out",
+                                text = "Reset",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFFEF4444)
@@ -627,20 +593,6 @@ fun SettingsScreen(
             authRepository = authRepository,
             onReplayOnboarding = onReplayOnboarding,
             onDismiss = { showAccountSheet = false }
-        )
-    }
-
-    if (showAuthDialog) {
-        HikeAccountAuthDialog(
-            initialTab = authDialogTab,
-            onDismiss = { showAuthDialog = false },
-            onSuccess = { newUser ->
-                showAuthDialog = false
-                scope.launch {
-                    authRepository.loginHikeAccount(newUser)
-                    Toast.makeText(context, "Welcome, ${newUser.fullName}!", Toast.LENGTH_LONG).show()
-                }
-            }
         )
     }
 
