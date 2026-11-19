@@ -70,6 +70,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -87,6 +88,8 @@ import com.hikemusic.app.model.UserSession
 import com.hikemusic.app.ui.components.AlbumDetailView
 import com.hikemusic.app.ui.components.CreatePlaylistBottomSheet
 import com.hikemusic.app.ui.components.GlassSearchBar
+import com.hikemusic.app.recommendation.MusicTasteRecommender
+import com.hikemusic.app.stats.UserStatsManager
 import com.hikemusic.app.ui.components.TrackListItem
 import com.hikemusic.app.ui.components.UserAvatarHeader
 import com.hikemusic.app.ui.theme.AppleDynamicBlue
@@ -136,6 +139,7 @@ fun HomeScreen(
 ) {
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+    val context = LocalContext.current
 
     val isNetworkOnline by networkMonitor.isOnline.collectAsState(initial = networkMonitor.isCurrentlyOnline())
     val isManualOffline by networkMonitor.isManualOffline.collectAsState()
@@ -164,6 +168,25 @@ fun HomeScreen(
     val recentSearches by repository.getRecentSearchesFlow().collectAsState(initial = emptyList())
     val downloadedTracks by repository.getDownloadedTracksFlow().collectAsState(initial = emptyList())
     val recentlyPlayedTracks by repository.getRecentlyPlayedTracksFlow().collectAsState(initial = emptyList())
+    val favoriteTracks by repository.getFavoriteTracksFlow().collectAsState(initial = emptyList())
+
+    val statsManager = remember { UserStatsManager.getInstance(context) }
+    val userStats by statsManager.stats.collectAsState()
+
+    var selectedTasteFilter by remember {
+        mutableStateOf(MusicTasteRecommender.getPreferredLanguage(context))
+    }
+
+    val tasteProfile = remember(favoriteTracks, recentlyPlayedTracks, userStats.topArtist) {
+        MusicTasteRecommender.analyzeTaste(
+            favoriteTracks = favoriteTracks,
+            recentTracks = recentlyPlayedTracks,
+            statsTopArtist = userStats.topArtist
+        )
+    }
+
+    var recommendedTracks by remember { mutableStateOf<List<Track>>(emptyList()) }
+    var isRecommendationsLoading by remember { mutableStateOf(false) }
 
     var trendingTracks by remember { mutableStateOf<List<Track>>(emptyList()) }
     var curatedPlaylists by remember { mutableStateOf<List<Playlist>>(emptyList()) }
@@ -174,6 +197,18 @@ fun HomeScreen(
             trendingTracks = repository.getTrendingTracks()
             curatedPlaylists = repository.getCuratedPlaylists()
             spatialTracks = repository.getSpatialExperienceTracks()
+        }
+    }
+
+    LaunchedEffect(selectedTasteFilter, tasteProfile.dominantLanguage, tasteProfile.topArtists.firstOrNull(), isEffectivelyOffline) {
+        if (!isEffectivelyOffline) {
+            isRecommendationsLoading = true
+            recommendedTracks = MusicTasteRecommender.fetchRecommendations(
+                tasteProfile = tasteProfile,
+                selectedLanguage = if (selectedTasteFilter == "For You") null else selectedTasteFilter,
+                repository = repository
+            )
+            isRecommendationsLoading = false
         }
     }
 
@@ -378,17 +413,17 @@ fun HomeScreen(
             }
         }
 
-        // Section 2: Mood & Activity Chips Carousel (LastWave Native FeedChips)
-        val moodChips = listOf(
-            "Relax", "Workout", "Energize", "Focus", "Party", "Spatial Audio", "New Albums", "+ Create"
+        // Section 2: Taste & Language Discovery Chips (LastWave Liquid Glass FeedChips)
+        val tasteChips = listOf(
+            "For You", "Hindi", "Telugu", "English", "Punjabi", "Tamil", "Lo-Fi", "Spatial Audio", "+ Create"
         )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 18.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(vertical = 6.dp)
         ) {
-            items(moodChips) { chip ->
-                val isSelected = selectedMoodChip == chip
+            items(tasteChips) { chip ->
+                val isSelected = selectedTasteFilter == chip
                 val isCreate = chip == "+ Create"
 
                 val chipBackground = when {
@@ -418,11 +453,8 @@ fun HomeScreen(
                             if (isCreate) {
                                 showCreateAlbumSheet = true
                             } else {
-                                selectedMoodChip = if (isSelected) null else chip
-                                if (!isSelected) {
-                                    searchQuery = chip
-                                    executeSearch(chip)
-                                }
+                                selectedTasteFilter = chip
+                                MusicTasteRecommender.setPreferredLanguage(context, chip)
                             }
                         }
                         .padding(horizontal = 14.dp, vertical = 7.dp)
@@ -959,6 +991,148 @@ fun HomeScreen(
                                             tint = Color.White,
                                             modifier = Modifier.size(24.dp)
                                         )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 1.B: Taste-Based Personalized Recommendations ("Made For You / Based on Your Taste")
+                if (recommendedTracks.isNotEmpty()) {
+                    item(key = "taste_recommendations_header") {
+                        Column(modifier = Modifier.padding(top = 16.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = if (selectedTasteFilter == "For You") "Made For You" else "$selectedTasteFilter Hits",
+                                            fontSize = 20.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = HikeTheme.colors.textPrimary
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(
+                                                    if (HikeTheme.colors.isLight) Color(0x200067D9) else Color(0x350067D9)
+                                                )
+                                                .border(
+                                                    1.dp,
+                                                    if (HikeTheme.colors.isLight) Color(0x600067D9) else Color(0x700067D9),
+                                                    RoundedCornerShape(8.dp)
+                                                )
+                                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = if (selectedTasteFilter == "For You") tasteProfile.dominantLanguage.uppercase() else selectedTasteFilter.uppercase(),
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = if (HikeTheme.colors.isLight) Color(0xFF0067D9) else Color(0xFF64B5F6)
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = if (selectedTasteFilter == "For You") {
+                                            "Based on your favorites • ${tasteProfile.tasteSummary}"
+                                        } else {
+                                            "Top trending songs in $selectedTasteFilter"
+                                        },
+                                        fontSize = 12.sp,
+                                        color = HikeTheme.colors.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                Text(
+                                    text = "Play All",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (HikeTheme.colors.isLight) Color(0xFF0067D9) else Color(0xFF64B5F6),
+                                    modifier = Modifier.clickable {
+                                        if (recommendedTracks.isNotEmpty()) {
+                                            onTrackSelect(recommendedTracks.first(), recommendedTracks)
+                                        }
+                                    }
+                                )
+                            }
+
+                            // Horizontal Cards of Recommended Tracks (LastWave Squircle style)
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                items(recommendedTracks.take(8)) { recTrack ->
+                                    Box(
+                                        modifier = Modifier
+                                            .width(140.dp)
+                                            .clip(RoundedCornerShape(20.dp))
+                                            .background(HikeTheme.colors.cardBackground)
+                                            .border(1.dp, HikeTheme.colors.cardBorder, RoundedCornerShape(20.dp))
+                                            .clickable { onTrackSelect(recTrack, recommendedTracks) }
+                                            .padding(8.dp)
+                                    ) {
+                                        Column {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(124.dp)
+                                                    .clip(RoundedCornerShape(16.dp))
+                                                    .background(HikeTheme.colors.canvasElevated)
+                                            ) {
+                                                AsyncImage(
+                                                    model = recTrack.artworkUrl,
+                                                    contentDescription = recTrack.title,
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    contentScale = ContentScale.Crop
+                                                )
+                                                // Mini play pill overlay on bottom-right of artwork
+                                                Box(
+                                                    modifier = Modifier
+                                                        .align(Alignment.BottomEnd)
+                                                        .padding(6.dp)
+                                                        .size(30.dp)
+                                                        .clip(CircleShape)
+                                                        .background(Color(0xCC000000))
+                                                        .border(1.dp, Color(0x66FFFFFF), CircleShape),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.PlayArrow,
+                                                        contentDescription = "Play",
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                            }
+
+                                            Spacer(modifier = Modifier.height(8.dp))
+
+                                            Text(
+                                                text = recTrack.title,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = HikeTheme.colors.textPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = recTrack.artist,
+                                                fontSize = 11.sp,
+                                                color = HikeTheme.colors.textSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
                                 }
                             }
