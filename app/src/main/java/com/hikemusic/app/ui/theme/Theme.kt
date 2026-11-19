@@ -63,17 +63,17 @@ val DarkGlassyColors = HikeColorScheme(
 )
 
 val LightGlassyColors = HikeColorScheme(
-    canvas = Color(0xFFF2F2F7),
+    canvas = Color(0xFFFFFFFF),
     canvasTile = Color(0xFFFFFFFF),
-    canvasElevated = Color(0xFFE5E5EA),
+    canvasElevated = Color(0xFFF6F8FA),
     surface = Color(0xE6FFFFFF),
     surfaceElevated = Color(0xF5FFFFFF),
     surfaceHighlight = Color(0x66FFFFFF),
-    cardBackground = Color(0xE8FFFFFF),
-    cardBorder = Color(0x22000000),
-    dockGradient = listOf(Color(0xF5FFFFFF), Color(0xE6F0F0F5)),
+    cardBackground = Color(0xF2FFFFFF),
+    cardBorder = Color(0x1A000000),
+    dockGradient = listOf(Color(0xCCFFFFFF), Color(0xB8EEF2F6)),
     dockBorder = listOf(Color.White.copy(alpha = 0.95f), Color(0x18000000)),
-    miniPlayerGradient = listOf(Color(0xF8FFFFFF), Color(0xEEF2F2F7)),
+    miniPlayerGradient = listOf(Color(0xD9FFFFFF), Color(0xC8EEF2F6)),
     miniPlayerBorder = listOf(Color.White.copy(alpha = 0.95f), Color(0x20000000)),
     borderCrisp = Color(0x2E000000),
     borderSubtle = Color(0x12000000),

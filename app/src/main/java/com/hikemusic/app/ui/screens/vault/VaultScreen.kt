@@ -499,7 +499,7 @@ fun VaultScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(start = 14.dp, top = 8.dp, end = 14.dp, bottom = 150.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         itemsIndexed(playlist.tracks) { index, track ->
@@ -734,7 +734,7 @@ fun VaultScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 150.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         item(key = "liked_header") {
@@ -978,7 +978,7 @@ fun VaultScreen(
 
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        contentPadding = PaddingValues(start = 14.dp, top = 6.dp, end = 14.dp, bottom = 150.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         // In-Progress Live Downloads
@@ -1126,17 +1126,17 @@ fun VaultScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 150.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         items(savedPlaylists) { pl ->
-                            // Apple Liquid Glass Playlist Card
+                            // Glassy UI Playlist Card
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(20.dp))
-                                    .background(Color.White.copy(alpha = 0.85f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.95f), RoundedCornerShape(20.dp))
+                                    .background(HikeTheme.colors.cardBackground)
+                                    .border(1.dp, HikeTheme.colors.cardBorder, RoundedCornerShape(20.dp))
                                     .clickable { selectedPlaylistDetail = pl }
                                     .padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically

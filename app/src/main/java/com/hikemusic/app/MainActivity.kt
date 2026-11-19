@@ -90,6 +90,7 @@ import com.hikemusic.app.ui.theme.EmeraldDockBackdrop
 import com.hikemusic.app.ui.theme.FrostSilver
 import com.hikemusic.app.ui.theme.FrostWhite
 import com.hikemusic.app.ui.theme.HikeMusicTheme
+import com.hikemusic.app.ui.theme.HikeTheme
 import com.hikemusic.app.ui.theme.LiquidAccentCyan
 import com.hikemusic.app.ui.theme.LiquidAccentGlow
 import com.hikemusic.app.ui.theme.LiquidBorderCrisp
@@ -213,50 +214,11 @@ class MainActivity : ComponentActivity() {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(LiquidCanvas)
+                            .background(HikeTheme.colors.canvas)
                     ) {
-                    Scaffold(
-                        bottomBar = {
-                            Column(modifier = Modifier.navigationBarsPadding()) {
-                                // Floating Glass Download Progress Banner (active downloads)
-                                DownloadProgressBanner(
-                                    downloadStates = downloadStates,
-                                    onOpenVault = { currentScreen = Screen.Vault },
-                                    onCancelDownload = { trackId -> downloadManager.cancelDownload(trackId) }
-                                )
-
-                                // Floating Glass Mini Player docked directly above bottom nav dock
-                                MiniPlayerBar(
-                                    track = currentTrack,
-                                    isPlaying = isPlaying,
-                                    isBuffering = isBuffering,
-                                    positionMs = positionMs,
-                                    durationMs = durationMs,
-                                    spatialSettings = spatialSettings,
-                                    isFavorite = isCurrentFavorite,
-                                    onToggleFavorite = {
-                                        currentTrack?.let { trk ->
-                                            scope.launch { repository.toggleFavorite(trk) }
-                                        }
-                                    },
-                                    onPlayPauseClick = { playerManager.togglePlayPause() },
-                                    onNextClick = { playerManager.next() },
-                                    onExpandClick = { isPlayerExpanded = true }
-                                )
-
-                                // Section 2.B: Floating Island Dock (docked near bottom center, 36dp corner radius)
-                                FloatingIslandBottomNavigation(
-                                    currentScreen = currentScreen,
-                                    onScreenSelected = { currentScreen = it }
-                                )
-                            }
-                        },
-                        containerColor = LiquidCanvas
-                    ) { innerPadding ->
+                        // Main screen content layer (full-screen, glides underneath bottom bar)
                         Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(innerPadding)
+                            modifier = Modifier.fillMaxSize()
                         ) {
                             AnimatedContent(
                                 targetState = currentScreen,
@@ -365,7 +327,46 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
-                    }
+
+                        // Floating Island Overlay (Banner + MiniPlayer + Floating Island Dock)
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                        ) {
+                            // Floating Glass Download Progress Banner (active downloads)
+                            DownloadProgressBanner(
+                                downloadStates = downloadStates,
+                                onOpenVault = { currentScreen = Screen.Vault },
+                                onCancelDownload = { trackId -> downloadManager.cancelDownload(trackId) }
+                            )
+
+                            // Floating Glass Mini Player docked directly above bottom nav dock
+                            MiniPlayerBar(
+                                track = currentTrack,
+                                isPlaying = isPlaying,
+                                isBuffering = isBuffering,
+                                positionMs = positionMs,
+                                durationMs = durationMs,
+                                spatialSettings = spatialSettings,
+                                isFavorite = isCurrentFavorite,
+                                onToggleFavorite = {
+                                    currentTrack?.let { trk ->
+                                        scope.launch { repository.toggleFavorite(trk) }
+                                    }
+                                },
+                                onPlayPauseClick = { playerManager.togglePlayPause() },
+                                onNextClick = { playerManager.next() },
+                                onExpandClick = { isPlayerExpanded = true }
+                            )
+
+                            // Section 2.B: Floating Island Dock (docked near bottom center, 36dp corner radius)
+                            FloatingIslandBottomNavigation(
+                                currentScreen = currentScreen,
+                                onScreenSelected = { currentScreen = it }
+                            )
+                        }
 
                     // Full Immersive Now Playing Overlay (Section 2.A specifications)
                     AnimatedVisibility(

@@ -277,9 +277,16 @@ fun HomeScreen(
         val calendar = remember { java.util.Calendar.getInstance() }
         val hour = calendar.get(java.util.Calendar.HOUR_OF_DAY)
         val greeting = when {
-            hour < 12 -> "Good Morning"
-            hour < 17 -> "Good Afternoon"
-            else -> "Good Evening"
+            hour in 5..11 -> "Good Morning"
+            hour in 12..16 -> "Good Afternoon"
+            hour in 17..21 -> "Good Evening"
+            else -> "Late Night Chill"
+        }
+        val greetingEmoji = when {
+            hour in 5..11 -> "☀️"
+            hour in 12..16 -> "⛅"
+            hour in 17..21 -> "🌇"
+            else -> "🌙"
         }
 
         Row(
@@ -301,11 +308,9 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF0067D9))
+                    Text(
+                        text = greetingEmoji,
+                        fontSize = 14.sp
                     )
                     Text(
                         text = if (userSession.isLoggedIn && userSession.displayName.isNotBlank()) {
@@ -361,6 +366,58 @@ fun HomeScreen(
                     isGuest = !userSession.isLoggedIn,
                     onClick = onOpenAccount
                 )
+            }
+        }
+
+        // Section 1: Quick Search Tags Carousel
+        val quickSearchTags = listOf(
+            "🔥 Trending",
+            "💖 Romantic Hits",
+            "⚡ Workout Beats",
+            "🎧 Lo-Fi Chill",
+            "✨ Party Mix",
+            "🧠 Deep Focus",
+            "🌙 Late Night",
+            "🚀 Top 50 Global",
+            "🎸 Acoustic"
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(bottom = 6.dp)
+        ) {
+            items(quickSearchTags) { tag ->
+                val cleanQuery = tag.replace(Regex("^[\\p{So}\\p{Sk}\\p{Sm}\\p{Sc}\\p{P}]+\\s*"), "").trim()
+                val isSelected = hasPerformedSearch && searchQuery.equals(cleanQuery, ignoreCase = true)
+
+                Box(
+                    modifier = Modifier
+                        .clip(BadgePillShape)
+                        .background(
+                            if (isSelected) {
+                                if (HikeTheme.colors.isLight) Color(0x280067D9) else Color(0x400067D9)
+                            } else {
+                                HikeTheme.colors.cardBackground
+                            }
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = if (isSelected) Color(0xFF0067D9) else HikeTheme.colors.cardBorder,
+                            shape = BadgePillShape
+                        )
+                        .clickable {
+                            searchQuery = cleanQuery
+                            executeSearch(cleanQuery)
+                        }
+                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                ) {
+                    Text(
+                        text = tag,
+                        fontSize = 12.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isSelected) Color(0xFF0067D9) else HikeTheme.colors.textPrimary
+                    )
+                }
             }
         }
 
@@ -673,7 +730,7 @@ fun HomeScreen(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
-                        contentPadding = PaddingValues(bottom = 120.dp)
+                        contentPadding = PaddingValues(bottom = 150.dp)
                     ) {
                         itemsIndexed(searchResults) { index, track ->
                             TrackListItem(
@@ -696,7 +753,7 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
-                contentPadding = PaddingValues(bottom = 120.dp)
+                contentPadding = PaddingValues(bottom = 150.dp)
             ) {
                 if (recentSearches.isEmpty()) {
                     item {
@@ -792,7 +849,7 @@ fun HomeScreen(
             // OFFLINE DOWNLOADED VAULT VIEW
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 120.dp)
+                contentPadding = PaddingValues(bottom = 150.dp)
             ) {
                 item {
                     Row(
@@ -866,7 +923,7 @@ fun HomeScreen(
             // ONLINE FEED SCREEN (Pure LastWave-Native layout)
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 120.dp)
+                contentPadding = PaddingValues(bottom = 150.dp)
             ) {
                 // 1. Featured Spotlight Hero Card (28dp Squircle HeroCardShape)
                 val spotlightTrack = trendingTracks.firstOrNull() ?: currentTrack

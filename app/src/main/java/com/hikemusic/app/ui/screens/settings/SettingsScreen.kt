@@ -597,6 +597,8 @@ fun SettingsScreen(
 
         // 5. Enhanced About & Developer Section with Live Update Checker
         EnhancedAboutSection(onReplayOnboarding = onReplayOnboarding)
+
+        Spacer(modifier = Modifier.height(150.dp))
     }
 
     if (showQualitySheet) {
