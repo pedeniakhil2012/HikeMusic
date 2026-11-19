@@ -371,6 +371,38 @@ class MusicRepository(
         database.recentlyPlayedDao().getRecentlyPlayedTracksSync().map { it.toTrack() }
     }
 
+    // --- Liked Music / Favorites ---
+    suspend fun toggleFavorite(track: Track, userId: String? = activeUserId): Boolean = withContext(Dispatchers.IO) {
+        database.trackDao().insertTrack(TrackEntity.fromTrack(track))
+        val isFav = database.favoriteDao().isFavoriteSync(track.id)
+        if (isFav) {
+            database.favoriteDao().removeFavorite(track.id)
+            false
+        } else {
+            database.favoriteDao().addFavorite(com.hikemusic.app.data.local.entities.FavoriteEntity(trackId = track.id))
+            syncRepository?.syncFavorite(userId, track)
+            true
+        }
+    }
+
+    fun isFavoriteFlow(trackId: String): Flow<Boolean> {
+        return database.favoriteDao().isFavoriteFlow(trackId)
+    }
+
+    suspend fun isFavoriteSync(trackId: String): Boolean = withContext(Dispatchers.IO) {
+        database.favoriteDao().isFavoriteSync(trackId)
+    }
+
+    fun getFavoriteTracksFlow(): Flow<List<Track>> {
+        return database.favoriteDao().getFavoriteTracks().map { list ->
+            list.map { it.toTrack() }
+        }
+    }
+
+    suspend fun getFavoriteTracksSync(): List<Track> = withContext(Dispatchers.IO) {
+        database.favoriteDao().getFavoriteTracksSync().map { it.toTrack() }
+    }
+
     data class RestoredState(
         val track: Track?,
         val positionMs: Long,

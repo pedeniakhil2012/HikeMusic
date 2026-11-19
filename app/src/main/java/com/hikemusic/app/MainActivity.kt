@@ -47,6 +47,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -140,7 +141,13 @@ class MainActivity : ComponentActivity() {
             var showAccountSheet by remember { mutableStateOf(false) }
             var showCreateSheet by remember { mutableStateOf(false) }
             var trackToAddToPlaylist by remember { mutableStateOf<Track?>(null) }
-            var selectedAudioQuality by remember { mutableStateOf(AudioQualityTier.MAX_QUALITY) }
+            var selectedAudioQuality by remember {
+                mutableStateOf<AudioQualityTier>(com.hikemusic.app.util.AudioQualityPreferences.getQualityTier(context))
+            }
+
+            LaunchedEffect(selectedAudioQuality) {
+                playerManager.setAudioQualityTier(selectedAudioQuality)
+            }
 
             // Root Android Back Handler: Handles sheets, NowPlaying collapse, tab navigation back to Home, and graceful backgrounding
             BackHandler(enabled = true) {
@@ -170,6 +177,8 @@ class MainActivity : ComponentActivity() {
             val repeatMode by playerManager.repeatMode.collectAsState()
             val queue by playerManager.playbackQueue.collectAsState()
             val downloadStates by downloadManager.downloadStates.collectAsState()
+            val favoriteTracks by repository.getFavoriteTracksFlow().collectAsState(initial = emptyList())
+            val isCurrentFavorite = currentTrack != null && favoriteTracks.any { it.id == currentTrack!!.id }
 
             val scope = rememberCoroutineScope()
 
@@ -228,6 +237,12 @@ class MainActivity : ComponentActivity() {
                                     positionMs = positionMs,
                                     durationMs = durationMs,
                                     spatialSettings = spatialSettings,
+                                    isFavorite = isCurrentFavorite,
+                                    onToggleFavorite = {
+                                        currentTrack?.let { trk ->
+                                            scope.launch { repository.toggleFavorite(trk) }
+                                        }
+                                    },
                                     onPlayPauseClick = { playerManager.togglePlayPause() },
                                     onNextClick = { playerManager.next() },
                                     onExpandClick = { isPlayerExpanded = true }
@@ -293,6 +308,11 @@ class MainActivity : ComponentActivity() {
                                             onOpenSearch = { /* already on search */ }
                                         )
                                     }
+                                    Screen.Stats -> {
+                                        com.hikemusic.app.ui.screens.stats.StatsScreen(
+                                            statsManager = com.hikemusic.app.stats.UserStatsManager.getInstance(context)
+                                        )
+                                    }
                                     Screen.Browse, Screen.Favorites, Screen.Library, Screen.Vault -> {
                                         VaultScreen(
                                             repository = repository,
@@ -318,7 +338,11 @@ class MainActivity : ComponentActivity() {
                                             userSession = userSession,
                                             authRepository = authRepository,
                                             selectedQuality = selectedAudioQuality,
-                                            onQualitySelected = { selectedAudioQuality = it },
+                                            onQualitySelected = { tier ->
+                                                selectedAudioQuality = tier
+                                                com.hikemusic.app.util.AudioQualityPreferences.setQualityTier(context, tier)
+                                                playerManager.setAudioQualityTier(tier)
+                                            },
                                             totalStorageMb = storageMb,
                                             onClearStorage = { downloadManager.clearAllOfflineStorage() },
                                             onOpenConnectYouTube = { showAccountSheet = true },
@@ -362,12 +386,20 @@ class MainActivity : ComponentActivity() {
                                 positionMs = positionMs,
                                 durationMs = durationMs,
                                 spatialSettings = spatialSettings,
+                                isFavorite = isCurrentFavorite,
+                                onToggleFavorite = {
+                                    scope.launch { repository.toggleFavorite(trk) }
+                                },
                                 downloadItem = downloadStates[trk.id],
                                 shuffleEnabled = shuffleMode,
                                 repeatMode = repeatMode,
                                 queue = queue,
                                 currentQuality = selectedAudioQuality,
-                                onQualitySelected = { selectedAudioQuality = it },
+                                onQualitySelected = { tier ->
+                                    selectedAudioQuality = tier
+                                    com.hikemusic.app.util.AudioQualityPreferences.setQualityTier(context, tier)
+                                    playerManager.setAudioQualityTier(tier)
+                                },
                                 onPlayPauseClick = { playerManager.togglePlayPause() },
                                 onNextClick = { playerManager.next() },
                                 onPreviousClick = { playerManager.previous() },
@@ -484,15 +516,15 @@ fun FloatingIslandBottomNavigation(
     currentScreen: Screen,
     onScreenSelected: (Screen) -> Unit
 ) {
-    val items = listOf(Screen.Home, Screen.Search, Screen.Vault, Screen.Settings)
+    val items = listOf(Screen.Home, Screen.Search, Screen.Stats, Screen.Vault, Screen.Settings)
 
     // Outer transparent container
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .background(Color.Transparent)
-            .padding(horizontal = 20.dp)
-            .padding(bottom = 12.dp)
+            .padding(horizontal = 14.dp)
+            .padding(bottom = 10.dp)
     ) {
         // Floating Glass Dock (Glassy UI Shelf, 32dp corner radius)
         Box(
@@ -517,7 +549,7 @@ fun FloatingIslandBottomNavigation(
                     ),
                     shape = com.hikemusic.app.ui.theme.DockShape
                 )
-                .padding(horizontal = 8.dp, vertical = 6.dp)
+                .padding(horizontal = 6.dp, vertical = 6.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -528,6 +560,7 @@ fun FloatingIslandBottomNavigation(
                     val isSelected = when (screen) {
                         Screen.Home -> currentScreen == Screen.Home
                         Screen.Search -> currentScreen == Screen.Search
+                        Screen.Stats -> currentScreen == Screen.Stats
                         Screen.Vault, Screen.Favorites, Screen.Browse ->
                             currentScreen == Screen.Vault || currentScreen == Screen.Favorites || currentScreen == Screen.Library || currentScreen == Screen.Browse
                         Screen.Settings, Screen.Profile ->
@@ -537,7 +570,7 @@ fun FloatingIslandBottomNavigation(
 
                     // Apple Spring Physics on Pill Padding & Icon Scale
                     val animatedPadding by animateDpAsState(
-                        targetValue = if (isSelected) 14.dp else 10.dp,
+                        targetValue = if (isSelected) 10.dp else 6.dp,
                         animationSpec = spring(
                             dampingRatio = Spring.DampingRatioMediumBouncy,
                             stiffness = Spring.StiffnessLow

@@ -33,6 +33,8 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Downloading
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
@@ -88,6 +90,7 @@ import com.hikemusic.app.ui.components.AddSongsToPlaylistSheet
 import com.hikemusic.app.ui.components.CreatePlaylistBottomSheet
 import com.hikemusic.app.ui.components.TrackListItem
 import com.hikemusic.app.ui.theme.AppleDynamicBlue
+import com.hikemusic.app.ui.theme.HikeTheme
 import com.hikemusic.app.ui.theme.LiquidCanvas
 import com.hikemusic.app.util.NetworkMonitor
 import kotlinx.coroutines.launch
@@ -112,9 +115,10 @@ fun VaultScreen(
 
     val downloadedTracks by repository.getDownloadedTracksFlow().collectAsState(initial = emptyList())
     val savedPlaylists by repository.getSavedPlaylistsFlow().collectAsState(initial = emptyList())
+    val favoriteTracks by repository.getFavoriteTracksFlow().collectAsState(initial = emptyList())
 
     var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = if (isEffectivelyOffline) listOf("Downloaded Vault") else listOf("Downloaded Vault", "Library Playlists")
+    val tabs = if (isEffectivelyOffline) listOf("Liked Songs", "Downloaded Vault") else listOf("Liked Songs", "Downloaded Vault", "Library Playlists")
     var showCreateSheet by remember { mutableStateOf(false) }
     var isImportModeForSheet by remember { mutableStateOf(false) }
     var selectedPlaylistDetail by remember { mutableStateOf<Playlist?>(null) }
@@ -180,8 +184,8 @@ fun VaultScreen(
                 Brush.verticalGradient(
                     listOf(
                         LiquidCanvas,
-                        Color(0xFFEDF1F7),
-                        Color(0xFFF3F5F9)
+                        HikeTheme.colors.canvas,
+                        HikeTheme.colors.canvasElevated
                     )
                 )
             )
@@ -514,14 +518,14 @@ fun VaultScreen(
                         text = "Your Library",
                         fontSize = 28.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF111827)
+                        color = HikeTheme.colors.textPrimary
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "${savedPlaylists.size} Playlists • $totalTracksCount Tracks",
+                        text = "${savedPlaylists.size} Playlists • $totalTracksCount Tracks • ${favoriteTracks.size} Liked",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Color(0xFF6B7280)
+                        color = HikeTheme.colors.textSecondary
                     )
                 }
 
@@ -613,8 +617,8 @@ fun VaultScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 6.dp)
                     .clip(RoundedCornerShape(22.dp))
-                    .background(Color.White.copy(alpha = 0.75f))
-                    .border(1.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(22.dp))
+                    .background(HikeTheme.colors.cardBackground)
+                    .border(1.dp, HikeTheme.colors.cardBorder, RoundedCornerShape(22.dp))
                     .padding(4.dp)
             ) {
                 Row(
@@ -639,7 +643,7 @@ fun VaultScreen(
                             Text(
                                 text = title,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) Color.White else Color(0xFF6B7280),
+                                color = if (isSelected) Color.White else HikeTheme.colors.textSecondary,
                                 fontSize = 12.sp
                             )
                         }
@@ -656,6 +660,143 @@ fun VaultScreen(
             }
 
             if (selectedTab == 0) {
+                // LIKED SONGS
+                if (favoriteTracks.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFFF3B30).copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Favorite,
+                                    contentDescription = null,
+                                    tint = Color(0xFFFF3B30),
+                                    modifier = Modifier.size(36.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Text(
+                                text = "No Liked Songs Yet",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = HikeTheme.colors.textPrimary
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Heart any song from the player or search to build your personal favorites collection.",
+                                fontSize = 13.sp,
+                                color = HikeTheme.colors.textSecondary,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        item(key = "liked_header") {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        text = "${favoriteTracks.size} Liked Songs",
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = HikeTheme.colors.textPrimary
+                                    )
+                                    Text(
+                                        text = "Your favorite audio tracks",
+                                        fontSize = 12.sp,
+                                        color = HikeTheme.colors.textSecondary
+                                    )
+                                }
+
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    // Play All
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(18.dp))
+                                            .background(AppleDynamicBlue)
+                                            .clickable {
+                                                if (favoriteTracks.isNotEmpty()) {
+                                                    onTrackSelect(favoriteTracks.first(), favoriteTracks)
+                                                }
+                                            }
+                                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.PlayArrow,
+                                                contentDescription = "Play All",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "Play",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White
+                                            )
+                                        }
+                                    }
+
+                                    // Shuffle
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(HikeTheme.colors.cardBackground)
+                                            .border(1.dp, HikeTheme.colors.cardBorder, CircleShape)
+                                            .clickable {
+                                                if (favoriteTracks.isNotEmpty()) {
+                                                    val shuffled = favoriteTracks.shuffled()
+                                                    onTrackSelect(shuffled.first(), shuffled)
+                                                }
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Shuffle,
+                                            contentDescription = "Shuffle",
+                                            tint = HikeTheme.colors.textPrimary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        itemsIndexed(favoriteTracks, key = { _, track -> "fav_${track.id}" }) { index, track ->
+                            TrackListItem(
+                                track = track,
+                                index = index + 1,
+                                isCurrentTrack = currentTrack?.id == track.id,
+                                isPlaying = isPlaying,
+                                downloadItem = downloadStates[track.id],
+                                onTrackClick = { onTrackSelect(track, favoriteTracks) },
+                                onDownloadClick = { downloadManager.startDownload(track) }
+                            )
+                        }
+                    }
+                }
+            } else if (selectedTab == 1) {
                 // DOWNLOADED VAULT
                 if (downloadedTracks.isEmpty() && activeDownloads.isEmpty()) {
                     Box(

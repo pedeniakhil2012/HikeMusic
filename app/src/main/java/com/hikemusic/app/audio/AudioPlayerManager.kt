@@ -89,6 +89,17 @@ class AudioPlayerManager(private val context: Context) {
     private val _repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF)
     val repeatMode: StateFlow<Int> = _repeatMode.asStateFlow()
 
+    private val _currentQuality = MutableStateFlow(com.hikemusic.app.model.AudioQualityTier.MAX_QUALITY)
+    val currentQuality: StateFlow<com.hikemusic.app.model.AudioQualityTier> = _currentQuality.asStateFlow()
+
+    fun setAudioQualityTier(tier: com.hikemusic.app.model.AudioQualityTier) {
+        _currentQuality.value = tier
+        val cur = _currentTrack.value
+        if (cur != null) {
+            _currentTrack.value = cur.copy(audioFormat = tier.badge)
+        }
+    }
+
     private var progressTrackerJob: Job? = null
 
     init {
@@ -179,16 +190,18 @@ class AudioPlayerManager(private val context: Context) {
                     return@launch
                 }
 
-                _currentTrack.value = playableTrack
-                val mediaItem = buildMediaItem(playableTrack)
+                val trackWithFormat = playableTrack.copy(audioFormat = _currentQuality.value.badge)
+                _currentTrack.value = trackWithFormat
+                val mediaItem = buildMediaItem(trackWithFormat)
                 ctrl.setMediaItem(mediaItem)
                 ctrl.prepare()
                 ctrl.playWhenReady = true
                 ctrl.play()
-                Log.d("PlaybackSync", "Requested ID: ${track.id} | MediaItem ID: ${mediaItem.mediaId} | Playing: ${playableTrack.title}")
+                Log.d("PlaybackSync", "Requested ID: ${track.id} | MediaItem ID: ${mediaItem.mediaId} | Playing: ${trackWithFormat.title}")
 
                 // Push current spatial settings to ensure active pipeline
                 dispatchSpatialSettingsToService(_spatialSettings.value)
+                com.hikemusic.app.stats.UserStatsManager.getInstance(context).recordSongPlayed(trackWithFormat)
                 startProgressTracker()
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to start playback for ${track.id}: ${e.message}", e)
@@ -487,6 +500,7 @@ class AudioPlayerManager(private val context: Context) {
         progressTrackerJob?.cancel()
         progressTrackerJob = scope.launch {
             var consecutiveBufferingTicks = 0
+            var listeningTicks = 0
             while (isActive) {
                 controller?.let { c ->
                     val pos = c.currentPosition.coerceAtLeast(0L)
@@ -494,6 +508,14 @@ class AudioPlayerManager(private val context: Context) {
                     val dur = c.duration
                     if (dur > 0L) {
                         _duration.value = dur
+                    }
+
+                    if (c.isPlaying && c.playbackState == Player.STATE_READY) {
+                        listeningTicks++
+                        if (listeningTicks >= 5) {
+                            listeningTicks = 0
+                            com.hikemusic.app.stats.UserStatsManager.getInstance(context).addListeningDuration(1)
+                        }
                     }
 
                     if (c.playbackState == Player.STATE_BUFFERING) {

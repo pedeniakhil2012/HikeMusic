@@ -53,6 +53,8 @@ import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
@@ -139,6 +141,8 @@ fun NowPlayingScreen(
     repeatMode: Int,
     queue: List<Track> = emptyList(),
     currentQuality: AudioQualityTier = AudioQualityTier.MAX_QUALITY,
+    isFavorite: Boolean = false,
+    onToggleFavorite: () -> Unit = {},
     onQualitySelected: (AudioQualityTier) -> Unit = {},
     onPlayPauseClick: () -> Unit,
     onNextClick: () -> Unit,
@@ -298,7 +302,7 @@ fun NowPlayingScreen(
                                 .padding(horizontal = 6.dp, vertical = 1.dp)
                         ) {
                             Text(
-                                text = if (track.audioFormat.isNotBlank()) track.audioFormat else "AAC 128k",
+                                text = currentQuality.badge,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = AppleDynamicBlue
@@ -383,7 +387,32 @@ fun NowPlayingScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+
+                // Favorite / Liked Heart Pill Button
+                IconButton(
+                    onClick = onToggleFavorite,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(
+                            if (isFavorite) Color(0x28FF2D55) else LiquidPillBackground
+                        )
+                        .border(
+                            1.dp,
+                            if (isFavorite) Color(0x99FF2D55) else LiquidBorderCrisp,
+                            RoundedCornerShape(22.dp)
+                        )
+                ) {
+                    Icon(
+                        imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        contentDescription = if (isFavorite) "Liked" else "Like",
+                        tint = if (isFavorite) Color(0xFFFF2D55) else FrostWhite,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
 
                 // Download Action & Live Progress Graph Pill
                 val isDownloading = downloadItem?.state == DownloadState.DOWNLOADING || downloadItem?.state == DownloadState.QUEUED

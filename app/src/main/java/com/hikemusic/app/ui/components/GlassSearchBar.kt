@@ -53,7 +53,7 @@ fun GlassSearchBar(
 
     // Smooth transition from subtle border to glowing Apple dynamic blue on focus
     val borderColor by animateColorAsState(
-        targetValue = if (isFocused) AppleDynamicBlue else Color.White.copy(alpha = 0.85f),
+        targetValue = if (isFocused) AppleDynamicBlue else com.hikemusic.app.ui.theme.HikeTheme.colors.cardBorder,
         animationSpec = tween(durationMillis = 300),
         label = "BorderGlowAnimation"
     )
@@ -67,7 +67,7 @@ fun GlassSearchBar(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(Color.White.copy(alpha = 0.85f))
+            .background(com.hikemusic.app.ui.theme.HikeTheme.colors.cardBackground)
             .border(
                 width = glowWidth,
                 color = borderColor,
@@ -79,14 +79,14 @@ fun GlassSearchBar(
         Icon(
             imageVector = Icons.Rounded.Search,
             contentDescription = "Search",
-            tint = if (isFocused) AppleDynamicBlue else Color(0xFF6B7280)
+            tint = if (isFocused) AppleDynamicBlue else com.hikemusic.app.ui.theme.HikeTheme.colors.textSecondary
         )
         Spacer(modifier = Modifier.width(12.dp))
         BasicTextField(
             value = query,
             onValueChange = onQueryChange,
             interactionSource = interactionSource,
-            textStyle = TextStyle(color = Color(0xFF111827), fontSize = 16.sp),
+            textStyle = TextStyle(color = com.hikemusic.app.ui.theme.HikeTheme.colors.textPrimary, fontSize = 16.sp),
             cursorBrush = SolidColor(AppleDynamicBlue),
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -98,7 +98,7 @@ fun GlassSearchBar(
                 if (query.isEmpty()) {
                     Text(
                         text = placeholderText,
-                        color = Color(0xFF9CA3AF),
+                        color = com.hikemusic.app.ui.theme.HikeTheme.colors.textSecondary,
                         fontSize = 15.sp
                     )
                 }
@@ -113,7 +113,7 @@ fun GlassSearchBar(
                 Icon(
                     imageVector = Icons.Rounded.Close,
                     contentDescription = "Clear",
-                    tint = Color(0xFF6B7280)
+                    tint = com.hikemusic.app.ui.theme.HikeTheme.colors.textSecondary
                 )
             }
         }
