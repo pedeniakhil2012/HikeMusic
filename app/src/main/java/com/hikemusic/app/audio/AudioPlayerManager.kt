@@ -572,27 +572,31 @@ class AudioPlayerManager(private val context: Context) {
                 if (dur <= 0L || pos >= (dur - 3000L).coerceAtLeast(0L)) {
                     next()
                 } else {
-                    Log.w(TAG, "STATE_ENDED received prematurely at ${pos}ms / ${dur}ms, attempting to resume")
-                    try {
-                        controller?.seekTo(pos)
-                        controller?.prepare()
-                        controller?.play()
-                    } catch (e: Exception) {
-                        Log.w(TAG, "Resume after premature STATE_ENDED failed", e)
-                        next()
+                    Log.w(TAG, "STATE_ENDED received prematurely at ${pos}ms / ${dur}ms, attempting stream recovery")
+                    val current = _currentTrack.value
+                    if (current != null && !current.isDownloaded) {
+                        triggerStreamRecovery(current, pos)
+                    } else {
+                        try {
+                            controller?.seekTo(pos)
+                            controller?.prepare()
+                            controller?.play()
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Resume after premature STATE_ENDED failed", e)
+                            next()
+                        }
                     }
                 }
             }
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            Log.e(TAG, "MediaController playback error: ${error.errorCodeName} (${error.errorCode})", error)
-
+            val currentPos = controller?.currentPosition ?: _playbackPosition.value
+            Log.w(TAG, "AudioPlayerManager onPlayerError [${error.errorCodeName} / ${error.errorCode}] at ${currentPos}ms: ${error.message}", error)
             val current = _currentTrack.value
             if (current != null && !current.isDownloaded) {
-                val resumePos = if (lastReportedPosition > 0L) lastReportedPosition else _playbackPosition.value
-                Log.w(TAG, "Player error caught at ${resumePos}ms. Executing stream recovery...")
-                triggerStreamRecovery(current, resumePos)
+                Log.i(TAG, "Triggering automatic stream failover recovery for ${current.title} (${current.id}) at ${currentPos}ms")
+                triggerStreamRecovery(current, currentPos)
                 return
             }
 

@@ -270,7 +270,8 @@ class MainActivity : ComponentActivity() {
                                             onTrackSelect = { trk, q -> handleTrackSelection(trk, q) },
                                             onOpenAccount = { showAccountSheet = true },
                                             onOpenSpatialSheet = { showSpatialConfigSheet = true },
-                                            onAddToPlaylist = { trackToAddToPlaylist = it }
+                                            onAddToPlaylist = { trackToAddToPlaylist = it },
+                                            onOpenSearch = { currentScreen = Screen.Search }
                                         )
                                     }
                                     Screen.Search -> {
@@ -287,7 +288,8 @@ class MainActivity : ComponentActivity() {
                                             onTrackSelect = { trk, q -> handleTrackSelection(trk, q) },
                                             onOpenAccount = { showAccountSheet = true },
                                             onOpenSpatialSheet = { showSpatialConfigSheet = true },
-                                            onAddToPlaylist = { trackToAddToPlaylist = it }
+                                            onAddToPlaylist = { trackToAddToPlaylist = it },
+                                            onOpenSearch = { /* already on search */ }
                                         )
                                     }
                                     Screen.Browse, Screen.Favorites, Screen.Library, Screen.Vault -> {

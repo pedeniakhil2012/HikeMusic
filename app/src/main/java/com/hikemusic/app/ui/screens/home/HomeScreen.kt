@@ -130,6 +130,7 @@ fun HomeScreen(
     onOpenAccount: () -> Unit,
     onOpenSpatialSheet: () -> Unit,
     onAddToPlaylist: ((Track) -> Unit)? = null,
+    onOpenSearch: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
@@ -204,13 +205,15 @@ fun HomeScreen(
     var showCreateAlbumSheet by remember { mutableStateOf(false) }
 
     // Android Back Handler: Clears search or collapses album detail when back is pressed
-    BackHandler(enabled = selectedAlbumDetail != null || hasPerformedSearch || isSearchFocused || selectedMoodChip != null) {
+    BackHandler(enabled = selectedAlbumDetail != null || (hasPerformedSearch && searchQuery.isNotBlank()) || (!initialSearchFocus && isSearchFocused) || selectedMoodChip != null) {
         if (selectedAlbumDetail != null) {
             selectedAlbumDetail = null
-        } else if (hasPerformedSearch || isSearchFocused) {
+        } else if (hasPerformedSearch && searchQuery.isNotBlank()) {
             hasPerformedSearch = false
             searchResults = emptyList()
             searchQuery = ""
+            focusManager.clearFocus()
+        } else if (!initialSearchFocus && isSearchFocused) {
             isSearchFocused = false
             focusManager.clearFocus()
         } else if (selectedMoodChip != null) {
@@ -297,8 +300,14 @@ fun HomeScreen(
                         .background(LiquidPillBackground)
                         .border(1.dp, LiquidBorderCrisp, CircleShape)
                         .clickable {
-                            isSearchFocused = true
-                            searchFocusRequester.requestFocus()
+                            if (onOpenSearch != null && !initialSearchFocus) {
+                                onOpenSearch()
+                            } else {
+                                isSearchFocused = true
+                                try {
+                                    searchFocusRequester.requestFocus()
+                                } catch (_: Exception) {}
+                            }
                         },
                     contentAlignment = Alignment.Center
                 ) {
@@ -426,8 +435,9 @@ fun HomeScreen(
             }
         }
 
-        // Search Bar (Expands smoothly when focused or active)
-        AnimatedVisibility(visible = isSearchFocused || hasPerformedSearch) {
+        // Search Bar (Permanently visible on Search tab or when focused/active on Home)
+        val isSearchBarVisible = initialSearchFocus || isSearchFocused || hasPerformedSearch
+        if (isSearchBarVisible) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -451,8 +461,9 @@ fun HomeScreen(
             }
         }
 
-        // Section 2.A: Recent Searches List
-        if (isSearchFocused && searchQuery.isBlank() && recentSearches.isNotEmpty()) {
+        // Section 2.A: Recent Searches Log (Always shown when query is blank and recent searches exist)
+        val showSearchLog = searchQuery.isBlank() && (initialSearchFocus || isSearchFocused || hasPerformedSearch)
+        if (showSearchLog && recentSearches.isNotEmpty()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -488,7 +499,7 @@ fun HomeScreen(
                     }
                 }
 
-                recentSearches.take(6).forEach { historyQuery ->
+                recentSearches.take(8).forEach { historyQuery ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -641,6 +652,104 @@ fun HomeScreen(
                                 onDownloadClick = { downloadManager.startDownload(track) },
                                 onOptionsClick = if (onAddToPlaylist != null) { { onAddToPlaylist(track) } } else null
                             )
+                        }
+                    }
+                }
+            }
+        } else if (initialSearchFocus) {
+            // DEDICATED SEARCH TAB LANDING (Empty State & Explore Categories)
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(bottom = 120.dp)
+            ) {
+                if (recentSearches.isEmpty()) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 32.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Search,
+                                    contentDescription = null,
+                                    tint = LiquidDurationText,
+                                    modifier = Modifier.size(40.dp)
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Text(
+                                    text = "Search for songs, artists, or paste YouTube links",
+                                    color = FrostSilver,
+                                    fontSize = 13.sp,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                }
+                item {
+                    Text(
+                        text = "EXPLORE CATEGORIES",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.2.sp,
+                        color = LiquidDurationText,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp)
+                    )
+                }
+                val categories = listOf(
+                    "Trending Songs", "Bollywood Hits", "Top 50 Global", "Punjabi Hits",
+                    "Hip-Hop & Rap", "Lo-Fi Beats", "Acoustic & Indie", "EDM & Dance",
+                    "Relax & Chill", "Workout Motivation", "Focus & Study", "Rock Classics"
+                )
+                items(categories.chunked(2)) { pair ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        pair.forEach { category ->
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .clip(TrackRowShape)
+                                    .background(LiquidSurfaceDark)
+                                    .border(1.dp, LiquidBorderCrisp, TrackRowShape)
+                                    .clickable {
+                                        searchQuery = category
+                                        executeSearch(category)
+                                    }
+                                    .padding(horizontal = 14.dp),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Explore,
+                                        contentDescription = null,
+                                        tint = LiquidAccentCyan,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = category,
+                                        color = FrostWhite,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                        if (pair.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
                         }
                     }
                 }

@@ -68,7 +68,10 @@ class HikeAudioService : MediaSessionService() {
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
 
-        // 1. Configure dedicated high-performance OkHttpClient for audio streaming (LastWave-Native Media Pipeline)
+        // 1. Configure dedicated high-performance OkHttpClient for continuous audio streaming
+        val youtubeAndroidUserAgent = "com.google.android.youtube/20.10.38 (Linux; U; Android 14; Pixel 8)"
+        val standardBrowserUserAgent = "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/UQ1A.240205.004) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
+
         val streamingHttpClient = OkHttpClient.Builder()
             .connectionPool(ConnectionPool(8, 5, TimeUnit.MINUTES))
             .connectTimeout(15, TimeUnit.SECONDS)
@@ -78,34 +81,31 @@ class HikeAudioService : MediaSessionService() {
             .retryOnConnectionFailure(true)
             .addInterceptor { chain ->
                 val origReq = chain.request()
+                val host = origReq.url.host
+                val isYouTubeHost = host.contains("googlevideo.com") || host.contains("youtube.com")
                 val reqBuilder = origReq.newBuilder()
-                    .header("Accept", "audio/*,*/*;q=0.8")
+                    .header("Accept", "*/*")
                     .header("Accept-Encoding", "identity")
+
+                if (isYouTubeHost) {
+                    reqBuilder.header("User-Agent", youtubeAndroidUserAgent)
+                } else {
+                    reqBuilder.header("User-Agent", standardBrowserUserAgent)
+                }
                 chain.proceed(reqBuilder.build())
             }
             .build()
 
-        // 2. Wrap in OkHttpDataSource with neutral media headers
+        // 2. Wrap in OkHttpDataSource with standard mobile headers
         val okHttpDataSourceFactory = OkHttpDataSource.Factory(streamingHttpClient)
-            .setUserAgent(null)
-            .setDefaultRequestProperties(
-                mapOf(
-                    "Accept" to "audio/*,*/*;q=0.8",
-                    "Accept-Encoding" to "identity"
-                )
-            )
+            .setUserAgent(standardBrowserUserAgent)
 
         // 3. Wrap in DefaultDataSource.Factory for file:/// and content:// local playback support
         val defaultDataSourceFactory = DefaultDataSource.Factory(this, okHttpDataSourceFactory)
 
-        // 4. Wrap in ChunkedRangeDataSource (512 KB bounded range chunks, preventing Google Video throttling and HTTP 403)
-        val chunkedDataSourceFactory = androidx.media3.datasource.DataSource.Factory {
-            ChunkedRangeDataSource(defaultDataSourceFactory.createDataSource())
-        }
-
-        // 5. Configure MediaSource Factory with Constant Bitrate Seeking Enabled
+        // 4. Configure MediaSource Factory with Constant Bitrate Seeking Enabled (Continuous unfragmented streaming)
         val mediaSourceFactory = DefaultMediaSourceFactory(
-            chunkedDataSourceFactory,
+            defaultDataSourceFactory,
             DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
         )
 
