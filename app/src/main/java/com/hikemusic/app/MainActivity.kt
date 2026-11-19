@@ -8,13 +8,19 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -238,86 +244,96 @@ class MainActivity : ComponentActivity() {
                                 .fillMaxSize()
                                 .padding(innerPadding)
                         ) {
-                            when (currentScreen) {
-                                Screen.Home -> {
-                                    HomeScreen(
-                                        repository = repository,
-                                        userSession = userSession,
-                                        downloadManager = downloadManager,
-                                        currentTrack = currentTrack,
-                                        isPlaying = isPlaying,
-                                        spatialSettings = spatialSettings,
-                                        downloadStates = downloadStates,
-                                        networkMonitor = networkMonitor,
-                                        initialSearchFocus = false,
-                                        onTrackSelect = { trk, q -> handleTrackSelection(trk, q) },
-                                        onOpenAccount = { showAccountSheet = true },
-                                        onOpenSpatialSheet = { showSpatialConfigSheet = true },
-                                        onAddToPlaylist = { trackToAddToPlaylist = it }
-                                    )
-                                }
-                                Screen.Search -> {
-                                    HomeScreen(
-                                        repository = repository,
-                                        userSession = userSession,
-                                        downloadManager = downloadManager,
-                                        currentTrack = currentTrack,
-                                        isPlaying = isPlaying,
-                                        spatialSettings = spatialSettings,
-                                        downloadStates = downloadStates,
-                                        networkMonitor = networkMonitor,
-                                        initialSearchFocus = true,
-                                        onTrackSelect = { trk, q -> handleTrackSelection(trk, q) },
-                                        onOpenAccount = { showAccountSheet = true },
-                                        onOpenSpatialSheet = { showSpatialConfigSheet = true },
-                                        onAddToPlaylist = { trackToAddToPlaylist = it }
-                                    )
-                                }
-                                Screen.Browse, Screen.Favorites, Screen.Library, Screen.Vault -> {
-                                    VaultScreen(
-                                        repository = repository,
-                                        downloadManager = downloadManager,
-                                        currentTrack = currentTrack,
-                                        isPlaying = isPlaying,
-                                        downloadStates = downloadStates,
-                                        networkMonitor = networkMonitor,
-                                        onTrackSelect = { trk, q -> handleTrackSelection(trk, q) }
-                                    )
-                                }
-                                Screen.Profile, Screen.Settings -> {
-                                    val storageBytes = downloadManager.getTotalOfflineBytes()
-                                    val storageMb = "%.1f MB".format(storageBytes.toFloat() / (1024 * 1024))
-                                    SettingsScreen(
-                                        currentTheme = themeMode,
-                                        onThemeChanged = { themeMode = it },
-                                        spatialSettings = spatialSettings,
-                                        onUpdateSpatialSettings = { playerManager.updateSpatialSettings(it) },
-                                        userSession = userSession,
-                                        authRepository = authRepository,
-                                        selectedQuality = selectedAudioQuality,
-                                        onQualitySelected = { selectedAudioQuality = it },
-                                        totalStorageMb = storageMb,
-                                        onClearStorage = { downloadManager.clearAllOfflineStorage() },
-                                        onOpenConnectYouTube = { showAccountSheet = true },
-                                        networkMonitor = networkMonitor,
-                                        onReplayOnboarding = { showOnboarding = true }
-                                    )
-                                }
-                                else -> {
-                                    HomeScreen(
-                                        repository = repository,
-                                        userSession = userSession,
-                                        downloadManager = downloadManager,
-                                        currentTrack = currentTrack,
-                                        isPlaying = isPlaying,
-                                        spatialSettings = spatialSettings,
-                                        downloadStates = downloadStates,
-                                        networkMonitor = networkMonitor,
-                                        initialSearchFocus = false,
-                                        onTrackSelect = { trk, q -> handleTrackSelection(trk, q) },
-                                        onOpenAccount = { showAccountSheet = true },
-                                        onOpenSpatialSheet = { showSpatialConfigSheet = true }
-                                    )
+                            AnimatedContent(
+                                targetState = currentScreen,
+                                transitionSpec = {
+                                    fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing))
+                                        .togetherWith(fadeOut(animationSpec = tween(160, easing = FastOutSlowInEasing)))
+                                },
+                                label = "ScreenTransition",
+                                modifier = Modifier.fillMaxSize()
+                            ) { targetScreen ->
+                                when (targetScreen) {
+                                    Screen.Home -> {
+                                        HomeScreen(
+                                            repository = repository,
+                                            userSession = userSession,
+                                            downloadManager = downloadManager,
+                                            currentTrack = currentTrack,
+                                            isPlaying = isPlaying,
+                                            spatialSettings = spatialSettings,
+                                            downloadStates = downloadStates,
+                                            networkMonitor = networkMonitor,
+                                            initialSearchFocus = false,
+                                            onTrackSelect = { trk, q -> handleTrackSelection(trk, q) },
+                                            onOpenAccount = { showAccountSheet = true },
+                                            onOpenSpatialSheet = { showSpatialConfigSheet = true },
+                                            onAddToPlaylist = { trackToAddToPlaylist = it }
+                                        )
+                                    }
+                                    Screen.Search -> {
+                                        HomeScreen(
+                                            repository = repository,
+                                            userSession = userSession,
+                                            downloadManager = downloadManager,
+                                            currentTrack = currentTrack,
+                                            isPlaying = isPlaying,
+                                            spatialSettings = spatialSettings,
+                                            downloadStates = downloadStates,
+                                            networkMonitor = networkMonitor,
+                                            initialSearchFocus = true,
+                                            onTrackSelect = { trk, q -> handleTrackSelection(trk, q) },
+                                            onOpenAccount = { showAccountSheet = true },
+                                            onOpenSpatialSheet = { showSpatialConfigSheet = true },
+                                            onAddToPlaylist = { trackToAddToPlaylist = it }
+                                        )
+                                    }
+                                    Screen.Browse, Screen.Favorites, Screen.Library, Screen.Vault -> {
+                                        VaultScreen(
+                                            repository = repository,
+                                            downloadManager = downloadManager,
+                                            currentTrack = currentTrack,
+                                            isPlaying = isPlaying,
+                                            downloadStates = downloadStates,
+                                            networkMonitor = networkMonitor,
+                                            onTrackSelect = { trk, q -> handleTrackSelection(trk, q) }
+                                        )
+                                    }
+                                    Screen.Profile, Screen.Settings -> {
+                                        val storageBytes = downloadManager.getTotalOfflineBytes()
+                                        val storageMb = "%.1f MB".format(storageBytes.toFloat() / (1024 * 1024))
+                                        SettingsScreen(
+                                            currentTheme = themeMode,
+                                            onThemeChanged = { themeMode = it },
+                                            spatialSettings = spatialSettings,
+                                            onUpdateSpatialSettings = { playerManager.updateSpatialSettings(it) },
+                                            userSession = userSession,
+                                            authRepository = authRepository,
+                                            selectedQuality = selectedAudioQuality,
+                                            onQualitySelected = { selectedAudioQuality = it },
+                                            totalStorageMb = storageMb,
+                                            onClearStorage = { downloadManager.clearAllOfflineStorage() },
+                                            onOpenConnectYouTube = { showAccountSheet = true },
+                                            networkMonitor = networkMonitor,
+                                            onReplayOnboarding = { showOnboarding = true }
+                                        )
+                                    }
+                                    else -> {
+                                        HomeScreen(
+                                            repository = repository,
+                                            userSession = userSession,
+                                            downloadManager = downloadManager,
+                                            currentTrack = currentTrack,
+                                            isPlaying = isPlaying,
+                                            spatialSettings = spatialSettings,
+                                            downloadStates = downloadStates,
+                                            networkMonitor = networkMonitor,
+                                            initialSearchFocus = false,
+                                            onTrackSelect = { trk, q -> handleTrackSelection(trk, q) },
+                                            onOpenAccount = { showAccountSheet = true },
+                                            onOpenSpatialSheet = { showSpatialConfigSheet = true }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -444,14 +460,14 @@ fun FloatingIslandBottomNavigation(
     currentScreen: Screen,
     onScreenSelected: (Screen) -> Unit
 ) {
-    val items = listOf(Screen.Home, Screen.Browse, Screen.Favorites, Screen.Profile, Screen.Search)
+    val items = listOf(Screen.Home, Screen.Search, Screen.Vault, Screen.Settings)
 
     // Outer transparent container
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .background(Color.Transparent)
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = 20.dp)
             .padding(bottom = 12.dp)
     ) {
         // Floating Liquid Glass Dock
@@ -468,8 +484,8 @@ fun FloatingIslandBottomNavigation(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = 0.88f),
-                            Color.White.copy(alpha = 0.72f)
+                            Color.White.copy(alpha = 0.92f),
+                            Color.White.copy(alpha = 0.80f)
                         )
                     )
                 )
@@ -478,7 +494,7 @@ fun FloatingIslandBottomNavigation(
                     color = Color.White.copy(alpha = 0.95f),
                     shape = RoundedCornerShape(36.dp)
                 )
-                .padding(horizontal = 6.dp, vertical = 6.dp)
+                .padding(horizontal = 8.dp, vertical = 6.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -488,10 +504,11 @@ fun FloatingIslandBottomNavigation(
                 items.forEach { screen ->
                     val isSelected = when (screen) {
                         Screen.Home -> currentScreen == Screen.Home
-                        Screen.Browse -> currentScreen == Screen.Browse
-                        Screen.Favorites -> currentScreen == Screen.Favorites || currentScreen == Screen.Library || currentScreen == Screen.Vault
-                        Screen.Profile -> currentScreen == Screen.Profile || currentScreen == Screen.Settings
                         Screen.Search -> currentScreen == Screen.Search
+                        Screen.Vault, Screen.Favorites, Screen.Browse ->
+                            currentScreen == Screen.Vault || currentScreen == Screen.Favorites || currentScreen == Screen.Library || currentScreen == Screen.Browse
+                        Screen.Settings, Screen.Profile ->
+                            currentScreen == Screen.Settings || currentScreen == Screen.Profile
                         else -> currentScreen == screen
                     }
 

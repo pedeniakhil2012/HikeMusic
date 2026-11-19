@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -76,15 +77,19 @@ fun MiniPlayerBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 4.dp)
+                .shadow(
+                    elevation = 12.dp,
+                    shape = RoundedCornerShape(20.dp),
+                    spotColor = Color(0x26007AFF),
+                    ambientColor = Color(0x14000000)
+                )
                 .clip(RoundedCornerShape(20.dp))
+                .background(Color.White.copy(alpha = 0.90f))
                 .border(
                     width = 1.dp,
-                    brush = Brush.verticalGradient(
-                        listOf(LiquidBorderCrisp, LiquidBorderSubtle)
-                    ),
+                    color = Color.White.copy(alpha = 0.95f),
                     shape = RoundedCornerShape(20.dp)
                 )
-                .background(LiquidSurfaceDark)
         ) {
             Column {
                 Row(

@@ -61,6 +61,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -227,36 +228,49 @@ fun HomeScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 14.dp),
+                .padding(horizontal = 20.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Column(
+                modifier = Modifier.weight(1f, fill = false)
+            ) {
                 Text(
                     text = greeting,
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF111827),
-                    letterSpacing = (-0.5).sp
+                    letterSpacing = (-0.5).sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                if (userSession.isLoggedIn && userSession.displayName.isNotBlank()) {
-                    Text(
-                        text = userSession.displayName,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color(0xFF6B7280)
-                    )
+                val subtitle = if (userSession.isLoggedIn && userSession.displayName.isNotBlank()) {
+                    userSession.displayName
+                } else {
+                    "Welcome to HikeMusic"
                 }
+                Text(
+                    text = subtitle,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color(0xFF6B7280),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 // Notification bell
                 Box(
                     modifier = Modifier
                         .size(40.dp)
+                        .shadow(elevation = 4.dp, shape = CircleShape, spotColor = Color(0x1F007AFF), ambientColor = Color(0x0D000000))
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.85f))
-                        .border(1.dp, Color.White, CircleShape)
+                        .background(Color.White.copy(alpha = 0.88f))
+                        .border(1.2.dp, Color.White.copy(alpha = 0.95f), CircleShape)
                         .clickable { },
                     contentAlignment = Alignment.Center
                 ) {
@@ -274,117 +288,6 @@ fun HomeScreen(
                     isGuest = !userSession.isLoggedIn,
                     onClick = onOpenAccount
                 )
-            }
-        }
-
-        // Apple Music style gradient hero banner
-        if (!hasPerformedSearch && !isSearchFocused) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-                    .height(160.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(
-                                Color(0xFFFA233B),
-                                Color(0xFFFC5C7D),
-                                Color(0xFFFF8C94)
-                            ),
-                            start = androidx.compose.ui.geometry.Offset(0f, 0f),
-                            end = androidx.compose.ui.geometry.Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
-                        )
-                    )
-            ) {
-                // Decorative circles
-                Box(
-                    modifier = Modifier
-                        .size(200.dp)
-                        .offset(x = 180.dp, y = (-40).dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.12f))
-                )
-                Box(
-                    modifier = Modifier
-                        .size(120.dp)
-                        .offset(x = 220.dp, y = 60.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.08f))
-                )
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(24.dp),
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
-                    // Badge
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color.White.copy(alpha = 0.25f))
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = "HIKE MUSIC RADIO",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.2.sp,
-                            color = Color.White
-                        )
-                    }
-
-                    Column {
-                        Text(
-                            text = "Feel The Music",
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White,
-                            letterSpacing = (-0.5).sp
-                        )
-                        Text(
-                            text = "Stream unthrottled · Offline vault · Spatial audio",
-                            fontSize = 12.sp,
-                            color = Color.White.copy(alpha = 0.85f),
-                            lineHeight = 17.sp
-                        )
-                    }
-                }
-            }
-        }
-
-        // Quick Actions pills row
-        if (!hasPerformedSearch && !isSearchFocused) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(vertical = 6.dp)
-            ) {
-                val quickActions = listOf(
-                    "Recently Played" to Icons.Rounded.History,
-                    "Top Charts" to Icons.Rounded.GraphicEq,
-                    "New Releases" to Icons.Rounded.PlayCircle,
-                    "Spatial Audio" to Icons.Rounded.GraphicEq
-                )
-                items(quickActions) { (label, icon) ->
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(Color.White.copy(alpha = 0.90f))
-                            .border(1.dp, Color(0xFFE5E7EB), RoundedCornerShape(20.dp))
-                            .clickable {
-                                searchQuery = label
-                                executeSearch(label)
-                            }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(imageVector = icon, contentDescription = null, tint = AppleDynamicBlue, modifier = Modifier.size(14.dp))
-                            Text(text = label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF111827))
-                        }
-                    }
-                }
             }
         }
 
@@ -782,6 +685,117 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 120.dp)
             ) {
+                // Section 0.A: Apple Music style gradient hero banner
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .height(160.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        Color(0xFFFA233B),
+                                        Color(0xFFFC5C7D),
+                                        Color(0xFFFF8C94)
+                                    ),
+                                    start = androidx.compose.ui.geometry.Offset(0f, 0f),
+                                    end = androidx.compose.ui.geometry.Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
+                                )
+                            )
+                    ) {
+                        // Decorative circles
+                        Box(
+                            modifier = Modifier
+                                .size(200.dp)
+                                .offset(x = 180.dp, y = (-40).dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.12f))
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(120.dp)
+                                .offset(x = 220.dp, y = 60.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.08f))
+                        )
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(24.dp),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            // Badge
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color.White.copy(alpha = 0.25f))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = "HIKE MUSIC RADIO",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 1.2.sp,
+                                    color = Color.White
+                                )
+                            }
+
+                            Column {
+                                Text(
+                                    text = "Feel The Music",
+                                    fontSize = 28.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    letterSpacing = (-0.5).sp
+                                )
+                                Text(
+                                    text = "Stream unthrottled · Offline vault · Spatial audio",
+                                    fontSize = 12.sp,
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    lineHeight = 17.sp
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Section 0.B: Quick Actions pills row
+                item {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    ) {
+                        val quickActions = listOf(
+                            "Recently Played" to Icons.Rounded.History,
+                            "Top Charts" to Icons.Rounded.GraphicEq,
+                            "New Releases" to Icons.Rounded.PlayCircle,
+                            "Spatial Audio" to Icons.Rounded.GraphicEq
+                        )
+                        items(quickActions) { (label, icon) ->
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(Color.White.copy(alpha = 0.90f))
+                                    .border(1.dp, Color(0xFFE5E7EB), RoundedCornerShape(20.dp))
+                                    .clickable {
+                                        searchQuery = label
+                                        executeSearch(label)
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Icon(imageVector = icon, contentDescription = null, tint = AppleDynamicBlue, modifier = Modifier.size(14.dp))
+                                    Text(text = label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF111827))
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Section 1: "New Album" (Direct Screen 1 Reference: 28dp rounded vertical cards carousel)
                 item {
                     Column(modifier = Modifier.padding(top = 10.dp)) {
