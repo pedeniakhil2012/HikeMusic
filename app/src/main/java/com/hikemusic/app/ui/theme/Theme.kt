@@ -2,7 +2,7 @@ package com.hikemusic.app.ui.theme
 
 import android.app.Activity
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -15,11 +15,13 @@ import com.hikemusic.app.model.AppThemeMode
 
 val LocalAppThemeMode = compositionLocalOf { AppThemeMode.FROSTED_GLASSMORPHISM }
 
-private val AppleLiquidGlassColorScheme = lightColorScheme(
-    primary = AppleDynamicBlue,
+// Glassy UI Dark Color Scheme (Charcoal #1C1C1E, Refractive Glass, Prominent Blue #0067D9)
+private val GlassyUiColorScheme = darkColorScheme(
+    primary = GlassyProminentBlue,
     secondary = AppleAccentEmerald,
-    background = CeramicCanvasLight,
-    surface = AppleLiquidGlassSurface,
+    tertiary = GlassyVermilion,
+    background = GlassyCanvasDark,
+    surface = GlassySurface,
     onPrimary = Color.White,
     onSecondary = Color.White,
     onBackground = TextPrimary,
@@ -35,16 +37,16 @@ fun HikeMusicTheme(
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            window.statusBarColor = CeramicCanvasLight.toArgb()
-            window.navigationBarColor = CeramicCanvasLight.toArgb()
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = true
-            WindowCompat.getInsetsController(window, view).isAppearanceLightNavigationBars = true
+            window.statusBarColor = GlassyCanvasDark.toArgb()
+            window.navigationBarColor = GlassyCanvasDark.toArgb()
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
+            WindowCompat.getInsetsController(window, view).isAppearanceLightNavigationBars = false
         }
     }
 
     CompositionLocalProvider(LocalAppThemeMode provides themeMode) {
         MaterialTheme(
-            colorScheme = AppleLiquidGlassColorScheme,
+            colorScheme = GlassyUiColorScheme,
             typography = Typography,
             content = content
         )

@@ -489,28 +489,33 @@ fun FloatingIslandBottomNavigation(
             .padding(horizontal = 20.dp)
             .padding(bottom = 12.dp)
     ) {
-        // Floating Liquid Glass Dock (LastWave-Native DockShape 32dp)
+        // Floating Glass Dock (Glassy UI Shelf, 32dp corner radius)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .shadow(
-                    elevation = 16.dp,
+                    elevation = 18.dp,
                     shape = com.hikemusic.app.ui.theme.DockShape,
-                    spotColor = Color(0x33007AFF),
-                    ambientColor = Color(0x1A000000)
+                    spotColor = Color(0x550067D9),
+                    ambientColor = Color(0x66000000)
                 )
                 .clip(com.hikemusic.app.ui.theme.DockShape)
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = 0.94f),
-                            Color.White.copy(alpha = 0.85f)
+                            Color(0xEE2A2A32),
+                            Color(0xDD1C1C20)
                         )
                     )
                 )
                 .border(
-                    width = 1.2.dp,
-                    color = Color.White.copy(alpha = 0.95f),
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.36f), // Glassy rim reflection
+                            Color.White.copy(alpha = 0.08f)
+                        )
+                    ),
                     shape = com.hikemusic.app.ui.theme.DockShape
                 )
                 .padding(horizontal = 8.dp, vertical = 6.dp)
@@ -550,7 +555,7 @@ fun FloatingIslandBottomNavigation(
                         label = "IconScale"
                     )
 
-                    // Navigation Button with Lite Blur & Spring Animation
+                    // Glassy UI Dock Button with Blue Tinted Glass on Selection
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(24.dp))
@@ -558,8 +563,8 @@ fun FloatingIslandBottomNavigation(
                                 if (isSelected) {
                                     Brush.horizontalGradient(
                                         listOf(
-                                            Color(0x26007AFF),
-                                            Color(0x14007AFF)
+                                            Color(0x4D0067D9),
+                                            Color(0x330067D9)
                                         )
                                     )
                                 } else {
@@ -570,7 +575,7 @@ fun FloatingIslandBottomNavigation(
                             )
                             .border(
                                 width = 1.dp,
-                                color = if (isSelected) Color(0x33007AFF) else Color.Transparent,
+                                color = if (isSelected) Color(0x800067D9) else Color.Transparent,
                                 shape = RoundedCornerShape(24.dp)
                             )
                             .debouncedClickable(intervalMs = 300L) {
@@ -586,7 +591,7 @@ fun FloatingIslandBottomNavigation(
                             Icon(
                                 imageVector = screen.icon,
                                 contentDescription = screen.title,
-                                tint = if (isSelected) Color(0xFF007AFF) else Color(0xFF6B7280),
+                                tint = if (isSelected) Color.White else Color(0xFF8E8E93),
                                 modifier = Modifier
                                     .size(20.dp)
                                     .scale(iconScale)
@@ -597,7 +602,7 @@ fun FloatingIslandBottomNavigation(
                                     text = screen.title,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF007AFF)
+                                    color = Color.White
                                 )
                             }
                         }

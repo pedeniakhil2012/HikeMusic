@@ -160,8 +160,8 @@ fun UserProfileBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color.White.copy(alpha = 0.98f),
-        scrimColor = Color(0x66000000),
+        containerColor = Color(0xF21C1C22),
+        scrimColor = Color(0x80000000),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
         Column(
@@ -182,13 +182,14 @@ fun UserProfileBottomSheet(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background(Color(0x1F007AFF)),
+                            .background(Color(0x330067D9))
+                            .border(1.dp, Color(0x660067D9), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Person,
                             contentDescription = null,
-                            tint = AppleDynamicBlue,
+                            tint = Color.White,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -198,12 +199,12 @@ fun UserProfileBottomSheet(
                             text = "Your Profile",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF111827)
+                            color = Color(0xFFF5F5F7)
                         )
                         Text(
                             text = "Personalize your name and profile photo",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF6B7280)
+                            color = Color(0xFFB8B8BE)
                         )
                     }
                 }
@@ -213,12 +214,13 @@ fun UserProfileBottomSheet(
                     modifier = Modifier
                         .size(34.dp)
                         .clip(CircleShape)
-                        .background(LiquidPillBackground)
+                        .background(Color(0x26FFFFFF))
+                        .border(1.dp, Color(0x26FFFFFF), CircleShape)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Close",
-                        tint = Color(0xFF6B7280),
+                        tint = Color(0xFFF5F5F7),
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -226,13 +228,23 @@ fun UserProfileBottomSheet(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Avatar Preview & Upload Section
+            // Avatar Preview & Upload Section (Glassy UI Panel)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(22.dp))
-                    .background(Color(0xFFF8FAFC))
-                    .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(22.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF2C2C34), Color(0xFF1E1E24))
+                        )
+                    )
+                    .border(
+                        1.dp,
+                        Brush.verticalGradient(
+                            listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.08f))
+                        ),
+                        RoundedCornerShape(22.dp)
+                    )
                     .padding(vertical = 20.dp, horizontal = 16.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -264,12 +276,12 @@ fun UserProfileBottomSheet(
                                     .background(
                                         Brush.linearGradient(
                                             listOf(
-                                                Color(0x33007AFF),
-                                                Color(0x2210B981)
+                                                Color(0x4D0067D9),
+                                                Color(0x3310B981)
                                             )
                                         )
                                     )
-                                    .border(2.dp, Color(0x33007AFF), CircleShape),
+                                    .border(2.dp, Color(0x660067D9), CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (!initial.isNullOrBlank()) {
@@ -277,13 +289,13 @@ fun UserProfileBottomSheet(
                                         text = initial,
                                         fontSize = 36.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = AppleDynamicBlue
+                                        color = Color.White
                                     )
                                 } else {
                                     Icon(
                                         imageVector = Icons.Rounded.AccountCircle,
                                         contentDescription = "Avatar",
-                                        tint = AppleDynamicBlue,
+                                        tint = Color.White,
                                         modifier = Modifier.size(64.dp)
                                     )
                                 }
@@ -293,11 +305,15 @@ fun UserProfileBottomSheet(
                         // Camera badge button to upload custom photo
                         Box(
                             modifier = Modifier
-                                .size(30.dp)
+                                .size(32.dp)
                                 .align(Alignment.BottomEnd)
                                 .clip(CircleShape)
-                                .background(AppleDynamicBlue)
-                                .border(2.dp, Color.White, CircleShape)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color(0xFF0D7EFA), Color(0xFF0067D9))
+                                    )
+                                )
+                                .border(1.5.dp, Color.White, CircleShape)
                                 .clickable { photoPickerLauncher.launch("image/*") },
                             contentAlignment = Alignment.Center
                         ) {
@@ -321,8 +337,14 @@ fun UserProfileBottomSheet(
                             onClick = { photoPickerLauncher.launch("image/*") },
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = AppleDynamicBlue,
+                                containerColor = Color(0xFF0067D9),
                                 contentColor = Color.White
+                            ),
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                Brush.verticalGradient(
+                                    listOf(Color.White.copy(alpha = 0.45f), Color.Transparent)
+                                )
                             ),
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(
                                 horizontal = 14.dp,
@@ -342,6 +364,10 @@ fun UserProfileBottomSheet(
                             OutlinedButton(
                                 onClick = { avatarUrl = "" },
                                 shape = RoundedCornerShape(12.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x40FF5C7A)),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = Color(0xFFFF5C7A)
+                                ),
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
                                     horizontal = 12.dp,
                                     vertical = 8.dp
@@ -350,7 +376,7 @@ fun UserProfileBottomSheet(
                                 Icon(
                                     imageVector = Icons.Rounded.DeleteOutline,
                                     contentDescription = null,
-                                    tint = Color(0xFFEF4444),
+                                    tint = Color(0xFFFF5C7A),
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -358,7 +384,7 @@ fun UserProfileBottomSheet(
                                     text = "Remove",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFFEF4444)
+                                    color = Color(0xFFFF5C7A)
                                 )
                             }
                         }
@@ -372,7 +398,7 @@ fun UserProfileBottomSheet(
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp,
-                        color = Color(0xFF6B7280),
+                        color = Color(0xFFB8B8BE),
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
 
@@ -392,7 +418,7 @@ fun UserProfileBottomSheet(
                                         .clip(CircleShape)
                                         .border(
                                             width = if (isSelected) 2.5.dp else 1.dp,
-                                            color = if (isSelected) AppleDynamicBlue else Color(0xFFCBD5E1),
+                                            color = if (isSelected) Color(0xFF0067D9) else Color(0x33FFFFFF),
                                             shape = CircleShape
                                         )
                                 ) {
@@ -408,7 +434,7 @@ fun UserProfileBottomSheet(
                                     text = preset.name,
                                     fontSize = 10.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) AppleDynamicBlue else Color(0xFF64748B)
+                                    color = if (isSelected) Color(0xFF0067D9) else Color(0xFFB8B8BE)
                                 )
                             }
                         }
@@ -424,14 +450,14 @@ fun UserProfileBottomSheet(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp,
-                color = Color(0xFF6B7280),
+                color = Color(0xFFB8B8BE),
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
             )
 
             OutlinedTextField(
                 value = nameInput,
                 onValueChange = { nameInput = it },
-                placeholder = { Text("Enter your name", color = Color(0xFF94A3B8), fontSize = 14.sp) },
+                placeholder = { Text("Enter your name", color = Color(0xFF71717A), fontSize = 14.sp) },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Rounded.Person,
@@ -446,7 +472,7 @@ fun UserProfileBottomSheet(
                             Icon(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = "Clear",
-                                tint = Color(0xFF94A3B8),
+                                tint = Color(0xFFB8B8BE),
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -456,18 +482,18 @@ fun UserProfileBottomSheet(
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = AppleDynamicBlue,
-                    unfocusedBorderColor = Color(0xFFE2E8F0),
-                    focusedContainerColor = Color(0xFFF8FAFC),
-                    unfocusedContainerColor = Color(0xFFF8FAFC),
-                    focusedTextColor = Color(0xFF0F172A),
-                    unfocusedTextColor = Color(0xFF0F172A)
+                    unfocusedBorderColor = Color(0x26FFFFFF),
+                    focusedContainerColor = Color(0x2AFFFFFF),
+                    unfocusedContainerColor = Color(0x18FFFFFF),
+                    focusedTextColor = Color(0xFFF5F5F7),
+                    unfocusedTextColor = Color(0xFFF5F5F7)
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Primary Save Profile Button
+            // Primary Save Profile Button (Glassy UI Prominent Blue Button)
             Button(
                 onClick = {
                     val cleanName = nameInput.trim().ifBlank { "User" }
@@ -487,8 +513,14 @@ fun UserProfileBottomSheet(
                     .fillMaxWidth()
                     .height(52.dp),
                 shape = RoundedCornerShape(16.dp),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.5f), Color.Transparent)
+                    )
+                ),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = AppleDynamicBlue,
+                    containerColor = Color(0xFF0067D9),
                     contentColor = Color.White
                 )
             ) {

@@ -88,6 +88,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -601,50 +602,96 @@ fun NowPlayingScreen(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Shuffle Toggle (Squircle)
+                // Shuffle Toggle (Glassy UI Pill Slab)
                 IconButton(
                     onClick = onToggleShuffle,
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(46.dp)
                         .clip(RoundedCornerShape(22.dp))
-                        .background(if (shuffleEnabled) LiquidAccentGlow else LiquidPillBackground)
-                        .border(1.dp, if (shuffleEnabled) LiquidAccentCyan else LiquidBorderSubtle, RoundedCornerShape(22.dp))
+                        .background(
+                            if (shuffleEnabled) {
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(Color(0x550067D9), Color(0x330067D9))
+                                )
+                            } else {
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(Color(0x22FFFFFF), Color(0x0FFFFFFF))
+                                )
+                            }
+                        )
+                        .border(
+                            1.dp,
+                            if (shuffleEnabled) Color(0x800067D9) else Color(0x26FFFFFF),
+                            RoundedCornerShape(22.dp)
+                        )
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Shuffle,
                         contentDescription = "Shuffle",
-                        tint = if (shuffleEnabled) LiquidAccentCyan else FrostSilver,
+                        tint = if (shuffleEnabled) Color.White else Color(0xFF8E8E93),
                         modifier = Modifier.size(22.dp)
                     )
                 }
 
-                // Previous Button (Squircle)
+                // Previous Button (Glassy Slab)
                 IconButton(
                     onClick = {
                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                         onPreviousClick()
                     },
                     modifier = Modifier
-                        .size(52.dp)
+                        .size(54.dp)
                         .clip(RoundedCornerShape(22.dp))
-                        .background(LiquidPillBackground)
-                        .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(22.dp))
+                        .background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                listOf(Color(0x33FFFFFF), Color(0x14FFFFFF))
+                            )
+                        )
+                        .border(
+                            1.dp,
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.08f))
+                            ),
+                            RoundedCornerShape(22.dp)
+                        )
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.SkipPrevious,
                         contentDescription = "Previous",
-                        tint = FrostWhite,
+                        tint = Color(0xFFF5F5F7),
                         modifier = Modifier.size(28.dp)
                     )
                 }
 
-                // Google Pixel Main Play/Pause Button: Elevated Pill/Squircle (72.dp x 72.dp, corner radius 24.dp, solid #E2E8F0)
+                // Glassy UI Prominent Blue Glass Play/Pause Slab (Resting just above page, 74dp)
                 Box(
                     modifier = Modifier
-                        .size(72.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(PixelPlayButtonLight)
-                        .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(24.dp))
+                        .size(74.dp)
+                        .shadow(
+                            elevation = 16.dp,
+                            shape = RoundedCornerShape(26.dp),
+                            spotColor = Color(0x770067D9),
+                            ambientColor = Color(0x55000000)
+                        )
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                listOf(
+                                    Color(0xFF0D7EFA),
+                                    Color(0xFF0067D9)
+                                )
+                            )
+                        )
+                        .border(
+                            1.2.dp,
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.55f), // Specular rim reflection
+                                    Color.White.copy(alpha = 0.12f)
+                                )
+                            ),
+                            RoundedCornerShape(26.dp)
+                        )
                         .clickable {
                             view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                             onPlayPauseClick()
@@ -653,7 +700,7 @@ fun NowPlayingScreen(
                 ) {
                     if (isBuffering) {
                         CircularProgressIndicator(
-                            color = PixelPlayIconDark,
+                            color = Color.White,
                             strokeWidth = 3.dp,
                             modifier = Modifier.size(28.dp)
                         )
@@ -661,45 +708,69 @@ fun NowPlayingScreen(
                         Icon(
                             imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                             contentDescription = if (isPlaying) "Pause" else "Play",
-                            tint = PixelPlayIconDark,
-                            modifier = Modifier.size(38.dp)
+                            tint = Color.White,
+                            modifier = Modifier.size(40.dp)
                         )
                     }
                 }
 
-                // Next Button (Squircle)
+                // Next Button (Glassy Slab)
                 IconButton(
                     onClick = {
                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                         onNextClick()
                     },
                     modifier = Modifier
-                        .size(52.dp)
+                        .size(54.dp)
                         .clip(RoundedCornerShape(22.dp))
-                        .background(LiquidPillBackground)
-                        .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(22.dp))
+                        .background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                listOf(Color(0x33FFFFFF), Color(0x14FFFFFF))
+                            )
+                        )
+                        .border(
+                            1.dp,
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.08f))
+                            ),
+                            RoundedCornerShape(22.dp)
+                        )
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.SkipNext,
                         contentDescription = "Next",
-                        tint = FrostWhite,
+                        tint = Color(0xFFF5F5F7),
                         modifier = Modifier.size(28.dp)
                     )
                 }
 
-                // Repeat Toggle (Squircle)
+                // Repeat Toggle (Glassy UI Pill Slab)
                 IconButton(
                     onClick = onToggleRepeat,
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(46.dp)
                         .clip(RoundedCornerShape(22.dp))
-                        .background(if (repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF) LiquidAccentGlow else LiquidPillBackground)
-                        .border(1.dp, if (repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF) LiquidAccentCyan else LiquidBorderSubtle, RoundedCornerShape(22.dp))
+                        .background(
+                            if (repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF) {
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(Color(0x550067D9), Color(0x330067D9))
+                                )
+                            } else {
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(Color(0x22FFFFFF), Color(0x0FFFFFFF))
+                                )
+                            }
+                        )
+                        .border(
+                            1.dp,
+                            if (repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF) Color(0x800067D9) else Color(0x26FFFFFF),
+                            RoundedCornerShape(22.dp)
+                        )
                 ) {
                     Icon(
                         imageVector = if (repeatMode == androidx.media3.common.Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
                         contentDescription = "Repeat",
-                        tint = if (repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF) LiquidAccentCyan else FrostSilver,
+                        tint = if (repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF) Color.White else Color(0xFF8E8E93),
                         modifier = Modifier.size(22.dp)
                     )
                 }

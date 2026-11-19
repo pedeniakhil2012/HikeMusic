@@ -61,22 +61,33 @@ class AudioStreamRepository @Inject constructor() {
     )
 
     private val CLIENTS = listOf(
-        // iOS Watch Client: Returns pristine direct audio streams without cipher decoding
+        // 1. Apple VisionOS Client: Pristine unthrottled direct audio streams (AAC itag 140 & Opus itag 251)
+        // without 1MB cut-off or bot challenge. Supports full scrubbing, seeking, and downloads.
         InnerTubeClient(
-            name = "IOS",
-            version = "21.10.3",
+            name = "VISIONOS",
+            version = "0.1",
             apiKey = "AIzaSyB-63vPrdThhKuerbB2N_l7Kwwcxj6yUAc",
-            userAgent = "com.google.ios.youtube/21.10.3 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X;)",
-            clientId = "5",
-            clientScreen = "WATCH",
-            osName = "iPhone",
-            osVersion = "18.1.0.22B83",
+            userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+            osName = "visionOS",
+            osVersion = "1.3.21O771",
             deviceMake = "Apple",
-            deviceModel = "iPhone16,2",
-            formatVersion = "2",
+            deviceModel = "RealityDevice14,1",
+            formatVersion = "1",
             gl = "US"
         ),
-        // Android VR Client (Oculus Quest 3): Token-free mobile streaming client
+        InnerTubeClient(
+            name = "VISIONOS",
+            version = "0.1",
+            apiKey = "AIzaSyB-63vPrdThhKuerbB2N_l7Kwwcxj6yUAc",
+            userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+            osName = "visionOS",
+            osVersion = "1.3.21O771",
+            deviceMake = "Apple",
+            deviceModel = "RealityDevice14,1",
+            formatVersion = "1",
+            gl = "IN"
+        ),
+        // 2. Android VR Client (Oculus Quest 3): Token-free mobile streaming client
         InnerTubeClient(
             name = "ANDROID_VR",
             version = "1.60.19",
@@ -91,21 +102,7 @@ class AudioStreamRepository @Inject constructor() {
             formatVersion = "1",
             gl = "US"
         ),
-        // Android Mobile Client (Pixel 8)
-        InnerTubeClient(
-            name = "ANDROID",
-            version = "20.10.38",
-            apiKey = "AIzaSyD-p045F_WzU-vA_YgX20SCx4KAo",
-            userAgent = "com.google.android.youtube/20.10.38 (Linux; U; Android 14; Pixel 8) gzip",
-            clientId = "3",
-            osName = "Android",
-            osVersion = "14",
-            deviceMake = "Google",
-            deviceModel = "Pixel 8",
-            androidSdkVersion = 34,
-            formatVersion = "1",
-            gl = "IN"
-        ),
+        // 3. Android Mobile Client (Pixel 8)
         InnerTubeClient(
             name = "ANDROID",
             version = "20.10.38",
@@ -378,13 +375,26 @@ class AudioStreamRepository @Inject constructor() {
         return null
     }
 
+    fun evictCache(videoId: String) {
+        streamCache.remove(videoId)
+    }
+
     private fun probePlayable(url: String, userAgent: String): Boolean {
+        // Probe at 1 MiB boundary (1048576-1310719) if contentLength allows,
+        // or 0-262143 for smaller files. This completely eliminates streams that cut off after 1MB!
+        val clenMatch = Regex("[?&]clen=([0-9]+)").find(url)
+        val clen = clenMatch?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+        val rangeHeader = if (clen > 1_500_000L) {
+            "bytes=1048576-1310719"
+        } else {
+            "bytes=0-262143"
+        }
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", userAgent)
             .header("Accept", "audio/*,*/*;q=0.8")
             .header("Accept-Encoding", "identity")
-            .header("Range", "bytes=0-262143")
+            .header("Range", rangeHeader)
             .build()
         return try {
             httpClient.newCall(request).execute().use { response ->

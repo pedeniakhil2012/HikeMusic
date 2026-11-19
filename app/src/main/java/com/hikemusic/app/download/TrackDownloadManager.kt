@@ -140,18 +140,15 @@ class TrackDownloadManager(
                 val formatBadge = if (isOpus) "OPUS 160k" else "AAC 130k"
                 val targetFile = File(storageDir, "$safeId.$ext")
 
+                val mediaUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
+
                 val requestBuilder = Request.Builder()
                     .url(streamUrl)
+                    .header("User-Agent", mediaUserAgent)
                     .header("Accept", "audio/*,*/*;q=0.8")
                     .header("Accept-Encoding", "identity")
                     .header("Range", "bytes=0-")
                     .header("Connection", "keep-alive")
-
-                val host = try { java.net.URI(streamUrl).host ?: "" } catch (e: Exception) { "" }
-                if (host.contains("googlevideo.com") || host.contains("youtube.com")) {
-                    requestBuilder.header("Origin", "https://music.youtube.com")
-                    requestBuilder.header("Referer", "https://music.youtube.com/")
-                }
 
                 var request = requestBuilder.build()
                 var call = client.newCall(request)
@@ -159,10 +156,11 @@ class TrackDownloadManager(
 
                 var response = call.execute()
 
-                // If initial URL returned 403 (token expired), retry once with fresh URL
+                // If initial URL returned 403 (token expired or client mismatch), evict and retry once with fresh URL
                 if (response.code == 403) {
                     response.close()
-                    val freshUrl = com.hikemusic.app.data.repository.AudioStreamRepository.getInstance().getPlayableAudioUrl(track.id)
+                    com.hikemusic.app.data.repository.AudioStreamRepository.getInstance().evictCache(track.id)
+                    val freshUrl = com.hikemusic.app.data.repository.AudioStreamRepository.getInstance().getPlayableAudioUrl(track.id, excludeUrl = streamUrl)
                     if (!freshUrl.isNullOrBlank()) {
                         streamUrl = freshUrl
                         val retryReq = requestBuilder.url(freshUrl).build()
@@ -183,7 +181,9 @@ class TrackDownloadManager(
                         return@launch
                     }
 
-                    val totalBytes = body.contentLength()
+                    val contentRange = resp.header("Content-Range")
+                    val parsedTotal = contentRange?.let { Regex("""/\s*(\d+)\s*$""").find(it)?.groupValues?.get(1)?.toLongOrNull() }
+                    val totalBytes = if (body.contentLength() > 0) body.contentLength() else (parsedTotal ?: -1L)
                     var downloaded = 0L
                     val inputStream = body.byteStream()
                     val outputStream = FileOutputStream(downloadFile)

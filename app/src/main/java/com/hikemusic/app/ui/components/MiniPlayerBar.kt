@@ -106,16 +106,28 @@ fun MiniPlayerBar(
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 4.dp)
                 .shadow(
-                    elevation = 14.dp,
+                    elevation = 16.dp,
                     shape = RoundedCornerShape(22.dp),
-                    spotColor = Color(0x33007AFF),
-                    ambientColor = Color(0x18000000)
+                    spotColor = Color(0x550067D9),
+                    ambientColor = Color(0x66000000)
                 )
                 .clip(RoundedCornerShape(22.dp))
-                .background(Color.White.copy(alpha = 0.92f))
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0xEE2A2A32),
+                            Color(0xDD1C1C22)
+                        )
+                    )
+                )
                 .border(
                     width = 1.dp,
-                    color = Color.White.copy(alpha = 0.95f),
+                    brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.35f), // Specular top rim
+                            Color.White.copy(alpha = 0.08f)
+                        )
+                    ),
                     shape = RoundedCornerShape(22.dp)
                 )
         ) {
@@ -192,16 +204,28 @@ fun MiniPlayerBar(
 
                     Spacer(modifier = Modifier.width(6.dp))
 
-                    // Play / Pause tactile circular button
+                    // Play / Pause prominent glass button
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(42.dp)
                             .graphicsLayer {
                                 scaleX = playScale
                                 scaleY = playScale
                             }
+                            .shadow(elevation = 6.dp, shape = CircleShape, spotColor = Color(0x660067D9))
                             .clip(CircleShape)
-                            .background(AppleDynamicBlue)
+                            .background(
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(Color(0xFF0D7EFA), Color(0xFF0067D9))
+                                )
+                            )
+                            .border(
+                                width = 1.dp,
+                                brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(Color.White.copy(alpha = 0.5f), Color.Transparent)
+                                ),
+                                shape = CircleShape
+                            )
                             .clickable(
                                 interactionSource = playInteractionSource,
                                 indication = null,
@@ -244,7 +268,7 @@ fun MiniPlayerBar(
                         Icon(
                             imageVector = Icons.Rounded.SkipNext,
                             contentDescription = "Next Track",
-                            tint = Color(0xFF64748B),
+                            tint = Color(0xFFB8B8BE),
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -257,7 +281,7 @@ fun MiniPlayerBar(
                         .fillMaxWidth()
                         .height(2.5.dp),
                     color = AppleDynamicBlue,
-                    trackColor = Color(0x14000000)
+                    trackColor = Color(0x26FFFFFF)
                 )
             }
         }

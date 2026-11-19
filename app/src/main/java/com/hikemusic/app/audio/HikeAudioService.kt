@@ -69,8 +69,7 @@ class HikeAudioService : MediaSessionService() {
             .build()
 
         // 1. Configure dedicated high-performance OkHttpClient for continuous audio streaming
-        val youtubeAndroidUserAgent = "com.google.android.youtube/20.10.38 (Linux; U; Android 14; Pixel 8)"
-        val standardBrowserUserAgent = "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/UQ1A.240205.004) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
+        val standardBrowserUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
 
         val streamingHttpClient = OkHttpClient.Builder()
             .connectionPool(ConnectionPool(8, 5, TimeUnit.MINUTES))
@@ -81,30 +80,50 @@ class HikeAudioService : MediaSessionService() {
             .retryOnConnectionFailure(true)
             .addInterceptor { chain ->
                 val origReq = chain.request()
-                val host = origReq.url.host
-                val isYouTubeHost = host.contains("googlevideo.com") || host.contains("youtube.com")
                 val reqBuilder = origReq.newBuilder()
-                    .header("Accept", "*/*")
+                    .header("Accept", "audio/*,*/*;q=0.8")
                     .header("Accept-Encoding", "identity")
 
-                if (isYouTubeHost) {
-                    reqBuilder.header("User-Agent", youtubeAndroidUserAgent)
-                } else {
+                if (origReq.header("User-Agent").isNullOrBlank()) {
                     reqBuilder.header("User-Agent", standardBrowserUserAgent)
                 }
                 chain.proceed(reqBuilder.build())
             }
             .build()
 
-        // 2. Wrap in OkHttpDataSource with standard mobile headers
+        // 2. Wrap in OkHttpDataSource with standard headers
         val okHttpDataSourceFactory = OkHttpDataSource.Factory(streamingHttpClient)
             .setUserAgent(standardBrowserUserAgent)
 
-        // 3. Wrap in ChunkedRangeDataSource for YouTube bounded range chunks (256 KB) to prevent HTTP 403 Forbidden
+        // 3. Wrap in ChunkedRangeDataSource for YouTube bounded range chunks (512 KB) to prevent HTTP 403 Forbidden
         val chunkedDataSourceFactory = androidx.media3.datasource.DataSource.Factory {
             ChunkedRangeDataSource(
                 upstream = okHttpDataSourceFactory.createDataSource(),
-                chunkSize = ChunkedRangeDataSource.DEFAULT_CHUNK_SIZE
+                chunkSize = ChunkedRangeDataSource.DEFAULT_CHUNK_SIZE,
+                refresher = { failedUri ->
+                    try {
+                        val currentTrack = AudioPlayerManager.getInstance(this).currentTrack.value
+                        if (currentTrack != null) {
+                            com.hikemusic.app.data.repository.AudioStreamRepository.getInstance().evictCache(currentTrack.id)
+                            val refreshed = kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+                                com.hikemusic.app.data.repository.AudioStreamRepository.getInstance()
+                                    .getPlayableAudioUrl(currentTrack.id, excludeUrl = failedUri.toString())
+                            }
+                            if (!refreshed.isNullOrBlank() && refreshed != failedUri.toString()) {
+                                ChunkedRangeDataSource.Replacement(
+                                    uri = android.net.Uri.parse(refreshed),
+                                    requestHeaders = mapOf(
+                                        "User-Agent" to standardBrowserUserAgent,
+                                        "Accept" to "audio/*,*/*;q=0.8",
+                                        "Accept-Encoding" to "identity"
+                                    )
+                                )
+                            } else null
+                        } else null
+                    } catch (e: Exception) {
+                        null
+                    }
+                }
             )
         }
 
@@ -233,6 +252,21 @@ class HikeAudioService : MediaSessionService() {
                 }
             }
 
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                Log.d("HikeAudioService", "onIsPlayingChanged: isPlaying=$isPlaying")
+                if (!isPlaying) {
+                    // When music is paused or stopped, release the foreground media playback lock!
+                    // This allows other apps (Instagram, TikTok, Reels, YouTube, Calls) to acquire audio focus
+                    // without their audio getting muted by Android OS audio policy manager.
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                        stopForeground(STOP_FOREGROUND_DETACH)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        stopForeground(false)
+                    }
+                }
+            }
+
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 Log.d("HikeAudioService", "onAudioSessionIdChanged: $audioSessionId")
                 if (audioSessionId != C.AUDIO_SESSION_ID_UNSET && audioSessionId != 0) {
@@ -291,13 +325,43 @@ class HikeAudioService : MediaSessionService() {
         return mediaSession
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        Log.i("HikeAudioService", "onTaskRemoved: app closed/swiped from recents. Releasing playback and audio focus.")
+        val p = player
+        if (p != null) {
+            p.stop()
+            p.clearMediaItems()
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } else {
+            @Suppress("DEPRECATION")
+            stopForeground(true)
+        }
+        val manager = getSystemService(NotificationManager::class.java)
+        manager?.cancel(NOTIFICATION_ID)
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
+        Log.i("HikeAudioService", "onDestroy: releasing all audio resources and media session.")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } else {
+            @Suppress("DEPRECATION")
+            stopForeground(true)
+        }
+        val manager = getSystemService(NotificationManager::class.java)
+        manager?.cancel(NOTIFICATION_ID)
+
         audioEffectManager?.release()
         audioEffectManager = null
         spatialAudioEngine?.release()
         spatialAudioEngine = null
 
         mediaSession?.run {
+            player.stop()
             player.release()
             release()
             mediaSession = null

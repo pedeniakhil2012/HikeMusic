@@ -5,129 +5,179 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 // =========================================================================
-// Apple Light-Mode Liquid Glass Design System
+// Glassy UI Design System (github.com/alexburlis/glassyui)
+// Charcoal background, refractive glass surfaces, prominent blue glass buttons,
+// and restrained Vermilion accents (#f04a28).
 // =========================================================================
 
-// Base Canvas: Pure ceramic / soft snow white (#F8FAFC to #FFFFFF)
-val CeramicCanvasLight = Color(0xFFF8FAFC)
-val CeramicCanvasDark = Color(0xFFFFFFFF)
-val CeramicCanvasGlow = Color(0xFFF1F5F9)
+// Canvas & Base Surfaces: Charcoal (#1C1C1E) allows glass to refract artwork and light
+val GlassyCanvasDark = Color(0xFF1C1C1E)
+val GlassyCanvasTile = Color(0xFF2C2C2E)
+val GlassyCanvasElevated = Color(0xFF222226)
 
-val EmeraldCanvas = CeramicCanvasLight
-val EmeraldCanvasDark = CeramicCanvasDark
+val CeramicCanvasLight = GlassyCanvasDark
+val CeramicCanvasDark = GlassyCanvasDark
+val CeramicCanvasGlow = Color(0xFF24242A)
+
+val EmeraldCanvas = GlassyCanvasDark
+val EmeraldCanvasDark = GlassyCanvasDark
 val EmeraldCanvasGlow = CeramicCanvasGlow
-val LiquidCanvas = CeramicCanvasLight
-val LiquidCanvasPure = Color(0xFFFFFFFF)
-val ObsidianSpaceCanvas = CeramicCanvasLight
-val ObsidianSpaceDark = CeramicCanvasDark
+val LiquidCanvas = GlassyCanvasDark
+val LiquidCanvasPure = GlassyCanvasDark
+val ObsidianSpaceCanvas = GlassyCanvasDark
+val ObsidianSpaceDark = GlassyCanvasDark
 
-// Liquid Glass Cards: Translucent pure-white surfaces with frosted backdrop blur
-val AppleLiquidGlassSurface = Color(0xB3FFFFFF) // Color.White.copy(alpha = 0.70f)
-val AppleLiquidGlassSurfaceElevated = Color(0xCCFFFFFF) // Color.White.copy(alpha = 0.80f)
-val AppleLiquidGlassBorder = Color(0xE6FFFFFF) // Color.White.copy(alpha = 0.90f)
-val AppleLiquidGlassBorderCrisp = Color(0xE6FFFFFF) // Color.White.copy(alpha = 0.90f)
+// Glass Surfaces: Frosted translucent slabs with specular rim light reflections
+val GlassySurface = Color(0xB326262C) // 70% opacity frosted charcoal
+val GlassySurfaceElevated = Color(0xD92E2E36) // 85% opacity
+val GlassyBorderCrisp = Color(0x38FFFFFF) // Specular top rim light
+val GlassyBorderSubtle = Color(0x1AFFFFFF) // Ambient border
+val GlassyDockBackdrop = Color(0xDD202026) // Floating glass dock shelf
 
-val AppleMusicGlassSurface = AppleLiquidGlassSurface
-val AppleMusicGlassBorder = AppleLiquidGlassBorder
-val EmeraldSurfaceContainer = AppleLiquidGlassSurface
-val EmeraldSurfaceCard = AppleLiquidGlassSurfaceElevated
-val EmeraldSurfaceElevated = AppleLiquidGlassSurfaceElevated
-val LiquidSurfaceDark = AppleLiquidGlassSurface
-val LiquidSurfaceLight = AppleLiquidGlassSurfaceElevated
-val LiquidSurfaceCard = AppleLiquidGlassSurface
-val LiquidPillBackground = Color(0xB3FFFFFF) // Color.White.copy(alpha = 0.70f)
-val LiquidPillElevated = Color(0xE6FFFFFF)
+val AppleLiquidGlassSurface = GlassySurface
+val AppleLiquidGlassSurfaceElevated = GlassySurfaceElevated
+val AppleLiquidGlassBorder = GlassyBorderCrisp
+val AppleLiquidGlassBorderCrisp = GlassyBorderCrisp
 
-// Borders: Thin, crisp frosted outer stroke
-val LiquidBorderCrisp = AppleLiquidGlassBorder
-val LiquidBorderSubtle = Color(0x1F0F172A)
-val EmeraldBorderFrosted = AppleLiquidGlassBorder
-val EmeraldBorderCrisp = AppleLiquidGlassBorderCrisp
+val AppleMusicGlassSurface = GlassySurface
+val AppleMusicGlassBorder = GlassyBorderCrisp
+val EmeraldSurfaceContainer = GlassySurface
+val EmeraldSurfaceCard = GlassySurfaceElevated
+val EmeraldSurfaceElevated = GlassySurfaceElevated
+val LiquidSurfaceDark = GlassySurface
+val LiquidSurfaceLight = GlassySurfaceElevated
+val LiquidSurfaceCard = GlassySurfaceElevated
+val LiquidPillBackground = Color(0x33FFFFFF)
+val LiquidPillElevated = Color(0x4DFFFFFF)
 
-// Accent & Dynamic Colors
-val AppleDynamicBlue = Color(0xFF007AFF)
-val AppleDynamicBlueGlow = Color(0x1A007AFF)
-val AppleDynamicBlueLight = Color(0x33007AFF)
-val AppleAccentEmerald = Color(0xFF10B981)
+// Borders
+val LiquidBorderCrisp = GlassyBorderCrisp
+val LiquidBorderSubtle = GlassyBorderSubtle
+val EmeraldBorderFrosted = GlassyBorderCrisp
+val EmeraldBorderCrisp = GlassyBorderCrisp
 
-val LiquidAccentCyan = AppleDynamicBlue
-val LiquidAccentSlate = AppleDynamicBlue
-val LiquidAccentGlow = AppleDynamicBlueGlow
+// Accent & Prominent Actions (Glassy UI Blue #0067d9 & Vermilion #f04a28)
+val GlassyProminentBlue = Color(0xFF0067D9)
+val GlassyProminentBlueGlow = Color(0x400067D9)
+val GlassyVermilion = Color(0xFFF04A28) // Glassy UI ribbon signature underside accent
+
+val AppleDynamicBlue = GlassyProminentBlue
+val AppleDynamicBlueGlow = GlassyProminentBlueGlow
+val AppleDynamicBlueLight = Color(0x330067D9)
+val AppleAccentEmerald = Color(0xFF33D69F) // Glassy UI Jade tone
+
+val LiquidAccentCyan = GlassyProminentBlue
+val LiquidAccentSlate = GlassyProminentBlue
+val LiquidAccentGlow = GlassyProminentBlueGlow
 val EmeraldAccentGreen = AppleAccentEmerald
 val EmeraldAccentLeaf = AppleAccentEmerald
-val EmeraldAccentGlow = Color(0x3310B981)
-val GlowingSearchBlue = AppleDynamicBlue
-val GlowingSearchEmerald = AppleDynamicBlue
+val EmeraldAccentGlow = Color(0x3333D69F)
+val GlowingSearchBlue = GlassyProminentBlue
+val GlowingSearchEmerald = GlassyProminentBlue
 
 // Interactive Control Elements
-val PixelPlayButtonLight = Color(0xFF0F172A) // High-contrast deep charcoal pill play button on light canvas
+val PixelPlayButtonLight = GlassyProminentBlue
 val PixelPlayIconDark = Color(0xFFFFFFFF)
-val LiquidControlPlay = Color(0xFF0F172A)
+val LiquidControlPlay = GlassyProminentBlue
 val LiquidControlIconDark = Color(0xFFFFFFFF)
-val EmeraldDockBackdrop = Color(0xB3FFFFFF) // Color.White.copy(alpha = 0.70f)
+val EmeraldDockBackdrop = GlassyDockBackdrop
 
-// Typography & Legibility (Deep charcoal/black #0F172A for titles, soft slate #475569 for metadata)
-val TextPureWhite = Color(0xFF0F172A)
-val FrostWhite = Color(0xFF0F172A)
-val FrostSilver = Color(0xFF475569) // Soft slate
-val FrostIce = Color(0xFF334155)
-val IceMuted = Color(0xFF64748B)
-val GlassTint = Color(0x1A0F172A)
-val LiquidDurationText = Color(0xFF475569)
+// Typography & Legibility (SF Pro inspired high-contrast palette)
+val TextPureWhite = Color(0xFFF5F5F7) // Pure crisp white
+val FrostWhite = Color(0xFFF5F5F7)
+val FrostSilver = Color(0xFFB8B8BE) // Soft silver secondary
+val FrostIce = Color(0xFFD4D4D8)
+val IceMuted = Color(0xFF8E8E93)
+val GlassTint = Color(0x1AFFFFFF)
+val LiquidDurationText = Color(0xFFB8B8BE)
 
-val TextPrimary = Color(0xFF0F172A)
-val TextSecondary = Color(0xFF475569)
-val TextMuted = Color(0xFF64748B)
-val TextSubtle = Color(0xFF475569)
+val TextPrimary = Color(0xFFF5F5F7)
+val TextSecondary = Color(0xFFB8B8BE)
+val TextTertiary = Color(0xFF8E8E93)
+val TextMuted = Color(0xFF8E8E93) // Tertiary text
+val TextSubtle = Color(0xFF71717A)
 
 // Backward-compatible obsidian & glass aliases
-val ObsidianBase = CeramicCanvasLight
-val ObsidianElevated = Color(0xFFF1F5F9)
-val ObsidianSurface = AppleLiquidGlassSurface
-val ObsidianCard = AppleLiquidGlassSurfaceElevated
+val ObsidianBase = GlassyCanvasDark
+val ObsidianElevated = GlassyCanvasTile
+val ObsidianSurface = GlassySurface
+val ObsidianCard = GlassySurfaceElevated
 
-val GlassSurface = LiquidPillBackground
-val GlassSurfaceElevated = LiquidPillElevated
-val GlassSurfaceHover = Color(0x33000000)
-val GlassBorder = LiquidBorderCrisp
-val GlassBorderSubtle = LiquidBorderSubtle
-val GlassGlow = LiquidAccentGlow
+val GlassSurface = GlassySurface
+val GlassSurfaceElevated = GlassySurfaceElevated
+val GlassSurfaceHover = Color(0x33FFFFFF)
+val GlassBorder = GlassyBorderCrisp
+val GlassBorderSubtle = GlassyBorderSubtle
+val GlassGlow = GlassyProminentBlueGlow
 
-// Functional Status
-val SuccessGlass = Color(0xFF10B981)
-val ErrorGlass = Color(0xFFEF4444)
+// Functional Status (Glassy UI Tones)
+val SuccessGlass = Color(0xFF33D69F) // Jade
+val ErrorGlass = Color(0xFFFF5C7A) // Rose
+val WarningGlass = Color(0xFFFFBD38) // Gold
 val YouTubeRed = Color(0xFFFF0033)
-val YouTubeGlass = Color(0x1AFF0033)
+val YouTubeGlass = Color(0x26FF0033)
 
-val NeonCyan = AppleDynamicBlue
-val NeonPurple = Color(0xFF8B5CF6)
-val OledBlack = CeramicCanvasLight
-val OledDarkSurface = CeramicCanvasDark
-val OledCardSurface = AppleLiquidGlassSurface
-val OledCardBorder = GlassBorderSubtle
-val GlassDark = AppleLiquidGlassSurface
-val GlassWhite = GlassSurface
-val GlassWhiteBorder = GlassBorder
-val EmeraldGreen = SuccessGlass
-val TextTertiary = TextMuted
+val NeonCyan = GlassyProminentBlue
+val NeonPurple = Color(0xFF9B80FF) // Violet
+val OledBlack = GlassyCanvasDark
+val OledDarkSurface = GlassyCanvasTile
 
 /**
- * Apple Light-Mode Liquid Glass Modifier
- * Translucent pure-white surfaces with frosted white borders
+ * Glassy UI Refractive Surface Modifier
+ * Translucent frosted glass slab with specular top rim light and subtle ambient border
  */
 fun Modifier.appleLiquidGlass(
     cornerRadius: Dp = 22.dp,
-    alpha: Float = 0.70f
+    alpha: Float = 0.75f
 ): Modifier = this
     .clip(RoundedCornerShape(cornerRadius))
-    .background(Color.White.copy(alpha = alpha))
+    .background(
+        Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFF2C2C34).copy(alpha = alpha),
+                Color(0xFF1E1E24).copy(alpha = alpha)
+            )
+        )
+    )
     .border(
         width = 1.dp,
-        color = Color.White.copy(alpha = 0.90f),
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.32f), // Specular rim reflection
+                Color.White.copy(alpha = 0.08f)  // Soft ambient edge
+            )
+        ),
+        shape = RoundedCornerShape(cornerRadius)
+    )
+
+/**
+ * Glassy UI Prominent Button Modifier (Blue Tinted Glass)
+ */
+fun Modifier.glassyProminentButton(
+    cornerRadius: Dp = 24.dp
+): Modifier = this
+    .clip(RoundedCornerShape(cornerRadius))
+    .background(
+        Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFF0D7EFA),
+                Color(0xFF0067D9)
+            )
+        )
+    )
+    .border(
+        width = 1.dp,
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.45f), // Top rim highlight
+                Color.White.copy(alpha = 0.12f)
+            )
+        ),
         shape = RoundedCornerShape(cornerRadius)
     )
