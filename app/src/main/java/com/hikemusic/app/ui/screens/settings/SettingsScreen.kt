@@ -1,8 +1,14 @@
 package com.hikemusic.app.ui.screens.settings
 
+import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,47 +28,32 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BlurOn
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Equalizer
-import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.HighQuality
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.Lyrics
-import androidx.compose.material.icons.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material.icons.rounded.SurroundSound
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -76,40 +67,30 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.hikemusic.app.R
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.hikemusic.app.R
 import com.hikemusic.app.data.repository.AuthRepository
+import com.hikemusic.app.data.tidb.TiDBManager
 import com.hikemusic.app.model.AppThemeMode
 import com.hikemusic.app.model.AudioQualityTier
 import com.hikemusic.app.model.SpatialAudioSettings
-import com.hikemusic.app.model.SpatialPreset
 import com.hikemusic.app.model.UserSession
-import com.hikemusic.app.ui.components.AccountProfileBottomSheet
 import com.hikemusic.app.ui.components.AudioQualityBottomSheet
 import com.hikemusic.app.ui.components.AvatarCropDialog
-import com.hikemusic.app.ui.components.DeveloperCreditsSection
 import com.hikemusic.app.ui.components.EnhancedAboutSection
 import com.hikemusic.app.ui.components.EqualizerSheet
+import com.hikemusic.app.ui.components.HikeAccountAuthDialog
 import com.hikemusic.app.ui.components.UserProfileBottomSheet
-import com.hikemusic.app.ui.components.GlassmorphicCard
-import com.hikemusic.app.ui.components.SpatialAudioVisualizer
-import com.hikemusic.app.ui.components.SpatialSettingsSheet
+import com.hikemusic.app.ui.theme.AppleDynamicBlue
+import com.hikemusic.app.ui.theme.AppleLiquidGlassBorder
 import com.hikemusic.app.ui.theme.FrostSilver
 import com.hikemusic.app.ui.theme.FrostWhite
-import com.hikemusic.app.ui.theme.LiquidAccentCyan
-import com.hikemusic.app.ui.theme.LiquidAccentGlow
-import com.hikemusic.app.ui.theme.LiquidAccentSlate
-import com.hikemusic.app.ui.theme.LiquidBorderCrisp
-import com.hikemusic.app.ui.theme.LiquidBorderSubtle
 import com.hikemusic.app.ui.theme.LiquidCanvas
 import com.hikemusic.app.ui.theme.LiquidDurationText
 import com.hikemusic.app.ui.theme.LiquidPillBackground
-import com.hikemusic.app.ui.theme.LiquidPillElevated
-import com.hikemusic.app.ui.theme.LiquidSurfaceDark
 import com.hikemusic.app.ui.theme.TextPureWhite
 import com.hikemusic.app.util.NetworkMonitor
-import com.hikemusic.app.util.SocialIntentHelper
 import kotlinx.coroutines.launch
 
 @Composable
@@ -133,14 +114,12 @@ fun SettingsScreen(
     val context = LocalContext.current
     var showQualitySheet by remember { mutableStateOf(false) }
     var showAccountSheet by remember { mutableStateOf(false) }
-    var showSpatialSheet by remember { mutableStateOf(false) }
     var showEqualizerSheet by remember { mutableStateOf(false) }
     var showClearConfirmDialog by remember { mutableStateOf(false) }
     var showAuthDialog by remember { mutableStateOf(false) }
-    var showGitHubLogin by remember { mutableStateOf(false) }
-    var authDialogTab by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var authDialogTab by remember { mutableIntStateOf(0) }
     var showCropDialog by remember { mutableStateOf(false) }
-    var cropTargetUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var cropTargetUri by remember { mutableStateOf<Uri?>(null) }
 
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -161,7 +140,7 @@ fun SettingsScreen(
                     val currentUid = userSession.userId.toLongOrNull()
                     if (currentUid != null) {
                         try {
-                            com.hikemusic.app.data.tidb.TiDBManager.getInstance().updateUserProfile(
+                            TiDBManager.getInstance().updateUserProfile(
                                 userId = currentUid,
                                 fullName = userSession.displayName,
                                 phoneNumber = null,
@@ -172,15 +151,13 @@ fun SettingsScreen(
                         }
                     }
                     authRepository.updateAvatarUrl(croppedPath)
-                    android.widget.Toast.makeText(context, "Avatar DP updated & synced with Hike Cloud!", android.widget.Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Avatar DP updated & synced with Hike Cloud!", Toast.LENGTH_SHORT).show()
                 }
             }
         )
     }
 
     val isManualOffline by networkMonitor.isManualOffline.collectAsState()
-
-    // Experimental Liquid Glass Toggle Switch
     var liquidGlassEnabled by remember { mutableStateOf(true) }
     var gaplessPlayback by remember { mutableStateOf(true) }
 
@@ -189,23 +166,22 @@ fun SettingsScreen(
             .fillMaxSize()
             .background(LiquidCanvas)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp, vertical = 14.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
             .padding(bottom = 120.dp)
     ) {
-        // Settings Header
+        // Expressive Header (LastWave-Native style)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 10.dp),
+                .padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Tune,
-                contentDescription = null,
-                tint = LiquidAccentCyan,
-                modifier = Modifier.size(24.dp)
+            IconBadge(
+                icon = Icons.Rounded.Tune,
+                container = AppleDynamicBlue.copy(alpha = 0.12f),
+                tint = AppleDynamicBlue
             )
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(12.dp))
             Column {
                 Text(
                     text = "Settings & Audio Lab",
@@ -214,148 +190,150 @@ fun SettingsScreen(
                     color = TextPureWhite
                 )
                 Text(
-                    text = "Preferences, streaming fidelity, and account sync",
+                    text = "Apple liquid glass, lossless resolution & cloud sync",
                     fontSize = 12.sp,
                     color = LiquidDurationText
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        // 1. Hike Cloud Account & Profile Section (TiDB Powered)
-        GlassmorphicCard(modifier = Modifier.fillMaxWidth()) {
+        // 1. Account & Profile Surface (GroupPosition.SINGLE)
+        Card(
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.88f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(0.8.dp, AppleLiquidGlassBorder, RoundedCornerShape(24.dp))
+        ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier.clickable { galleryLauncher.launch("image/*") }
-                        ) {
-                            if (userSession.isLoggedIn && !userSession.avatarUrl.isNullOrBlank()) {
-                                AsyncImage(
-                                    model = userSession.avatarUrl,
-                                    contentDescription = userSession.displayName,
-                                    modifier = Modifier
-                                        .size(64.dp)
-                                        .clip(CircleShape)
-                                        .border(2.dp, com.hikemusic.app.ui.theme.AppleDynamicBlue, CircleShape),
-                                    contentScale = ContentScale.Crop
-                                )
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .size(64.dp)
-                                        .clip(CircleShape)
-                                        .background(if (userSession.isLoggedIn) com.hikemusic.app.ui.theme.AppleDynamicBlue.copy(alpha = 0.15f) else LiquidAccentGlow)
-                                        .border(1.dp, LiquidBorderCrisp, CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.AccountCircle,
-                                        contentDescription = if (userSession.isLoggedIn) userSession.displayName else "Guest",
-                                        tint = if (userSession.isLoggedIn) com.hikemusic.app.ui.theme.AppleDynamicBlue else LiquidAccentCyan,
-                                        modifier = Modifier.size(42.dp)
-                                    )
-                                }
-                            }
-
-                            // Camera badge for one-tap photo crop
+                    Box(modifier = Modifier.clickable { galleryLauncher.launch("image/*") }) {
+                        if (userSession.isLoggedIn && !userSession.avatarUrl.isNullOrBlank()) {
+                            AsyncImage(
+                                model = userSession.avatarUrl,
+                                contentDescription = userSession.displayName,
+                                modifier = Modifier
+                                    .size(62.dp)
+                                    .clip(CircleShape)
+                                    .border(2.dp, AppleDynamicBlue, CircleShape),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
                             Box(
                                 modifier = Modifier
-                                    .size(22.dp)
-                                    .align(Alignment.BottomEnd)
+                                    .size(62.dp)
                                     .clip(CircleShape)
-                                    .background(com.hikemusic.app.ui.theme.AppleDynamicBlue)
-                                    .border(1.5.dp, Color.White, CircleShape),
+                                    .background(AppleDynamicBlue.copy(alpha = 0.12f))
+                                    .border(1.dp, AppleLiquidGlassBorder, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.PhotoCamera,
-                                    contentDescription = "Change DP",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(12.dp)
+                                    imageVector = Icons.Rounded.AccountCircle,
+                                    contentDescription = if (userSession.isLoggedIn) userSession.displayName else "Guest",
+                                    tint = AppleDynamicBlue,
+                                    modifier = Modifier.size(38.dp)
                                 )
                             }
                         }
 
-                        Spacer(modifier = Modifier.width(14.dp))
-
-                        Column {
-                            Text(
-                                text = if (userSession.isLoggedIn) userSession.displayName else "Guest Listener",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = FrostWhite
+                        // Camera badge for one-tap photo crop
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .align(Alignment.BottomEnd)
+                                .clip(CircleShape)
+                                .background(AppleDynamicBlue)
+                                .border(1.5.dp, Color.White, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PhotoCamera,
+                                contentDescription = "Change DP",
+                                tint = Color.White,
+                                modifier = Modifier.size(12.dp)
                             )
+                        }
+                    }
 
-                            Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.width(14.dp))
 
-                            Text(
-                                text = if (userSession.isLoggedIn) (userSession.email ?: "Hike Cloud Connected") else "Local storage • Free streaming (No account required)",
-                                fontSize = 11.sp,
-                                color = Color(0xFF8E8E93)
-                            )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (userSession.isLoggedIn) userSession.displayName else "Guest Listener",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPureWhite
+                        )
 
-                            Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(2.dp))
 
-                            if (userSession.isLoggedIn) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(Color(0x2E10B981))
-                                        .border(1.dp, Color(0x6610B981), RoundedCornerShape(10.dp))
-                                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        if (userSession.isGitHubConnected) {
-                                            Icon(
-                                                painter = painterResource(id = R.drawable.ic_github),
-                                                contentDescription = "GitHub",
-                                                tint = Color.White,
-                                                modifier = Modifier.size(12.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text(
-                                                text = "GitHub: @${userSession.githubUsername ?: userSession.shortName}",
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color.White
-                                            )
-                                        } else {
-                                            Icon(
-                                                imageVector = Icons.Rounded.CloudDone,
-                                                contentDescription = "Synced",
-                                                tint = Color(0xFF10B981),
-                                                modifier = Modifier.size(12.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text(
-                                                text = "Synced with Hike Cloud (TiDB)",
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color(0xFF10B981)
-                                            )
-                                        }
+                        Text(
+                            text = if (userSession.isLoggedIn) (userSession.email ?: "Hike Cloud Connected") else "Local vault • Free unthrottled streaming",
+                            fontSize = 12.sp,
+                            color = LiquidDurationText
+                        )
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        if (userSession.isLoggedIn) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0x2010B981))
+                                    .border(0.8.dp, Color(0x6010B981), RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 8.dp, vertical = 2.5.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (userSession.isGitHubConnected) {
+                                        Icon(
+                                            painter = painterResource(id = R.drawable.ic_github),
+                                            contentDescription = "GitHub",
+                                            tint = Color(0xFF0F172A),
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "GitHub: @${userSession.githubUsername ?: userSession.shortName}",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF0F172A)
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CloudDone,
+                                            contentDescription = "Synced",
+                                            tint = Color(0xFF10B981),
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "Synced with Hike Cloud (TiDB)",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF10B981)
+                                        )
                                     }
                                 }
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(LiquidPillBackground)
-                                        .padding(horizontal = 7.dp, vertical = 2.dp)
-                                ) {
-                                    Text(
-                                        text = "Guest Mode • Local Storage Only",
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = LiquidDurationText
-                                    )
-                                }
+                            }
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFFF1F5F9))
+                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "Guest Mode • Local Storage Only",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = LiquidDurationText
+                                )
                             }
                         }
                     }
@@ -365,15 +343,14 @@ fun SettingsScreen(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (!userSession.isLoggedIn) {
-                        // Sign In Button
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(com.hikemusic.app.ui.theme.AppleDynamicBlue)
+                                .background(AppleDynamicBlue)
                                 .clickable {
                                     authDialogTab = 0
                                     showAuthDialog = true
@@ -389,13 +366,12 @@ fun SettingsScreen(
                             )
                         }
 
-                        // Create Account Button
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color.White.copy(alpha = 0.08f))
-                                .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(12.dp))
+                                .background(Color(0xFFF1F5F9))
+                                .border(1.dp, AppleLiquidGlassBorder, RoundedCornerShape(12.dp))
                                 .clickable {
                                     authDialogTab = 1
                                     showAuthDialog = true
@@ -407,17 +383,16 @@ fun SettingsScreen(
                                 text = "Create Account",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = FrostWhite
+                                color = TextPureWhite
                             )
                         }
                     } else {
-                        // Profile & Cloud Details
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(com.hikemusic.app.ui.theme.AppleDynamicBlue.copy(alpha = 0.15f))
-                                .border(1.dp, com.hikemusic.app.ui.theme.AppleDynamicBlue.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                                .background(AppleDynamicBlue.copy(alpha = 0.12f))
+                                .border(1.dp, AppleDynamicBlue.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
                                 .clickable { showAccountSheet = true }
                                 .padding(vertical = 11.dp),
                             contentAlignment = Alignment.Center
@@ -426,21 +401,20 @@ fun SettingsScreen(
                                 text = "Profile & Cloud Sync",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = com.hikemusic.app.ui.theme.AppleDynamicBlue
+                                color = AppleDynamicBlue
                             )
                         }
 
-                        // Sign Out Button
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0x22F87171))
-                                .border(1.dp, Color(0x44F87171), RoundedCornerShape(12.dp))
+                                .background(Color(0x15EF4444))
+                                .border(1.dp, Color(0x35EF4444), RoundedCornerShape(12.dp))
                                 .clickable {
                                     scope.launch {
                                         authRepository.logout()
-                                        android.widget.Toast.makeText(context, "Signed out of Hike Cloud", android.widget.Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Signed out of Hike Cloud", Toast.LENGTH_SHORT).show()
                                     }
                                 }
                                 .padding(vertical = 11.dp),
@@ -450,7 +424,7 @@ fun SettingsScreen(
                                 text = "Sign Out",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFFF87171)
+                                color = Color(0xFFEF4444)
                             )
                         }
                     }
@@ -458,483 +432,182 @@ fun SettingsScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        // 2. Audio & Soundstage Lab Group
+        SectionLabel("Audio & Soundstage Lab")
+        SettingsGroup(rowCount = 4) { index, position ->
+            when (index) {
+                0 -> SettingsActionCard(
+                    icon = Icons.Rounded.HighQuality,
+                    iconContainer = Color(0xFFE0F2FE),
+                    iconTint = Color(0xFF0284C7),
+                    title = "Streaming Fidelity",
+                    subtitle = "${selectedQuality.title} • ${selectedQuality.description}",
+                    position = position,
+                    trailingBadge = selectedQuality.badge,
+                    onClick = { showQualitySheet = true }
+                )
+                1 -> SettingsToggleCard(
+                    icon = Icons.Rounded.GraphicEq,
+                    iconContainer = Color(0xFFEDE9FE),
+                    iconTint = Color(0xFF7C3AED),
+                    title = "Hardware 3D Spatial Engine",
+                    subtitle = "Binaural DSP convolution soundstage simulation",
+                    checked = spatialSettings.isEnabled,
+                    position = position,
+                    onCheckedChange = { onUpdateSpatialSettings(spatialSettings.copy(isEnabled = it)) }
+                )
+                2 -> SettingsActionCard(
+                    icon = Icons.Rounded.Equalizer,
+                    iconContainer = Color(0xFFDCFCE7),
+                    iconTint = Color(0xFF16A34A),
+                    title = "Parametric Equalizer",
+                    subtitle = "10-Band Graphic Parametric EQ & Bass Boost",
+                    position = position,
+                    onClick = { showEqualizerSheet = true }
+                )
+                3 -> SettingsToggleCard(
+                    icon = Icons.Rounded.AutoAwesome,
+                    iconContainer = Color(0xFFFEF3C7),
+                    iconTint = Color(0xFFD97706),
+                    title = "Gapless Playback",
+                    subtitle = "Seamless zero-latency track transitions",
+                    checked = gaplessPlayback,
+                    position = position,
+                    onCheckedChange = { gaplessPlayback = it }
+                )
+            }
+        }
 
-        // 2. Audio Quality Section (Tap to open AudioQualityBottomSheet)
-        Text(
-            text = "STREAMING RESOLUTION",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.2.sp,
-            color = LiquidDurationText
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-
-        GlassmorphicCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { showQualitySheet = true }
+        // Expandable Spatial Sliders if Spatial is ON
+        AnimatedVisibility(
+            visible = spatialSettings.isEnabled,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
         ) {
-            Row(
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.82f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(top = 4.dp)
+                    .border(0.8.dp, AppleLiquidGlassBorder, RoundedCornerShape(16.dp))
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(LiquidAccentGlow)
-                            .border(1.dp, LiquidBorderCrisp, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.HighQuality,
-                            contentDescription = null,
-                            tint = LiquidAccentCyan,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = selectedQuality.title,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = FrostWhite
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(LiquidPillBackground)
-                                    .border(1.dp, LiquidBorderSubtle, RoundedCornerShape(6.dp))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    text = selectedQuality.badge,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = LiquidAccentCyan
-                                )
-                            }
-                        }
-                        Text(
-                            text = selectedQuality.description,
-                            fontSize = 11.sp,
-                            color = LiquidDurationText
-                        )
-                    }
-                }
-
-                Icon(
-                    imageVector = Icons.Rounded.CheckCircle,
-                    contentDescription = null,
-                    tint = LiquidAccentCyan,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        // 3. Experimental Section ("Liquid Glass" toggle switch)
-        Text(
-            text = "EXPERIMENTAL",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.2.sp,
-            color = LiquidDurationText
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-
-        GlassmorphicCard(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(LiquidAccentGlow)
-                                .border(1.dp, LiquidBorderCrisp, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.BlurOn,
-                                contentDescription = null,
-                                tint = LiquidAccentCyan,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = "Liquid Glass",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = FrostWhite
-                            )
-                            Text(
-                                text = "iOS-style translucent materials across the app",
-                                fontSize = 11.sp,
-                                color = LiquidDurationText
-                            )
-                        }
-                    }
-
-                    Switch(
-                        checked = liquidGlassEnabled,
-                        onCheckedChange = { liquidGlassEnabled = it },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = FrostWhite,
-                            checkedTrackColor = LiquidAccentCyan,
-                            uncheckedThumbColor = FrostSilver,
-                            uncheckedTrackColor = LiquidPillBackground
-                        )
-                    )
-                }
-
-                HorizontalDivider(
-                    color = LiquidBorderSubtle,
-                    thickness = 1.dp,
-                    modifier = Modifier.padding(vertical = 12.dp)
-                )
-
-                // Row 2: Lyrics Animation (Matching reference Image 4)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { /* Toggle/Configure Lyrics Animation */ },
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(LiquidPillBackground)
-                                .border(1.dp, LiquidBorderSubtle, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Lyrics,
-                                contentDescription = null,
-                                tint = FrostWhite,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = "Lyrics Animation",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = FrostWhite
-                            )
-                            Text(
-                                text = "Apple Fluid • Smooth spring scaling with dynamic focal tracking",
-                                fontSize = 11.sp,
-                                color = LiquidDurationText
-                            )
-                        }
-                    }
-
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
-                        contentDescription = "Navigate",
-                        tint = LiquidDurationText,
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
-
-                HorizontalDivider(
-                    color = LiquidBorderSubtle,
-                    thickness = 1.dp,
-                    modifier = Modifier.padding(vertical = 12.dp)
-                )
-
-                // Row 3: Equalizer (Matching reference Image 4)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showEqualizerSheet = true },
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(LiquidPillBackground)
-                                .border(1.dp, LiquidBorderSubtle, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Equalizer,
-                                contentDescription = null,
-                                tint = FrostWhite,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = "Equalizer",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = FrostWhite
-                            )
-                            Text(
-                                text = "10-Band Graphic Parametric EQ & Bass Boost",
-                                fontSize = 11.sp,
-                                color = LiquidDurationText
-                            )
-                        }
-                    }
-
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
-                        contentDescription = "Navigate",
-                        tint = LiquidDurationText,
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
-
-                HorizontalDivider(
-                    color = LiquidBorderSubtle,
-                    thickness = 1.dp,
-                    modifier = Modifier.padding(vertical = 12.dp)
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(LiquidPillBackground)
-                                .border(1.dp, LiquidBorderSubtle, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CloudOff,
-                                contentDescription = null,
-                                tint = if (isManualOffline) Color(0xFFFFA726) else FrostWhite,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = "Offline Mode (Strict Vault)",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = FrostWhite
-                            )
-                            Text(
-                                text = "Force app into offline-only mode with downloaded songs",
-                                fontSize = 11.sp,
-                                color = LiquidDurationText
-                            )
-                        }
-                    }
-
-                    Switch(
-                        checked = isManualOffline,
-                        onCheckedChange = { networkMonitor.setManualOffline(it) },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = FrostWhite,
-                            checkedTrackColor = Color(0xFFFFA726),
-                            uncheckedThumbColor = FrostSilver,
-                            uncheckedTrackColor = LiquidPillBackground
-                        )
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        // 4. 3D Spatial Audio Virtualizer Suite
-        Text(
-            text = "3D SPATIAL AUDIO VIRTUALIZER",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.2.sp,
-            color = LiquidDurationText
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-
-        GlassmorphicCard(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Hardware 3D Spatial Engine",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = FrostWhite
-                        )
-                        Text(
-                            text = "Binaural DSP convolution soundstage simulation",
-                            fontSize = 11.sp,
-                            color = LiquidDurationText
-                        )
-                    }
-
-                    Switch(
-                        checked = spatialSettings.isEnabled,
-                        onCheckedChange = {
-                            onUpdateSpatialSettings(spatialSettings.copy(isEnabled = it))
-                        },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = FrostWhite,
-                            checkedTrackColor = LiquidAccentCyan,
-                            uncheckedThumbColor = FrostSilver,
-                            uncheckedTrackColor = LiquidPillBackground
-                        )
-                    )
-                }
-
-                if (spatialSettings.isEnabled) {
-                    Spacer(modifier = Modifier.height(14.dp))
-
+                Column(modifier = Modifier.padding(16.dp)) {
                     Text(
                         text = "Soundstage Width: ${(spatialSettings.soundstageWidth * 100).toInt()}%",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = FrostSilver
+                        color = TextPureWhite
                     )
                     Slider(
                         value = spatialSettings.soundstageWidth,
                         onValueChange = { onUpdateSpatialSettings(spatialSettings.copy(soundstageWidth = it)) },
                         valueRange = 0.5f..2.5f,
                         colors = SliderDefaults.colors(
-                            thumbColor = FrostWhite,
-                            activeTrackColor = LiquidAccentCyan,
-                            inactiveTrackColor = LiquidPillBackground
+                            thumbColor = AppleDynamicBlue,
+                            activeTrackColor = AppleDynamicBlue,
+                            inactiveTrackColor = Color(0xFFE2E8F0)
                         )
                     )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     Text(
                         text = "Bass Boost Strength: ${spatialSettings.bassBoostStrength / 10}%",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = FrostSilver
+                        color = TextPureWhite
                     )
                     Slider(
                         value = spatialSettings.bassBoostStrength.toFloat(),
                         onValueChange = { onUpdateSpatialSettings(spatialSettings.copy(bassBoostStrength = it.toInt())) },
                         valueRange = 0f..1000f,
                         colors = SliderDefaults.colors(
-                            thumbColor = FrostWhite,
-                            activeTrackColor = LiquidAccentCyan,
-                            inactiveTrackColor = LiquidPillBackground
+                            thumbColor = AppleDynamicBlue,
+                            activeTrackColor = AppleDynamicBlue,
+                            inactiveTrackColor = Color(0xFFE2E8F0)
                         )
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
-
-        // 5. Offline Vault Storage Manager
-        Text(
-            text = "OFFLINE STORAGE",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.2.sp,
-            color = LiquidDurationText
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-
-        GlassmorphicCard(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(LiquidPillBackground)
-                            .border(1.dp, LiquidBorderSubtle, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Storage,
-                            contentDescription = null,
-                            tint = FrostWhite,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            text = "Offline Vault Cache",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = FrostWhite
-                        )
-                        Text(
-                            text = "$totalStorageMb consumed on device",
-                            fontSize = 11.sp,
-                            color = LiquidDurationText
-                        )
-                    }
-                }
-
-                OutlinedButton(
-                    onClick = { showClearConfirmDialog = true },
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFF87171)),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x55F87171)),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("Clean", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
+        // 3. Appearance & Liquid Glass Group
+        SectionLabel("Appearance & Interface")
+        SettingsGroup(rowCount = 3) { index, position ->
+            when (index) {
+                0 -> SettingsToggleCard(
+                    icon = Icons.Rounded.BlurOn,
+                    iconContainer = Color(0xFFF1F5F9),
+                    iconTint = Color(0xFF334155),
+                    title = "Liquid Glass Materials",
+                    subtitle = "iOS-style translucent materials across the app",
+                    checked = liquidGlassEnabled,
+                    position = position,
+                    onCheckedChange = { liquidGlassEnabled = it }
+                )
+                1 -> SettingsActionCard(
+                    icon = Icons.Rounded.Lyrics,
+                    iconContainer = Color(0xFFFCE7F3),
+                    iconTint = Color(0xFFDB2777),
+                    title = "Lyrics Animation",
+                    subtitle = "Apple Fluid • Smooth dynamic focal tracking",
+                    position = position,
+                    trailingBadge = "Fluid",
+                    onClick = { Toast.makeText(context, "Apple Fluid lyrics enabled", Toast.LENGTH_SHORT).show() }
+                )
+                2 -> SettingsActionCard(
+                    icon = Icons.Rounded.AutoAwesome,
+                    iconContainer = Color(0xFFE0E7FF),
+                    iconTint = Color(0xFF4F46E5),
+                    title = "Replay Onboarding Tour",
+                    subtitle = "Review app features, gestures and spatial audio guide",
+                    position = position,
+                    onClick = onReplayOnboarding
+                )
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        // 4. Storage & Download Vault Group
+        SectionLabel("Storage & Download Vault")
+        SettingsGroup(rowCount = 2) { index, position ->
+            when (index) {
+                0 -> SettingsToggleCard(
+                    icon = Icons.Rounded.CloudOff,
+                    iconContainer = Color(0xFFFEF3C7),
+                    iconTint = Color(0xFFD97706),
+                    title = "Offline Mode (Strict Vault)",
+                    subtitle = "Force app into offline-only mode with downloaded songs",
+                    checked = isManualOffline,
+                    position = position,
+                    onCheckedChange = { networkMonitor.setManualOffline(it) }
+                )
+                1 -> SettingsActionCard(
+                    icon = Icons.Rounded.Storage,
+                    iconContainer = Color(0xFFF1F5F9),
+                    iconTint = Color(0xFF475569),
+                    title = "Offline Vault Cache",
+                    subtitle = "$totalStorageMb consumed on device",
+                    position = position,
+                    onClick = { showClearConfirmDialog = true },
+                    trailingContent = {
+                        OutlinedButton(
+                            onClick = { showClearConfirmDialog = true },
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFEF4444)),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x55EF4444)),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("Clean", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                )
+            }
+        }
 
-        // Enhanced About & Developer Section with Live In-App Update Checker & Tour Replay
+        Spacer(modifier = Modifier.height(18.dp))
+
+        // 5. Enhanced About & Developer Section with Live Update Checker
         EnhancedAboutSection(onReplayOnboarding = onReplayOnboarding)
     }
 
@@ -958,24 +631,16 @@ fun SettingsScreen(
     }
 
     if (showAuthDialog) {
-        com.hikemusic.app.ui.components.HikeAccountAuthDialog(
+        HikeAccountAuthDialog(
             initialTab = authDialogTab,
             onDismiss = { showAuthDialog = false },
             onSuccess = { newUser ->
                 showAuthDialog = false
                 scope.launch {
                     authRepository.loginHikeAccount(newUser)
-                    android.widget.Toast.makeText(context, "Welcome, ${newUser.fullName}!", android.widget.Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, "Welcome, ${newUser.fullName}!", Toast.LENGTH_LONG).show()
                 }
             }
-        )
-    }
-
-    if (showSpatialSheet) {
-        SpatialSettingsSheet(
-            settings = spatialSettings,
-            onSettingsChanged = { onUpdateSpatialSettings(it) },
-            onDismiss = { showSpatialSheet = false }
         )
     }
 
@@ -988,7 +653,7 @@ fun SettingsScreen(
     if (showClearConfirmDialog) {
         AlertDialog(
             onDismissRequest = { showClearConfirmDialog = false },
-            title = { Text("Clear All Offline Storage?", fontWeight = FontWeight.Bold, color = FrostWhite) },
+            title = { Text("Clear All Offline Storage?", fontWeight = FontWeight.Bold, color = TextPureWhite) },
             text = { Text("This will permanently delete all downloaded songs from your local storage.", color = LiquidDurationText) },
             confirmButton = {
                 TextButton(
@@ -997,7 +662,7 @@ fun SettingsScreen(
                         showClearConfirmDialog = false
                     }
                 ) {
-                    Text("Delete Everything", color = Color(0xFFF87171), fontWeight = FontWeight.Bold)
+                    Text("Delete Everything", color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -1005,9 +670,8 @@ fun SettingsScreen(
                     Text("Cancel", color = FrostSilver)
                 }
             },
-            containerColor = LiquidCanvas,
+            containerColor = Color.White,
             shape = RoundedCornerShape(20.dp)
         )
     }
 }
-

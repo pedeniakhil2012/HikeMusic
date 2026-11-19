@@ -29,6 +29,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
@@ -49,6 +50,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.hikemusic.app.ui.components.AlbumDetailView
+import com.hikemusic.app.ui.components.CreatePlaylistBottomSheet
 import com.hikemusic.app.ui.components.GlassSearchBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -186,6 +188,7 @@ fun HomeScreen(
     }
 
     var selectedAlbumDetail by remember { mutableStateOf<Playlist?>(null) }
+    var showCreateAlbumSheet by remember { mutableStateOf(false) }
 
     // Android Back Handler: Clears search or collapses album detail when back is pressed
     BackHandler(enabled = selectedAlbumDetail != null || hasPerformedSearch || isSearchFocused) {
@@ -770,26 +773,32 @@ fun HomeScreen(
                         modifier = Modifier.padding(vertical = 4.dp)
                     ) {
                         val quickActions = listOf(
+                            "Create Album" to Icons.Rounded.Add,
                             "Recently Played" to Icons.Rounded.History,
                             "Top Charts" to Icons.Rounded.GraphicEq,
                             "New Releases" to Icons.Rounded.PlayCircle,
                             "Spatial Audio" to Icons.Rounded.GraphicEq
                         )
                         items(quickActions) { (label, icon) ->
+                            val isCreate = label == "Create Album"
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(20.dp))
-                                    .background(Color.White.copy(alpha = 0.90f))
-                                    .border(1.dp, Color(0xFFE5E7EB), RoundedCornerShape(20.dp))
+                                    .background(if (isCreate) AppleDynamicBlue.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.90f))
+                                    .border(1.dp, if (isCreate) AppleDynamicBlue.copy(alpha = 0.35f) else Color(0xFFE5E7EB), RoundedCornerShape(20.dp))
                                     .clickable {
-                                        searchQuery = label
-                                        executeSearch(label)
+                                        if (isCreate) {
+                                            showCreateAlbumSheet = true
+                                        } else {
+                                            searchQuery = label
+                                            executeSearch(label)
+                                        }
                                     }
                                     .padding(horizontal = 14.dp, vertical = 8.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Icon(imageVector = icon, contentDescription = null, tint = AppleDynamicBlue, modifier = Modifier.size(14.dp))
-                                    Text(text = label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF111827))
+                                    Text(text = label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (isCreate) AppleDynamicBlue else Color(0xFF111827))
                                 }
                             }
                         }
@@ -810,12 +819,46 @@ fun HomeScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFF111827)
                             )
-                            Text(
-                                text = "See All",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = AppleDynamicBlue
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(AppleDynamicBlue.copy(alpha = 0.12f))
+                                        .clickable { showCreateAlbumSheet = true }
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Add,
+                                            contentDescription = "Create",
+                                            tint = AppleDynamicBlue,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Text(
+                                            text = "Create",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = AppleDynamicBlue
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "See All",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = AppleDynamicBlue,
+                                    modifier = Modifier.clickable {
+                                        searchQuery = "Albums"
+                                        executeSearch("Albums")
+                                    }
+                                )
+                            }
                         }
 
                         // Sample rich albums mapped from curated playlists or trending
@@ -1073,6 +1116,18 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    if (showCreateAlbumSheet) {
+        CreatePlaylistBottomSheet(
+            repository = repository,
+            onPlaylistCreated = { newAlbum ->
+                showCreateAlbumSheet = false
+                curatedPlaylists = listOf(newAlbum) + curatedPlaylists
+                selectedAlbumDetail = newAlbum
+            },
+            onDismiss = { showCreateAlbumSheet = false }
+        )
     }
 }
 
