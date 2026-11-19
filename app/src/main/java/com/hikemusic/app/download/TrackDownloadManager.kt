@@ -142,8 +142,9 @@ class TrackDownloadManager(
 
                 val requestBuilder = Request.Builder()
                     .url(streamUrl)
-                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/UQ1A.240205.004) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36")
-                    .header("Accept", "*/*")
+                    .header("Accept", "audio/*,*/*;q=0.8")
+                    .header("Accept-Encoding", "identity")
+                    .header("Range", "bytes=0-")
                     .header("Connection", "keep-alive")
 
                 val host = try { java.net.URI(streamUrl).host ?: "" } catch (e: Exception) { "" }

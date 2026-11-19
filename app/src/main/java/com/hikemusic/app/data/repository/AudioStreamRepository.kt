@@ -223,14 +223,11 @@ class AudioStreamRepository @Inject constructor() {
 
             if (formatsToInspect.isEmpty()) return null
 
-            var bestUrl: String? = null
-            var bestScore = 0
+            val scoredCandidates = formatsToInspect.mapNotNull { formatObj ->
+                val streamUrl = formatObj.get("url")?.asString ?: return@mapNotNull null
+                if (streamUrl.isBlank() || streamUrl == excludeUrl) return@mapNotNull null
 
-            for (formatObj in formatsToInspect) {
                 val mimeType = formatObj.get("mimeType")?.asString ?: ""
-                val streamUrl = formatObj.get("url")?.asString ?: ""
-                if (streamUrl.isBlank() || streamUrl == excludeUrl) continue
-
                 val itag = formatObj.get("itag")?.asInt ?: 0
                 val bitrate = formatObj.get("bitrate")?.asInt ?: 0
                 val isOpus251 = (itag == 251)
@@ -238,24 +235,23 @@ class AudioStreamRepository @Inject constructor() {
                 val isAudioOnly = mimeType.contains("audio", ignoreCase = true) && !mimeType.contains("video", ignoreCase = true)
                 val isMuxed = mimeType.contains("video", ignoreCase = true) && mimeType.contains("audio", ignoreCase = true)
 
-                if (!isAudioOnly && !isMuxed && !mimeType.contains("audio", ignoreCase = true)) continue
+                if (!isAudioOnly && !isMuxed && !mimeType.contains("audio", ignoreCase = true)) return@mapNotNull null
 
-                // Prioritize pure audio streams (itag 140 AAC 128k, itag 251 Opus 160k)
                 val baseScore = when {
                     isAac140 -> if (preferAac) 10_000_000 else 9_000_000
                     isOpus251 -> if (!preferAac) 10_000_000 else 9_000_000
                     isAudioOnly -> 8_000_000
                     else -> 3_000_000
                 }
-                val score = baseScore + bitrate
-                if (score > bestScore) {
-                    bestScore = score
-                    bestUrl = streamUrl
-                }
-            }
+                (baseScore + bitrate) to streamUrl
+            }.sortedByDescending { it.first }
 
-            if (!bestUrl.isNullOrBlank()) {
-                return com.hikemusic.app.util.YouTubeCipherDeobfuscator.resolveNParameter(bestUrl)
+            // Probe candidates to guarantee stream playability before returning
+            for ((_, candidateUrl) in scoredCandidates) {
+                if (probePlayable(candidateUrl)) {
+                    Log.i(TAG, "Stream probe validated (HTTP 206) for $videoId via ${client.name}")
+                    return candidateUrl
+                }
             }
 
             // Fallback: HLS segmented manifest
@@ -265,6 +261,22 @@ class AudioStreamRepository @Inject constructor() {
             }
         }
         return null
+    }
+
+    private fun probePlayable(url: String): Boolean {
+        val request = Request.Builder()
+            .url(url)
+            .header("Accept", "audio/*,*/*;q=0.8")
+            .header("Accept-Encoding", "identity")
+            .header("Range", "bytes=0-1024")
+            .build()
+        return try {
+            httpClient.newCall(request).execute().use { response ->
+                response.code == 200 || response.code == 206
+            }
+        } catch (e: Exception) {
+            false
+        }
     }
 
     companion object {
