@@ -52,6 +52,7 @@ captures/
 # Desktop build artifacts
 desktop/node_modules/
 desktop/dist/
+HikeMusic-*-Windows-x64/
 *.zip
 
 # External native build folder generated in Android Studio 2.2 and later
