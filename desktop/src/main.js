@@ -8,11 +8,11 @@ function createWindow() {
     const iconPath = path.join(__dirname, '../assets/icon.png');
 
     mainWindow = new BrowserWindow({
-        width: 1240,
-        height: 840,
-        minWidth: 940,
-        minHeight: 640,
-        frame: false, // Sleek frameless glass UI with custom controls
+        width: 460,
+        height: 880,
+        minWidth: 400,
+        minHeight: 680,
+        frame: false, // Sleek frameless mobile glass UI with custom controls
         backgroundColor: '#FFFFFF',
         titleBarStyle: 'hidden',
         icon: iconPath,

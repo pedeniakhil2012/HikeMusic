@@ -7,12 +7,12 @@
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-    <!-- Frameless Window Titlebar -->
+    <!-- Desktop Titlebar -->
     <header class="titlebar">
         <div class="titlebar-left">
             <img src="../assets/icon.png" class="titlebar-logo" alt="HikeMusic">
             <span class="titlebar-title">HikeMusic</span>
-            <span class="titlebar-badge">v2.0.0 Windows</span>
+            <span class="titlebar-badge">v2.0.0</span>
         </div>
         <div class="titlebar-controls">
             <button class="titlebar-btn" id="btn-minimize" title="Minimize">&#x2014;</button>
@@ -21,267 +21,383 @@
         </div>
     </header>
 
-    <!-- App Body Container -->
-    <div class="app-container">
-        <!-- Sidebar Navigation Dock -->
-        <nav class="sidebar">
-            <div class="nav-item active" data-view="home">
-                <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
-                <span>Home</span>
+    <!-- Phone Viewport Root -->
+    <div class="phone-viewport">
+        <!-- Phone Top Header (Matching HomeScreen.kt) -->
+        <div class="phone-header">
+            <div class="frosted-greeting-pill" id="greeting-pill">
+                <span class="greeting-emoji" id="greeting-emoji">☀️</span>
+                <span class="greeting-text" id="greeting-text">Good Morning, Akhil</span>
             </div>
-            <div class="nav-item" data-view="search">
-                <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
-                <span>Search</span>
-            </div>
-            <div class="nav-item" data-view="liked">
-                <svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
-                <span>Liked Songs</span>
-            </div>
-            <div class="nav-item" data-view="stats">
-                <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>
-                <span>Statistics</span>
-            </div>
-            <div class="nav-item" data-view="settings">
-                <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
-                <span>Settings</span>
-            </div>
-
-            <div class="sidebar-spacer"></div>
-
-            <div class="theme-toggle-row">
-                <span>Dark Theme</span>
-                <label class="switch">
-                    <input type="checkbox" id="theme-toggle-btn">
-                    <span class="slider"></span>
-                </label>
-            </div>
-        </nav>
-
-        <!-- Main Dynamic Content -->
-        <main class="main-content">
-            <!-- Top Greeting & Search Header -->
-            <div class="top-header">
-                <div class="greeting-text">
-                    <h1 id="greeting-title">Good Evening</h1>
-                    <p id="greeting-subtitle">Discover pristine audio curated for you</p>
-                </div>
-                <div class="search-box">
+            <div class="header-actions">
+                <div class="header-circle-btn" id="btn-header-search" title="Search">
                     <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
-                    <input type="text" id="global-search-input" placeholder="Search songs, artists, albums...">
                 </div>
+                <div class="user-avatar-circle" id="btn-user-avatar" title="Account">A</div>
             </div>
+        </div>
 
-            <!-- Quick Search Tags -->
-            <div class="quick-tags-container" id="quick-tags-bar">
-                <div class="tag-pill active" data-tag="All">All</div>
-                <div class="tag-pill" data-tag="Good Evening">Good Evening</div>
-                <div class="tag-pill" data-tag="Trending Hits">Trending Hits</div>
-                <div class="tag-pill" data-tag="Chill Beats">Chill Beats</div>
-                <div class="tag-pill" data-tag="Lo-Fi">Lo-Fi</div>
-                <div class="tag-pill" data-tag="EDM">EDM</div>
-                <div class="tag-pill" data-tag="Workout">Workout</div>
-                <div class="tag-pill" data-tag="Acoustic">Acoustic</div>
-                <div class="tag-pill" data-tag="Rock">Rock</div>
-            </div>
+        <!-- Section 1: Quick Search Tags Carousel (Matching HomeScreen.kt lines 373-390) -->
+        <div class="quick-tags-carousel" id="quick-tags-carousel">
+            <div class="quick-tag-pill active" data-tag="🔥 Trending">🔥 Trending</div>
+            <div class="quick-tag-pill" data-tag="💖 Romantic Hits">💖 Romantic Hits</div>
+            <div class="quick-tag-pill" data-tag="⚡ Workout Beats">⚡ Workout Beats</div>
+            <div class="quick-tag-pill" data-tag="🎧 Lo-Fi Chill">🎧 Lo-Fi Chill</div>
+            <div class="quick-tag-pill" data-tag="✨ Party Mix">✨ Party Mix</div>
+            <div class="quick-tag-pill" data-tag="🧠 Deep Focus">🧠 Deep Focus</div>
+            <div class="quick-tag-pill" data-tag="🌙 Late Night">🌙 Late Night</div>
+            <div class="quick-tag-pill" data-tag="🚀 Top 50 Global">🚀 Top 50 Global</div>
+            <div class="quick-tag-pill" data-tag="🎸 Acoustic">🎸 Acoustic</div>
+        </div>
 
-            <!-- View: Home -->
-            <div id="view-home">
-                <h2 class="section-title">Trending & Popular Now</h2>
-                <div class="tracks-grid" id="home-trending-grid">
+        <!-- Section 2: Taste Filter Chips (Matching HomeScreen.kt lines 474-482) -->
+        <div class="taste-chips-carousel" id="taste-chips-carousel">
+            <div class="taste-chip active" data-taste="For You">For You</div>
+            <div class="taste-chip" data-taste="Hindi">Hindi</div>
+            <div class="taste-chip" data-taste="Telugu">Telugu</div>
+            <div class="taste-chip" data-taste="English">English</div>
+            <div class="taste-chip" data-taste="Punjabi">Punjabi</div>
+            <div class="taste-chip" data-taste="Tamil">Tamil</div>
+            <div class="taste-chip" data-taste="Lo-Fi">Lo-Fi</div>
+            <div class="taste-chip" data-taste="Spatial Audio">Spatial Audio</div>
+        </div>
+
+        <!-- Phone Scrollable Feed Area -->
+        <div class="phone-scroll-content">
+            <!-- Screen 1: Home Feed -->
+            <div id="screen-home">
+                <div class="section-header">
+                    <h3>Featured & Trending</h3>
+                </div>
+                <div class="horizontal-tracks-scroll" id="horizontal-featured-tracks">
+                    <!-- Populated dynamically via JS -->
+                </div>
+
+                <div class="section-header" style="margin-top: 18px;">
+                    <h3>Curated For You</h3>
+                </div>
+                <div id="vertical-curated-list">
                     <!-- Populated dynamically via JS -->
                 </div>
             </div>
 
-            <!-- View: Search Results -->
-            <div id="view-search" style="display: none;">
-                <h2 class="section-title" id="search-results-title">Search Results</h2>
-                <div class="tracks-grid" id="search-results-grid"></div>
-            </div>
-
-            <!-- View: Liked Songs -->
-            <div id="view-liked" style="display: none;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-                    <h2 class="section-title">Liked Songs <span id="liked-count-badge" style="font-size: 14px; color: var(--accent-blue);">(0)</span></h2>
-                    <button id="btn-play-all-liked" class="tag-pill active" style="font-size: 13px; padding: 8px 18px;">&#x25B6; Play All</button>
-                </div>
-                <div class="tracks-grid" id="liked-songs-grid"></div>
-            </div>
-
-            <!-- View: Statistics -->
-            <div id="view-stats" style="display: none;">
-                <div class="stats-container">
-                    <h2 class="section-title">Your Listening Statistics</h2>
-                    <div class="stats-grid">
-                        <div class="stat-box">
-                            <div class="stat-value" id="stat-songs-played">0</div>
-                            <div class="stat-label">Songs Played</div>
-                        </div>
-                        <div class="stat-box">
-                            <div class="stat-value" id="stat-minutes-listened">0</div>
-                            <div class="stat-label">Minutes Streamed</div>
-                        </div>
-                        <div class="stat-box">
-                            <div class="stat-value" id="stat-data-saved">0 MB</div>
-                            <div class="stat-label">Data Saved on Eco</div>
-                        </div>
+            <!-- Screen 2: Search View -->
+            <div id="screen-search" style="display: none;">
+                <div class="search-view-container">
+                    <div class="search-input-pill">
+                        <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+                        <input type="text" id="phone-search-input" placeholder="Search songs, artists, albums...">
                     </div>
+                    <div id="search-tracks-list"></div>
+                </div>
+            </div>
 
-                    <h2 class="section-title" style="margin-top: 10px;">Achievements</h2>
-                    <div id="achievements-list">
-                        <div class="achievement-card">
-                            <div class="achievement-icon">🎵</div>
-                            <div class="achievement-info">
-                                <h4>First Step</h4>
-                                <p>Play your first song on HikeMusic Desktop</p>
-                            </div>
-                        </div>
-                        <div class="achievement-card">
-                            <div class="achievement-icon">⏱️</div>
-                            <div class="achievement-info">
-                                <h4>10 Minutes of Harmony</h4>
-                                <p>Stream for 10 consecutive minutes</p>
-                            </div>
-                        </div>
-                        <div class="achievement-card">
-                            <div class="achievement-icon">🎧</div>
-                            <div class="achievement-info">
-                                <h4>1 Hour Master</h4>
-                                <p>Listen for over 60 minutes</p>
-                            </div>
-                        </div>
+            <!-- Screen 3: Statistics View -->
+            <div id="screen-stats" style="display: none;">
+                <div class="section-header">
+                    <h3>Listening Stats</h3>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px;">
+                    <div class="track-row" style="flex-direction: column; align-items: flex-start; padding: 14px;">
+                        <span style="font-size: 26px; font-weight: 800; color: var(--prominent-blue);" id="stats-songs-count">0</span>
+                        <span style="font-size: 11px; font-weight: 600; color: var(--text-secondary);">Songs Played</span>
+                    </div>
+                    <div class="track-row" style="flex-direction: column; align-items: flex-start; padding: 14px;">
+                        <span style="font-size: 26px; font-weight: 800; color: var(--prominent-blue);" id="stats-mins-count">0</span>
+                        <span style="font-size: 11px; font-weight: 600; color: var(--text-secondary);">Minutes Streamed</span>
+                    </div>
+                </div>
+
+                <div class="section-header">
+                    <h3>Achievements</h3>
+                </div>
+                <div class="track-row" style="padding: 12px;">
+                    <span style="font-size: 24px; margin-right: 12px;">🎵</span>
+                    <div style="flex: 1;">
+                        <div style="font-size: 13px; font-weight: 700; color: var(--text-primary);">First Play</div>
+                        <div style="font-size: 11px; color: var(--text-secondary);">Stream your first song on HikeMusic</div>
+                    </div>
+                </div>
+                <div class="track-row" style="padding: 12px;">
+                    <span style="font-size: 24px; margin-right: 12px;">⚡</span>
+                    <div style="flex: 1;">
+                        <div style="font-size: 13px; font-weight: 700; color: var(--text-primary);">10 Minutes Streamed</div>
+                        <div style="font-size: 11px; color: var(--text-secondary);">Continuous playback achievement</div>
+                    </div>
+                </div>
+                <div class="track-row" style="padding: 12px;">
+                    <span style="font-size: 24px; margin-right: 12px;">👑</span>
+                    <div style="flex: 1;">
+                        <div style="font-size: 13px; font-weight: 700; color: var(--text-primary);">1 Hour Maestro</div>
+                        <div style="font-size: 11px; color: var(--text-secondary);">Over 60 minutes of audio streamed</div>
                     </div>
                 </div>
             </div>
 
-            <!-- View: Settings -->
-            <div id="view-settings" style="display: none;">
-                <h2 class="section-title">Settings</h2>
-                <div class="stats-container">
-                    <div class="quality-card" id="settings-quality-btn">
-                        <div>
-                            <div class="quality-title" id="settings-current-quality">Streaming Quality: 160k OPUS HQ</div>
-                            <div class="quality-desc">Click to change preferred bitrate & internet data saving options</div>
-                        </div>
-                        <span class="format-badge" id="settings-quality-badge">160k OPUS HQ</span>
-                    </div>
-
-                    <div class="stat-box" style="text-align: left; padding: 20px;">
-                        <h4 style="margin-bottom: 8px;">About HikeMusic Desktop</h4>
-                        <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.5;">
-                            Version 2.0.0 (Official Windows Edition)<br>
-                            Direct YouTube InnerTube streaming engine with unthrottled adaptive streams.<br>
-                            Pure Glassy UI Design System.
-                        </p>
-                    </div>
+            <!-- Screen 4: Vault & Liked Songs -->
+            <div id="screen-vault" style="display: none;">
+                <div class="section-header">
+                    <h3>Liked Songs <span id="vault-liked-count" style="color: var(--prominent-blue); font-size: 13px;">(0)</span></h3>
+                    <button id="btn-vault-play-all" class="quick-tag-pill active" style="font-size: 11px; padding: 6px 14px;">&#x25B6; Play All</button>
                 </div>
+                <div id="vault-tracks-list"></div>
             </div>
-        </main>
-    </div>
 
-    <!-- Bottom Persistent Mini Player Bar -->
-    <footer class="mini-player-bar">
-        <div class="player-left">
-            <img src="../assets/icon.png" class="player-artwork" id="player-art" alt="Artwork">
-            <div class="player-track-info">
-                <span class="player-title" id="player-title">Select a song to play</span>
-                <span class="player-artist" id="player-artist">HikeMusic</span>
-                <span class="format-badge" id="player-quality-badge" title="Click to change streaming quality">160k OPUS HQ</span>
+            <!-- Screen 5: Settings Screen -->
+            <div id="screen-settings" style="display: none;">
+                <div class="section-header">
+                    <h3>Settings</h3>
+                </div>
+                <div class="track-row" style="justify-content: space-between; padding: 14px;">
+                    <div>
+                        <div style="font-size: 13.5px; font-weight: 700; color: var(--text-primary);">Dark Theme</div>
+                        <div style="font-size: 11.5px; color: var(--text-secondary);">Switch between White Ceramic & Dark Glass</div>
+                    </div>
+                    <label style="position: relative; width: 42px; height: 22px;">
+                        <input type="checkbox" id="theme-switch-checkbox" style="opacity: 0; width: 0; height: 0;">
+                        <span style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background: #ccc; border-radius: 22px; transition: .3s;" id="theme-slider-track"></span>
+                    </label>
+                </div>
+
+                <div class="track-row" id="settings-open-quality-btn" style="justify-content: space-between; padding: 14px; margin-top: 6px;">
+                    <div>
+                        <div style="font-size: 13.5px; font-weight: 700; color: var(--text-primary);">Streaming Quality</div>
+                        <div style="font-size: 11.5px; color: var(--text-secondary);">Direct stream bitrates & mobile data usage</div>
+                    </div>
+                    <span class="codec-pill" id="settings-tier-badge" style="font-size: 10px; padding: 3px 8px;">160k OPUS HQ</span>
+                </div>
+
+                <div class="track-row" style="flex-direction: column; align-items: flex-start; padding: 14px; margin-top: 6px;">
+                    <div style="font-size: 13px; font-weight: 700; color: var(--text-primary);">HikeMusic Windows Edition</div>
+                    <div style="font-size: 11.5px; color: var(--text-secondary); margin-top: 2px;">Version 2.0.0 • LastWave Mobile Glass Architecture</div>
+                </div>
             </div>
         </div>
 
-        <div class="player-center">
-            <div class="controls-row">
-                <button class="ctrl-btn" id="btn-shuffle" title="Shuffle">&#x1F500;</button>
-                <button class="ctrl-btn" id="btn-prev" title="Previous Track">&#x23EE;</button>
-                <button class="ctrl-btn play-pause-btn" id="btn-play-pause" title="Play">&#x25B6;</button>
-                <button class="ctrl-btn" id="btn-next" title="Next Track">&#x23ED;</button>
-                <button class="ctrl-btn" id="btn-repeat" title="Repeat">&#x1F501;</button>
+        <!-- Floating Bottom Island (MiniPlayerBar + Dock) -->
+        <div class="floating-bottom-island-container">
+            <!-- Mini Player Bar (Matching MiniPlayerBar.kt lines 110-240) -->
+            <div class="mini-player-island" id="mini-player-bar">
+                <div class="mini-player-body">
+                    <img src="../assets/icon.png" class="mini-player-art" id="mp-art" alt="Artwork">
+                    <div class="mini-player-info">
+                        <div class="mini-player-title-row">
+                            <span class="mini-player-title" id="mp-title">Select a track to play</span>
+                            <span class="codec-pill" id="mp-codec">OPUS</span>
+                        </div>
+                        <div class="mini-player-artist" id="mp-artist">HikeMusic</div>
+                    </div>
+                    <div class="mini-player-controls">
+                        <button class="mini-like-btn" id="mp-like-btn" title="Like">
+                            <svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+                        </button>
+                        <div class="mini-play-btn" id="mp-play-btn" title="Play">
+                            <svg viewBox="0 0 24 24" id="mp-play-icon"><path d="M8 5v14l11-7z"/></svg>
+                        </div>
+                        <button class="mini-next-btn" id="mp-next-btn" title="Next">
+                            <svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="mini-player-progress-line">
+                    <div class="mini-player-progress-fill" id="mp-progress-fill"></div>
+                </div>
             </div>
-            <div class="timeline-row">
-                <span class="time-text" id="time-current">0:00</span>
-                <input type="range" class="scrubber-slider" id="player-scrubber" min="0" max="100" value="0">
-                <span class="time-text" id="time-duration">0:00</span>
+
+            <!-- Floating Island Bottom Navigation Dock (Matching FloatingIslandBottomNavigation) -->
+            <div class="floating-island-dock">
+                <div class="dock-item active" data-screen="home">
+                    <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+                    <span>Home</span>
+                </div>
+                <div class="dock-item" data-screen="search">
+                    <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+                    <span>Search</span>
+                </div>
+                <div class="dock-item" data-screen="stats">
+                    <svg viewBox="0 0 24 24"><path d="M10 20h4V4h-4v16zm-6 0h4v-8H4v8zM16 9v11h4V9h-4z"/></svg>
+                    <span>Stats</span>
+                </div>
+                <div class="dock-item" data-screen="vault">
+                    <svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+                    <span>Vault</span>
+                </div>
+                <div class="dock-item" data-screen="settings">
+                    <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+                    <span>Settings</span>
+                </div>
             </div>
         </div>
 
-        <div class="player-right">
-            <button class="ctrl-btn like-btn" id="btn-like" title="Add to Liked Songs">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="var(--text-secondary)"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
-            </button>
-            <span style="font-size: 14px; color: var(--text-secondary);">&#x1F50A;</span>
-            <input type="range" class="volume-slider" id="player-volume" min="0" max="100" value="80">
+        <!-- Full Immersive Now Playing Overlay (Matching NowPlayingScreen.kt) -->
+        <div class="nowplaying-full-overlay" id="nowplaying-overlay">
+            <div class="nowplaying-ambient-glow" id="np-ambient-glow"></div>
+            <div class="nowplaying-content">
+                <!-- Top Navigation Bar -->
+                <div class="nowplaying-top-bar">
+                    <div class="nowplaying-circle-btn" id="np-btn-collapse" title="Collapse">
+                        <svg viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+                    </div>
+                    <div class="nowplaying-album-context">
+                        <span class="playing-from-label">PLAYING FROM</span>
+                        <div class="nowplaying-album-title">
+                            <span id="np-album-text">HIKE MUSIC</span>
+                            <span class="codec-pill" id="np-tier-badge">160k OPUS HQ</span>
+                        </div>
+                    </div>
+                    <div class="nowplaying-circle-btn" id="np-btn-more" title="More">
+                        <svg viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+                    </div>
+                </div>
+
+                <!-- 28dp Rounded Full-Bleed Artwork Card -->
+                <div class="nowplaying-artwork-card">
+                    <img src="../assets/icon.png" id="np-artwork" alt="Artwork">
+                </div>
+
+                <!-- Title & Artist Line with Like Heart -->
+                <div class="nowplaying-meta-row">
+                    <div class="nowplaying-meta-info">
+                        <div class="nowplaying-title" id="np-title">Midnight City</div>
+                        <div class="nowplaying-artist" id="np-artist">M83</div>
+                    </div>
+                    <button class="nowplaying-like-btn" id="np-like-btn" title="Like">
+                        <svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+                    </button>
+                </div>
+
+                <!-- Timeline Scrubber -->
+                <div class="nowplaying-timeline">
+                    <input type="range" class="nowplaying-slider" id="np-scrubber" min="0" max="100" value="0">
+                    <div class="nowplaying-time-row">
+                        <span id="np-time-elapsed">0:00</span>
+                        <span id="np-time-total">3:30</span>
+                    </div>
+                </div>
+
+                <!-- Main Controls Row -->
+                <div class="nowplaying-controls-row">
+                    <button class="np-btn" id="np-btn-shuffle" title="Shuffle">
+                        <svg viewBox="0 0 24 24"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg>
+                    </button>
+                    <button class="np-btn" id="np-btn-prev" title="Previous">
+                        <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+                    </button>
+                    <div class="np-play-giant" id="np-btn-play" title="Play">
+                        <svg viewBox="0 0 24 24" id="np-play-icon-giant"><path d="M8 5v14l11-7z"/></svg>
+                    </div>
+                    <button class="np-btn" id="np-btn-next" title="Next">
+                        <svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+                    </button>
+                    <button class="np-btn" id="np-btn-repeat" title="Repeat">
+                        <svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>
+                    </button>
+                </div>
+
+                <!-- Bottom Actions Row -->
+                <div class="nowplaying-actions-row">
+                    <div class="np-action-pill" id="np-action-quality">
+                        <svg viewBox="0 0 24 24"><path d="M19 4H5c-1.11 0-2 .9-2 2v12c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-8 11H9.5v-2h-2v2H6V9h1.5v2.5h2V9H11v6zm7-1c0 .55-.45 1-1 1h-.75v1.5h-1.5V15H14c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v4zm-1.5-3.5h-2v3h2v-3z"/></svg>
+                        <span>Quality</span>
+                    </div>
+                    <div class="np-action-pill" id="np-action-lyrics">
+                        <svg viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+                        <span>Lyrics</span>
+                    </div>
+                    <div class="np-action-pill" id="np-action-artist">
+                        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z"/></svg>
+                        <span>Artist</span>
+                    </div>
+                </div>
+            </div>
         </div>
-    </footer>
 
-    <!-- Audio Quality Modal Sheet -->
-    <div class="modal-overlay" id="quality-modal">
-        <div class="modal-sheet">
-            <div class="modal-header">
-                <div>
-                    <h2>Streaming Audio Quality</h2>
-                    <p style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">Real-time stream bitrates directly control internet usage</p>
-                </div>
-                <button class="modal-close-btn" id="close-quality-modal">&#x2715;</button>
-            </div>
-
-            <div class="quality-card selected" data-quality="MAX_QUALITY">
-                <div>
-                    <div class="quality-title-row">
-                        <span class="quality-title">High Quality (HQ)</span>
-                        <span class="format-badge">160k OPUS HQ</span>
-                        <span class="quality-data-pill">~75 MB/hr</span>
+        <!-- Audio Quality Bottom Sheet (Matching AudioQualityBottomSheet.kt) -->
+        <div class="sheet-backdrop" id="sheet-quality-backdrop">
+            <div class="sheet-card">
+                <div class="sheet-header">
+                    <div>
+                        <h3>Streaming Quality</h3>
+                        <p>Real-time stream bitrates directly control internet usage</p>
                     </div>
-                    <div class="quality-desc">160 kbps • Pristine Opus Studio Audio (Full Fidelity)</div>
+                    <button class="sheet-close-btn" id="close-quality-sheet">&#x2715;</button>
                 </div>
-            </div>
 
-            <div class="quality-card" data-quality="HIGH_QUALITY">
-                <div>
-                    <div class="quality-title-row">
-                        <span class="quality-title">Balanced Audio</span>
-                        <span class="format-badge">128k AAC</span>
-                        <span class="quality-data-pill">~55 MB/hr</span>
+                <div class="tier-option-card selected" data-tier="MAX_QUALITY">
+                    <div>
+                        <div class="tier-title-line">
+                            <span class="tier-title">High Quality (HQ)</span>
+                            <span class="codec-pill">160k OPUS HQ</span>
+                            <span class="tier-usage-badge">~75 MB/hr</span>
+                        </div>
+                        <div class="tier-desc">160 kbps • Pristine Opus Studio Audio (Full Fidelity)</div>
                     </div>
-                    <div class="quality-desc">128 kbps • High Compatibility Standard AAC Audio</div>
                 </div>
-            </div>
 
-            <div class="quality-card" data-quality="STANDARD_QUALITY">
-                <div>
-                    <div class="quality-title-row">
-                        <span class="quality-title">Medium Quality</span>
-                        <span class="format-badge">70k OPUS</span>
-                        <span class="quality-data-pill">~32 MB/hr</span>
+                <div class="tier-option-card" data-tier="HIGH_QUALITY">
+                    <div>
+                        <div class="tier-title-line">
+                            <span class="tier-title">Balanced Audio</span>
+                            <span class="codec-pill">128k AAC</span>
+                            <span class="tier-usage-badge">~55 MB/hr</span>
+                        </div>
+                        <div class="tier-desc">128 kbps • High Compatibility Standard AAC Audio</div>
                     </div>
-                    <div class="quality-desc">70 kbps • Balanced Compressed Opus Audio</div>
                 </div>
-            </div>
 
-            <div class="quality-card" data-quality="DATA_SAVER">
-                <div>
-                    <div class="quality-title-row">
-                        <span class="quality-title">Data Saver (Eco)</span>
-                        <span class="format-badge">48k ECO</span>
-                        <span class="quality-data-pill eco">~22 MB/hr (Saves 70%)</span>
+                <div class="tier-option-card" data-tier="STANDARD_QUALITY">
+                    <div>
+                        <div class="tier-title-line">
+                            <span class="tier-title">Medium Quality</span>
+                            <span class="codec-pill">70k OPUS</span>
+                            <span class="tier-usage-badge">~32 MB/hr</span>
+                        </div>
+                        <div class="tier-desc">70 kbps • Balanced Compressed Opus Audio Stream</div>
                     </div>
-                    <div class="quality-desc">48–50 kbps • Minimum Data Usage (Reduces network traffic by ~70%)</div>
+                </div>
+
+                <div class="tier-option-card" data-tier="DATA_SAVER">
+                    <div>
+                        <div class="tier-title-line">
+                            <span class="tier-title">Data Saver (Eco)</span>
+                            <span class="codec-pill">48k ECO</span>
+                            <span class="tier-usage-badge eco">~22 MB/hr (Saves 70%)</span>
+                        </div>
+                        <div class="tier-desc">48–50 kbps • Minimum Data Usage (Saves ~70% mobile data)</div>
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
 
-    <!-- Artist Detail Modal -->
-    <div class="modal-overlay" id="artist-modal">
-        <div class="modal-sheet" style="max-width: 640px;">
-            <div class="modal-header">
-                <div>
-                    <h2 id="artist-modal-title">Artist Detail</h2>
-                    <p id="artist-modal-subtitle" style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">Artist Tracks</p>
+        <!-- Artist Detail Bottom Sheet (Matching ArtistDetailBottomSheet) -->
+        <div class="sheet-backdrop" id="sheet-artist-backdrop">
+            <div class="sheet-card">
+                <div class="sheet-header">
+                    <div>
+                        <h3 id="artist-sheet-title">Artist Detail</h3>
+                        <p id="artist-sheet-subtitle">Top releases and songs</p>
+                    </div>
+                    <button class="sheet-close-btn" id="close-artist-sheet">&#x2715;</button>
                 </div>
-                <button class="modal-close-btn" id="close-artist-modal">&#x2715;</button>
+                <button id="btn-artist-play-all" class="quick-tag-pill active" style="margin-bottom: 14px; width: 100%; text-align: center; padding: 10px;">&#x25B6; Play All Artist Releases</button>
+                <div id="artist-sheet-tracks-list"></div>
             </div>
-            <button id="btn-play-artist-all" class="tag-pill active" style="margin-bottom: 16px;">&#x25B6; Play All Artist Releases</button>
-            <div class="tracks-grid" id="artist-tracks-grid"></div>
+        </div>
+
+        <!-- Lyrics Bottom Sheet -->
+        <div class="sheet-backdrop" id="sheet-lyrics-backdrop">
+            <div class="sheet-card">
+                <div class="sheet-header">
+                    <div>
+                        <h3>Lyrics</h3>
+                        <p id="lyrics-sheet-track">Track Lyrics</p>
+                    </div>
+                    <button class="sheet-close-btn" id="close-lyrics-sheet">&#x2715;</button>
+                </div>
+                <div id="lyrics-content-area" style="font-size: 14px; line-height: 1.8; color: var(--text-primary); text-align: center; padding: 14px 0; max-height: 350px; overflow-y: auto;">
+                    Instrumental or live lyrics resolving...
+                </div>
+            </div>
         </div>
     </div>
 
