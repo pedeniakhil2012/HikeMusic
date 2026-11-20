@@ -20,6 +20,35 @@ let userProfile = JSON.parse(localStorage.getItem('hike_user_profile') || JSON.s
     avatarUrl: DEFAULT_AVATAR
 }));
 
+// =========================================================================
+// Web Audio DSP Engine: Hardware Equalizer & Dolby 3D Spatial Virtualizer
+// =========================================================================
+let audioCtx = null;
+let sourceNode = null;
+let eqFilterNodes = []; // 5-band BiquadFilterNodes: [60Hz, 230Hz, 910Hz, 3600Hz, 14000Hz]
+let bassBoostNode = null;
+let spatialSplitter = null;
+let spatialMerger = null;
+let spatialMidGain = null;
+let spatialSideGain = null;
+let isAudioPipelineInitialized = false;
+
+// EQ State (Matching EqualizerSheet.kt)
+let eqState = JSON.parse(localStorage.getItem('hike_eq_state') || JSON.stringify({
+    isEnabled: true,
+    preset: 'Flat',
+    bands: [0, 0, 0, 0, 0], // dB gains for 60Hz, 230Hz, 910Hz, 3.6kHz, 14kHz
+    bassBoost: 0 // 0 to 100%
+}));
+
+// Spatial State (Dolby Atmos & 3D Spatial Audio, Matching SpatialSettingsSheet.kt)
+let spatialState = JSON.parse(localStorage.getItem('hike_spatial_state') || JSON.stringify({
+    isEnabled: false,
+    preset: 'DOLBY_EXPANSIVE',
+    soundstageWidth: 0.85, // 0 to 1.0 (85%)
+    bassBoostStrength: 45 // 0 to 100 (45%)
+}));
+
 // DOM Elements
 const audio = document.getElementById('native-audio');
 const greetingEmoji = document.getElementById('greeting-emoji');
@@ -75,6 +104,9 @@ const npBtnRepeat = document.getElementById('np-btn-repeat');
 const npActionQuality = document.getElementById('np-action-quality');
 const npActionLyrics = document.getElementById('np-action-lyrics');
 const npActionArtist = document.getElementById('np-action-artist');
+const npActionEqualizer = document.getElementById('np-action-equalizer');
+const npActionSpatial = document.getElementById('np-action-spatial');
+const npSpatialActionLabel = document.getElementById('np-spatial-action-label');
 const btnExpandArtwork = document.getElementById('btn-expand-artwork');
 const btnExpandNowplaying = document.getElementById('btn-expand-nowplaying');
 
@@ -92,6 +124,34 @@ const closeLyricsSheet = document.getElementById('close-lyrics-sheet');
 const lyricsSheetTrack = document.getElementById('lyrics-sheet-track');
 const lyricsContentArea = document.getElementById('lyrics-content-area');
 const npLyricsDesktopText = document.getElementById('np-lyrics-desktop-text');
+
+// Equalizer & Spatial Sheets
+const sheetEqualizer = document.getElementById('sheet-equalizer-backdrop');
+const closeEqualizerSheet = document.getElementById('close-equalizer-sheet');
+const eqMasterSwitch = document.getElementById('eq-master-switch');
+const eqBassBoostSlider = document.getElementById('eq-bass-boost-slider');
+const eqBassBoostLabel = document.getElementById('eq-bass-boost-label');
+const btnResetEq = document.getElementById('btn-reset-eq');
+
+const sheetSpatial = document.getElementById('sheet-spatial-backdrop');
+const closeSpatialSheet = document.getElementById('close-spatial-sheet');
+const spatialMasterSwitch = document.getElementById('spatial-master-switch');
+const spatialWidthSlider = document.getElementById('spatial-width-slider');
+const spatialWidthHeader = document.getElementById('spatial-width-header');
+const spatialBassSlider = document.getElementById('spatial-bass-slider');
+const spatialBassHeader = document.getElementById('spatial-bass-header');
+const spatialStatusDesc = document.getElementById('spatial-status-desc');
+
+// Quick Triggers for EQ & Spatial
+const btnPlayerEqualizer = document.getElementById('btn-player-equalizer');
+const btnPlayerSpatial = document.getElementById('btn-player-spatial');
+const playerSpatialLabel = document.getElementById('player-spatial-label');
+const sidebarEqualizerBtn = document.getElementById('sidebar-equalizer-btn');
+const sidebarSpatialBtn = document.getElementById('sidebar-spatial-btn');
+const sidebarSpatialBadge = document.getElementById('sidebar-spatial-badge');
+const settingsOpenEqualizerBtn = document.getElementById('settings-open-equalizer-btn');
+const settingsOpenSpatialBtn = document.getElementById('settings-open-spatial-btn');
+const settingsSpatialStatus = document.getElementById('settings-spatial-status');
 
 // Settings Elements
 const themeSwitchCheckbox = document.getElementById('theme-switch-checkbox');
@@ -202,7 +262,6 @@ if (btnSaveProfile) {
         localStorage.setItem('hike_user_profile', JSON.stringify(userProfile));
         updateProfileUI();
 
-        // Show toast confirmation
         if (profileSavedToast) {
             profileSavedToast.style.display = 'block';
             setTimeout(() => {
@@ -279,6 +338,306 @@ if (themeSwitchCheckbox) {
         applyTheme(themeSwitchCheckbox.checked ? 'dark' : 'light');
     });
 }
+
+// =========================================================================
+// Real Web Audio DSP Pipeline: Equalizer & Dolby 3D Spatial Virtualizer
+// =========================================================================
+function initAudioPipeline() {
+    if (isAudioPipelineInitialized) return;
+    try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+        sourceNode = audioCtx.createMediaElementSource(audio);
+
+        // 1. Five-Band Parametric Equalizer
+        const frequencies = [60, 230, 910, 3600, 14000];
+        const filterTypes = ['lowshelf', 'peaking', 'peaking', 'peaking', 'highshelf'];
+
+        eqFilterNodes = frequencies.map((freq, i) => {
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = filterTypes[i];
+            filter.frequency.value = freq;
+            filter.Q.value = 1.2;
+            filter.gain.value = eqState.isEnabled ? eqState.bands[i] : 0;
+            return filter;
+        });
+
+        // 2. Sub-Bass Punch Filter (Acoustic Enhancement)
+        bassBoostNode = audioCtx.createBiquadFilter();
+        bassBoostNode.type = 'lowshelf';
+        bassBoostNode.frequency.value = 80;
+        bassBoostNode.gain.value = eqState.isEnabled ? (eqState.bassBoost / 100) * 12 : 0;
+
+        // Chain the EQ filters: source -> eqFilter[0] -> ... -> eqFilter[4] -> bassBoost
+        let lastNode = sourceNode;
+        for (const node of eqFilterNodes) {
+            lastNode.connect(node);
+            lastNode = node;
+        }
+        lastNode.connect(bassBoostNode);
+
+        // 3. Dolby 3D Spatial Audio M/S (Mid-Side) Expansion Engine
+        spatialSplitter = audioCtx.createChannelSplitter(2);
+        spatialMerger = audioCtx.createChannelMerger(2);
+
+        spatialMidGain = audioCtx.createGain();
+        spatialMidGain.gain.value = 1.0;
+
+        spatialSideGain = audioCtx.createGain();
+        const sideMult = spatialState.isEnabled ? (1.0 + spatialState.soundstageWidth * 0.95) : 1.0;
+        spatialSideGain.gain.value = sideMult;
+
+        bassBoostNode.connect(spatialSplitter);
+
+        const invertR = audioCtx.createGain();
+        invertR.gain.value = -1.0;
+
+        spatialSplitter.connect(spatialMidGain, 0);
+        spatialSplitter.connect(spatialMidGain, 1);
+
+        spatialSplitter.connect(spatialSideGain, 0);
+        spatialSplitter.connect(invertR, 1);
+        invertR.connect(spatialSideGain);
+
+        const midHalver = audioCtx.createGain(); midHalver.gain.value = 0.5;
+        const sideHalver = audioCtx.createGain(); sideHalver.gain.value = 0.5;
+        const sideInvert = audioCtx.createGain(); sideInvert.gain.value = -0.5;
+
+        spatialMidGain.connect(midHalver);
+        spatialSideGain.connect(sideHalver);
+        spatialSideGain.connect(sideInvert);
+
+        midHalver.connect(spatialMerger, 0, 0);
+        sideHalver.connect(spatialMerger, 0, 0);
+
+        midHalver.connect(spatialMerger, 0, 1);
+        sideInvert.connect(spatialMerger, 0, 1);
+
+        spatialMerger.connect(audioCtx.destination);
+        isAudioPipelineInitialized = true;
+    } catch (e) {
+        console.warn('AudioContext initialization error:', e);
+    }
+}
+
+// Update Equalizer Filters
+function applyEqSettings() {
+    localStorage.setItem('hike_eq_state', JSON.stringify(eqState));
+    if (!isAudioPipelineInitialized) return;
+    eqFilterNodes.forEach((node, i) => {
+        node.gain.setTargetAtTime(eqState.isEnabled ? eqState.bands[i] : 0, audioCtx.currentTime, 0.05);
+    });
+    const bassGain = eqState.isEnabled ? (eqState.bassBoost / 100) * 12 : 0;
+    bassBoostNode.gain.setTargetAtTime(bassGain, audioCtx.currentTime, 0.05);
+}
+
+// Update Spatial Audio Virtualizer
+function applySpatialSettings() {
+    localStorage.setItem('hike_spatial_state', JSON.stringify(spatialState));
+    updateSpatialUI();
+    if (!isAudioPipelineInitialized) return;
+    const sideMultiplier = spatialState.isEnabled ? (1.0 + spatialState.soundstageWidth * 0.95) : 1.0;
+    spatialSideGain.gain.setTargetAtTime(sideMultiplier, audioCtx.currentTime, 0.05);
+}
+
+function updateSpatialUI() {
+    const isEn = spatialState.isEnabled;
+    if (sidebarSpatialBadge) {
+        sidebarSpatialBadge.textContent = isEn ? '3D ON' : 'OFF';
+        sidebarSpatialBadge.classList.toggle('active', isEn);
+    }
+    if (settingsSpatialStatus) {
+        settingsSpatialStatus.textContent = isEn ? '3D ON' : 'OFF';
+        settingsSpatialStatus.classList.toggle('active', isEn);
+    }
+    if (btnPlayerSpatial) {
+        btnPlayerSpatial.classList.toggle('active', isEn);
+    }
+    if (playerSpatialLabel) {
+        playerSpatialLabel.textContent = isEn ? '3D Spatial ON' : 'Dolby 3D';
+    }
+    if (npActionSpatial) {
+        npActionSpatial.classList.toggle('active', isEn);
+    }
+    if (npSpatialActionLabel) {
+        npSpatialActionLabel.textContent = isEn ? '3D Spatial ON' : 'Dolby 3D';
+    }
+    if (spatialMasterSwitch) {
+        spatialMasterSwitch.checked = isEn;
+    }
+    if (spatialStatusDesc) {
+        spatialStatusDesc.textContent = isEn ? 'Simulating multi-channel Dolby audio' : 'Standard stereo bypass';
+    }
+    if (spatialWidthSlider) {
+        spatialWidthSlider.value = Math.round(spatialState.soundstageWidth * 100);
+        spatialWidthHeader.textContent = `SOUNDSTAGE EXPANSION (${Math.round(spatialState.soundstageWidth * 100)}%)`;
+    }
+    if (spatialBassSlider) {
+        spatialBassSlider.value = spatialState.bassBoostStrength;
+        spatialBassHeader.textContent = `SUB-BASS BOOST (${spatialState.bassBoostStrength}%)`;
+    }
+
+    // Active spatial preset
+    document.querySelectorAll('.spatial-preset-card').forEach(c => {
+        c.classList.toggle('active', c.getAttribute('data-spreset') === spatialState.preset);
+    });
+}
+
+function updateEqUI() {
+    if (eqMasterSwitch) eqMasterSwitch.checked = eqState.isEnabled;
+    for (let i = 0; i < 5; i++) {
+        const slider = document.getElementById(`eq-slider-${i}`);
+        const gainLbl = document.getElementById(`eq-gain-${i}`);
+        if (slider) slider.value = eqState.bands[i];
+        if (gainLbl) {
+            const val = eqState.bands[i];
+            gainLbl.textContent = (val > 0 ? `+${val.toFixed(1)} dB` : `${val.toFixed(1)} dB`);
+        }
+    }
+    if (eqBassBoostSlider) eqBassBoostSlider.value = eqState.bassBoost;
+    if (eqBassBoostLabel) eqBassBoostLabel.textContent = `${eqState.bassBoost}%`;
+
+    document.querySelectorAll('.eq-preset-chip').forEach(chip => {
+        chip.classList.toggle('active', chip.getAttribute('data-preset') === eqState.preset);
+    });
+}
+
+// Preset configurations for EQ
+const EQ_PRESETS = {
+    'Flat': [0, 0, 0, 0, 0],
+    'Bass Boost': [6, 4.5, 0, -1, -1.5],
+    'Vocal Enhance': [-2, 1, 4.5, 5, 2],
+    'Rock': [5, 3, -1, 3.5, 5],
+    'Electronic': [6, 4, 1, 2.5, 5.5],
+    'Acoustic': [3.5, 2, 1, 3, 4]
+};
+
+// Preset chips interaction
+document.querySelectorAll('.eq-preset-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+        const presetName = chip.getAttribute('data-preset');
+        if (EQ_PRESETS[presetName]) {
+            eqState.preset = presetName;
+            eqState.bands = [...EQ_PRESETS[presetName]];
+            applyEqSettings();
+            updateEqUI();
+        }
+    });
+});
+
+// EQ Band Sliders
+for (let i = 0; i < 5; i++) {
+    const slider = document.getElementById(`eq-slider-${i}`);
+    if (slider) {
+        slider.addEventListener('input', () => {
+            const val = parseFloat(slider.value);
+            eqState.bands[i] = val;
+            eqState.preset = 'Custom';
+            const gainLbl = document.getElementById(`eq-gain-${i}`);
+            if (gainLbl) gainLbl.textContent = (val > 0 ? `+${val.toFixed(1)} dB` : `${val.toFixed(1)} dB`);
+            document.querySelectorAll('.eq-preset-chip').forEach(c => c.classList.remove('active'));
+            applyEqSettings();
+        });
+    }
+}
+
+// EQ Master switch
+if (eqMasterSwitch) {
+    eqMasterSwitch.addEventListener('change', () => {
+        eqState.isEnabled = eqMasterSwitch.checked;
+        applyEqSettings();
+    });
+}
+
+// Sub-Bass Boost Slider
+if (eqBassBoostSlider) {
+    eqBassBoostSlider.addEventListener('input', () => {
+        eqState.bassBoost = parseInt(eqBassBoostSlider.value);
+        if (eqBassBoostLabel) eqBassBoostLabel.textContent = `${eqState.bassBoost}%`;
+        applyEqSettings();
+    });
+}
+
+// Reset EQ
+if (btnResetEq) {
+    btnResetEq.addEventListener('click', () => {
+        eqState.preset = 'Flat';
+        eqState.bands = [0, 0, 0, 0, 0];
+        eqState.bassBoost = 0;
+        applyEqSettings();
+        updateEqUI();
+    });
+}
+
+// Spatial Master switch
+if (spatialMasterSwitch) {
+    spatialMasterSwitch.addEventListener('change', () => {
+        spatialState.isEnabled = spatialMasterSwitch.checked;
+        applySpatialSettings();
+    });
+}
+
+// Spatial Width Slider
+if (spatialWidthSlider) {
+    spatialWidthSlider.addEventListener('input', () => {
+        spatialState.soundstageWidth = parseInt(spatialWidthSlider.value) / 100;
+        spatialState.preset = 'Custom';
+        applySpatialSettings();
+    });
+}
+
+// Spatial Bass Slider
+if (spatialBassSlider) {
+    spatialBassSlider.addEventListener('input', () => {
+        spatialState.bassBoostStrength = parseInt(spatialBassSlider.value);
+        spatialState.preset = 'Custom';
+        applySpatialSettings();
+    });
+}
+
+// Spatial Presets (Matching SpatialSettingsSheet.kt)
+document.querySelectorAll('.spatial-preset-card').forEach(card => {
+    card.addEventListener('click', () => {
+        const p = card.getAttribute('data-spreset');
+        spatialState.preset = p;
+        if (p === 'INTIMATE_STUDIO') {
+            spatialState.soundstageWidth = 0.40;
+            spatialState.bassBoostStrength = 15;
+        } else if (p === 'WIDE_SOUNDSTAGE') {
+            spatialState.soundstageWidth = 0.70;
+            spatialState.bassBoostStrength = 25;
+        } else if (p === 'DOLBY_EXPANSIVE') {
+            spatialState.soundstageWidth = 0.85;
+            spatialState.bassBoostStrength = 45;
+        } else if (p === 'CONCERT_HALL') {
+            spatialState.soundstageWidth = 1.0;
+            spatialState.bassBoostStrength = 30;
+        }
+        applySpatialSettings();
+    });
+});
+
+// Open & Close Equalizer Sheet
+function openEqualizer() {
+    updateEqUI();
+    sheetEqualizer.classList.add('active');
+}
+if (btnPlayerEqualizer) btnPlayerEqualizer.addEventListener('click', openEqualizer);
+if (sidebarEqualizerBtn) sidebarEqualizerBtn.addEventListener('click', openEqualizer);
+if (npActionEqualizer) npActionEqualizer.addEventListener('click', openEqualizer);
+if (settingsOpenEqualizerBtn) settingsOpenEqualizerBtn.addEventListener('click', openEqualizer);
+if (closeEqualizerSheet) closeEqualizerSheet.addEventListener('click', () => sheetEqualizer.classList.remove('active'));
+
+// Open & Close Dolby Spatial Sheet
+function openSpatial() {
+    updateSpatialUI();
+    sheetSpatial.classList.add('active');
+}
+if (btnPlayerSpatial) btnPlayerSpatial.addEventListener('click', openSpatial);
+if (sidebarSpatialBtn) sidebarSpatialBtn.addEventListener('click', openSpatial);
+if (npActionSpatial) npActionSpatial.addEventListener('click', openSpatial);
+if (settingsOpenSpatialBtn) settingsOpenSpatialBtn.addEventListener('click', openSpatial);
+if (closeSpatialSheet) closeSpatialSheet.addEventListener('click', () => sheetSpatial.classList.remove('active'));
 
 // Volume Controls
 if (volumeSlider) {
@@ -381,17 +740,14 @@ function renderTracksGrid(tracks, container) {
             </div>
         `;
 
-        // Click row to play
         row.addEventListener('click', () => playTrack(track, tracks, idx));
 
-        // Click artist name specifically to open artist detail
         const artistEl = row.querySelector('.track-row-artist');
         artistEl.addEventListener('click', (e) => {
             e.stopPropagation();
             openArtistSheet(track.artist);
         });
 
-        // Like button
         const likeBtn = row.querySelector('.row-like-btn');
         likeBtn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -412,6 +768,12 @@ async function playTrack(track, queue = null, index = -1) {
         queueIndex = (index >= 0) ? index : queue.findIndex(t => t.id === track.id);
     }
 
+    // Initialize Web Audio pipeline on first playback user gesture
+    initAudioPipeline();
+    if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+    }
+
     // Sync Player UI
     mpArt.src = track.artworkUrl || '../assets/icon.png';
     mpTitle.textContent = track.title;
@@ -429,7 +791,6 @@ async function playTrack(track, queue = null, index = -1) {
     if (npTierBadgeOverlay) npTierBadgeOverlay.textContent = tierBadge;
     updateLikeButtons();
 
-    // Sync lyrics panel preview
     if (npLyricsDesktopText) {
         npLyricsDesktopText.innerHTML = `♪ ${track.title}<br>By ${track.artist}<br><br>Pristine streaming via HikeMusic Audio Engine.`;
     }
@@ -450,7 +811,6 @@ async function playTrack(track, queue = null, index = -1) {
             npTierBadge.textContent = fmt;
             if (npTierBadgeOverlay) npTierBadgeOverlay.textContent = fmt;
 
-            // Record User Stats
             stats.songsPlayed = (stats.songsPlayed || 0) + 1;
             localStorage.setItem('hike_user_stats', JSON.stringify(stats));
         } else {
@@ -500,6 +860,9 @@ function playPrevious() {
 audio.addEventListener('play', () => {
     isPlaying = true;
     mpPlayIcon.innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+    if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+    }
 });
 
 audio.addEventListener('pause', () => {
@@ -508,7 +871,7 @@ audio.addEventListener('pause', () => {
 });
 
 audio.addEventListener('ended', () => {
-    playNext(); // Continuous Autoplay on track completion!
+    playNext();
 });
 
 audio.addEventListener('timeupdate', () => {
@@ -539,8 +902,13 @@ function togglePlayPause() {
         playTrack(playbackQueue[0]);
         return;
     }
-    if (audio.paused) audio.play();
-    else audio.pause();
+    if (audio.paused) {
+        initAudioPipeline();
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        audio.play();
+    } else {
+        audio.pause();
+    }
 }
 
 mpPlayBtn.addEventListener('click', togglePlayPause);
@@ -703,7 +1071,6 @@ document.querySelectorAll('.tier-option-card').forEach(card => {
         if (settingsTierBadge) settingsTierBadge.textContent = badge;
         if (sidebarQualityLabel) sidebarQualityLabel.textContent = badge;
 
-        // Dynamic Hot-Switch of live stream at current playback second
         if (currentTrack) {
             const currentPos = audio.currentTime;
             const wasPlaying = !audio.paused;
@@ -749,7 +1116,6 @@ async function openArtistSheet(artistName) {
     };
 }
 
-// Artist click triggers
 mpArtist.addEventListener('click', () => openArtistSheet(mpArtist.textContent));
 npArtist.addEventListener('click', () => openArtistSheet(npArtist.textContent));
 npActionArtist.addEventListener('click', () => openArtistSheet(npArtist.textContent));
@@ -782,6 +1148,9 @@ function renderStats() {
 // Initial Launch
 updateProfileUI();
 applyTheme(currentTheme);
+updateEqUI();
+updateSpatialUI();
+
 const initialBadge = getBadgeForTier(currentQuality);
 if (settingsTierBadge) settingsTierBadge.textContent = initialBadge;
 if (sidebarQualityLabel) sidebarQualityLabel.textContent = initialBadge;
