@@ -1,8 +1,16 @@
 // YouTube Direct Streaming & Search Engine for HikeMusic Desktop
 const https = require('https');
-const { Ytdl } = require('@distube/ytdl-core');
 
-const ytdl = new Ytdl();
+let ytdlInstance = null;
+async function getYtdl() {
+    if (!ytdlInstance) {
+        const ytdlModule = await import('@distube/ytdl-core');
+        const YtdlClass = ytdlModule.Ytdl || (ytdlModule.default && ytdlModule.default.Ytdl) || ytdlModule.default;
+        ytdlInstance = typeof YtdlClass === 'function' ? new YtdlClass() : YtdlClass;
+    }
+    return ytdlInstance;
+}
+
 const streamCache = new Map();
 
 function searchYouTubeInnerTube(query) {
@@ -102,6 +110,7 @@ async function resolveStreamUrl(videoId, qualityTier = 'MAX_QUALITY') {
     }
 
     try {
+        const ytdl = await getYtdl();
         const info = await ytdl.getInfo(`https://www.youtube.com/watch?v=${videoId}`);
         const audioFormats = info.formats.filter(f => f.hasAudio && f.url);
 
