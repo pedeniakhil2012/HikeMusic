@@ -57,13 +57,20 @@ function searchYouTubeInnerTube(query) {
                                     const artist = vr.ownerText?.runs?.[0]?.text || vr.shortBylineText?.runs?.[0]?.text || 'YouTube Music';
                                     const durationText = vr.lengthText?.simpleText || vr.lengthText?.runs?.[0]?.text || '3:30';
 
+                                    let artwork = `https://i.ytimg.com/vi/${vr.videoId}/maxresdefault.jpg`;
+                                    const thumbs = vr.thumbnail?.thumbnails;
+                                    if (thumbs && thumbs.length > 0) {
+                                        const largest = thumbs[thumbs.length - 1].url;
+                                        artwork = largest.replace(/=w\d+-h\d+[^?]*/, '=w1080-h1080-l90-rj');
+                                    }
+
                                     tracks.push({
                                         id: vr.videoId,
                                         title,
                                         artist,
                                         album: 'Single',
                                         durationFormatted: durationText,
-                                        artworkUrl: `https://i.ytimg.com/vi/${vr.videoId}/hqdefault.jpg`,
+                                        artworkUrl: artwork,
                                         audioFormat: 'OPUS 160k HQ'
                                     });
                                 }
@@ -263,8 +270,81 @@ function getCuratedTracks() {
     ];
 }
 
+function fetchLyrics(title, artist, durationSec = 0) {
+    return new Promise((resolve) => {
+        const cleanTitle = (title || '')
+            .replace(/\(.*?\)|\[.*?\]/g, '')
+            .replace(/official\s*(music\s*)?(video|audio|visualizer|lyric\s*video)/gi, '')
+            .replace(/ft\.?|feat\.?/gi, '')
+            .trim();
+        const cleanArtist = (artist || '')
+            .replace(/-\s*Topic/i, '')
+            .replace(/VEVO/i, '')
+            .trim();
+
+        const qTitle = encodeURIComponent(cleanTitle);
+        const qArtist = encodeURIComponent(cleanArtist);
+        const durParam = durationSec > 0 ? `&duration=${Math.floor(durationSec)}` : '';
+        const exactUrl = `https://lrclib.net/api/get?track_name=${qTitle}&artist_name=${qArtist}${durParam}`;
+
+        const req = https.get(exactUrl, {
+            headers: { 'User-Agent': 'HikeMusic Desktop/2.0 (Windows NT 10.0; Win64; x64)' },
+            timeout: 6000
+        }, (res) => {
+            let body = '';
+            res.on('data', c => body += c);
+            res.on('end', () => {
+                if (res.statusCode === 200) {
+                    try {
+                        const json = JSON.parse(body);
+                        if (json.syncedLyrics || json.plainLyrics) {
+                            return resolve({
+                                isSynced: !!json.syncedLyrics,
+                                syncedLyrics: json.syncedLyrics || null,
+                                plainLyrics: json.plainLyrics || null
+                            });
+                        }
+                    } catch (e) {}
+                }
+
+                // Fallback to search query
+                const searchUrl = `https://lrclib.net/api/search?q=${encodeURIComponent(cleanTitle + ' ' + cleanArtist)}`;
+                https.get(searchUrl, {
+                    headers: { 'User-Agent': 'HikeMusic Desktop/2.0 (Windows NT 10.0; Win64; x64)' },
+                    timeout: 6000
+                }, (sRes) => {
+                    let sBody = '';
+                    sRes.on('data', c => sBody += c);
+                    sRes.on('end', () => {
+                        if (sRes.statusCode === 200) {
+                            try {
+                                const list = JSON.parse(sBody);
+                                if (Array.isArray(list) && list.length > 0) {
+                                    for (const it of list) {
+                                        if (it.syncedLyrics || it.plainLyrics) {
+                                            return resolve({
+                                                isSynced: !!it.syncedLyrics,
+                                                syncedLyrics: it.syncedLyrics || null,
+                                                plainLyrics: it.plainLyrics || null
+                                            });
+                                        }
+                                    }
+                                }
+                            } catch (e) {}
+                        }
+                        resolve(null);
+                    });
+                }).on('error', () => resolve(null));
+            });
+        });
+
+        req.on('error', () => resolve(null));
+    });
+}
+
 module.exports = {
     resolveStreamUrl,
     searchYouTube: searchYouTubeInnerTube,
-    getCuratedTracks
+    getCuratedTracks,
+    fetchLyrics
 };

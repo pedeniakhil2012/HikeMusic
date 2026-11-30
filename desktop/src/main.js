@@ -66,6 +66,10 @@ ipcMain.handle('get-curated', async () => {
     return innertube.getCuratedTracks();
 });
 
+ipcMain.handle('get-lyrics', async (_event, { title, artist, durationSec }) => {
+    return await innertube.fetchLyrics(title, artist, durationSec);
+});
+
 app.whenReady().then(() => {
     createWindow();
 

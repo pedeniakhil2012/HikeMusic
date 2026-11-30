@@ -2102,3 +2102,283 @@ input:checked + .slider-toggle:before {
     margin-top: 2px;
 }
 
+/* =========================================================================
+   11. Prominent Player Controls, HD Artwork & Synced Lyrics
+   ========================================================================= */
+
+/* Avatar Camera Overlay & Local Upload Button */
+.profile-big-avatar-wrap {
+    position: relative;
+    cursor: pointer;
+    border-radius: 50%;
+    overflow: hidden;
+    width: 80px;
+    height: 80px;
+}
+
+.avatar-camera-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    border-radius: 50%;
+}
+
+.profile-big-avatar-wrap:hover .avatar-camera-overlay {
+    opacity: 1;
+}
+
+.avatar-camera-overlay svg {
+    width: 28px;
+    height: 28px;
+    fill: #FFFFFF;
+}
+
+/* Bottom Bar High-Contrast Squircle Buttons */
+.player-btn-squircle {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-card);
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+    transition: all 0.15s ease;
+}
+
+.player-btn-squircle:hover {
+    background: var(--bg-canvas-subtle);
+    border-color: var(--border-crisp);
+    transform: translateY(-1px);
+}
+
+.player-btn-squircle:active {
+    transform: scale(0.95);
+}
+
+.player-btn-squircle svg {
+    width: 19px;
+    height: 19px;
+    fill: currentColor;
+}
+
+/* NowPlaying Overlay Controls Cluster */
+.nowplaying-overlay-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    margin: 20px 0;
+}
+
+.np-ctrl-btn-subtle {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 10px;
+    color: var(--text-tertiary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    transition: all 0.15s ease;
+}
+
+.np-ctrl-btn-subtle:hover {
+    color: var(--text-primary);
+    background: var(--border-subtle);
+}
+
+.np-ctrl-btn-subtle.active {
+    color: var(--prominent-blue);
+}
+
+.np-ctrl-btn-subtle svg {
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
+}
+
+.np-ctrl-btn-squircle {
+    width: 54px;
+    height: 54px;
+    border-radius: 18px;
+    background: var(--bg-card);
+    border: 1.5px solid var(--border-card);
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+    transition: all 0.18s ease;
+}
+
+.np-ctrl-btn-squircle:hover {
+    border-color: var(--prominent-blue);
+    transform: scale(1.05);
+}
+
+.np-ctrl-btn-squircle:active {
+    transform: scale(0.96);
+}
+
+.np-ctrl-btn-squircle svg {
+    width: 26px;
+    height: 26px;
+    fill: currentColor;
+}
+
+/* Giant 74dp Liquid Glass Play Slab */
+.np-play-giant-slab {
+    width: 74px;
+    height: 74px;
+    border-radius: 24px;
+    background: linear-gradient(135deg, #0D7EFA 0%, #0067D9 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(0, 103, 217, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.np-play-giant-slab:hover {
+    transform: scale(1.06);
+    box-shadow: 0 12px 28px rgba(0, 103, 217, 0.52);
+}
+
+.np-play-giant-slab:active {
+    transform: scale(0.95);
+}
+
+.np-play-giant-slab svg {
+    width: 34px;
+    height: 34px;
+    fill: #FFFFFF;
+}
+
+/* Large Interactive Liquid Timeline Scrubber */
+.interactive-timeline {
+    width: 100%;
+    margin-bottom: 8px;
+}
+
+.large-scrubber {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 7px;
+    background: var(--border-card);
+    border-radius: 6px;
+    outline: none;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.large-scrubber:hover {
+    background: var(--border-crisp);
+}
+
+.large-scrubber::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--prominent-blue);
+    border: 2px solid #FFFFFF;
+    box-shadow: 0 2px 8px rgba(0, 103, 217, 0.5);
+    cursor: pointer;
+    transition: transform 0.12s ease;
+}
+
+.large-scrubber::-webkit-slider-thumb:hover {
+    transform: scale(1.25);
+}
+
+/* Live Synchronized Lyrics */
+.lyrics-live-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--prominent-blue-glow);
+    color: var(--prominent-blue);
+    padding: 3px 8px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.lyrics-live-badge::before {
+    content: '';
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--prominent-blue);
+    box-shadow: 0 0 6px var(--prominent-blue);
+}
+
+.lyrics-scroll-container {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+    padding: 16px 8px;
+    scroll-behavior: smooth;
+    height: 100%;
+}
+
+.lyric-line {
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--text-tertiary);
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    padding: 6px 12px;
+    border-radius: 10px;
+    transform-origin: left center;
+}
+
+.lyric-line:hover {
+    color: var(--text-primary);
+    background: var(--border-subtle);
+}
+
+.lyric-line.active {
+    color: var(--prominent-blue);
+    font-size: 19px;
+    font-weight: 800;
+    transform: scale(1.04);
+    background: var(--prominent-blue-glow);
+    text-shadow: 0 0 16px rgba(0, 103, 217, 0.25);
+}
+
+.lyrics-loading-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 220px;
+    color: var(--text-tertiary);
+    text-align: center;
+    gap: 12px;
+}
+
+.lyrics-placeholder-note {
+    font-size: 38px;
+    color: var(--prominent-blue);
+}
+
+

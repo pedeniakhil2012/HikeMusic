@@ -74,10 +74,16 @@ const mpTitle = document.getElementById('mp-title');
 const mpArtist = document.getElementById('mp-artist');
 const mpCodec = document.getElementById('mp-codec');
 const mpLikeBtn = document.getElementById('mp-like-btn');
+const mpShuffleBtn = document.getElementById('mp-shuffle-btn');
+const mpPrevBtn = document.getElementById('mp-prev-btn');
 const mpPlayBtn = document.getElementById('mp-play-btn');
 const mpPlayIcon = document.getElementById('mp-play-icon');
 const mpNextBtn = document.getElementById('mp-next-btn');
+const mpRepeatBtn = document.getElementById('mp-repeat-btn');
+const mpScrubber = document.getElementById('mp-scrubber');
 const mpProgressFill = document.getElementById('mp-progress-fill');
+const mpTimeElapsed = document.getElementById('mp-time-elapsed');
+const mpTimeTotal = document.getElementById('mp-time-total');
 
 // Volume Controls
 const volumeSlider = document.getElementById('volume-slider');
@@ -95,12 +101,22 @@ const npAlbumText = document.getElementById('np-album-text');
 const npTierBadge = document.getElementById('np-tier-badge');
 const npTierBadgeOverlay = document.getElementById('np-tier-badge-overlay');
 const npLikeBtn = document.getElementById('np-like-btn');
-const npScrubber = document.getElementById('np-scrubber');
-const npTimeElapsed = document.getElementById('np-time-elapsed');
-const npTimeTotal = document.getElementById('np-time-total');
-const npBtnShuffle = document.getElementById('np-btn-shuffle');
-const npBtnPrev = document.getElementById('np-btn-prev');
-const npBtnRepeat = document.getElementById('np-btn-repeat');
+
+// Overlay Timeline & Scrubber
+const npOverlayScrubber = document.getElementById('np-overlay-scrubber');
+const npOverlayProgressFill = document.getElementById('np-overlay-progress-fill');
+const npTimeElapsedOverlay = document.getElementById('np-time-elapsed-overlay');
+const npTimeRemainingOverlay = document.getElementById('np-time-remaining-overlay');
+
+// Overlay Media Controls Cluster
+const npOverlayShuffle = document.getElementById('np-overlay-shuffle');
+const npOverlayPrev = document.getElementById('np-overlay-prev');
+const npOverlayPlay = document.getElementById('np-overlay-play');
+const npOverlayPlayIcon = document.getElementById('np-overlay-play-icon');
+const npOverlayNext = document.getElementById('np-overlay-next');
+const npOverlayRepeat = document.getElementById('np-overlay-repeat');
+
+// Overlay & Bottom Bar Action Buttons
 const npActionQuality = document.getElementById('np-action-quality');
 const npActionLyrics = document.getElementById('np-action-lyrics');
 const npActionArtist = document.getElementById('np-action-artist');
@@ -122,8 +138,9 @@ const btnArtistPlayAll = document.getElementById('btn-artist-play-all');
 const sheetLyrics = document.getElementById('sheet-lyrics-backdrop');
 const closeLyricsSheet = document.getElementById('close-lyrics-sheet');
 const lyricsSheetTrack = document.getElementById('lyrics-sheet-track');
-const lyricsContentArea = document.getElementById('lyrics-content-area');
-const npLyricsDesktopText = document.getElementById('np-lyrics-desktop-text');
+const lyricsModalScrollArea = document.getElementById('lyrics-modal-scroll-area');
+const npLyricsScrollArea = document.getElementById('np-lyrics-scroll-area');
+const lyricsLiveBadge = document.getElementById('lyrics-live-badge');
 
 // Equalizer & Spatial Sheets
 const sheetEqualizer = document.getElementById('sheet-equalizer-backdrop');
@@ -173,6 +190,9 @@ const profileCustomAvatarUrl = document.getElementById('profile-custom-avatar-ur
 const btnSaveProfile = document.getElementById('btn-save-profile');
 const btnResetProfile = document.getElementById('btn-reset-profile');
 const profileSavedToast = document.getElementById('profile-saved-toast');
+const profileFileInput = document.getElementById('profile-file-input');
+const btnBrowsePhoto = document.getElementById('btn-browse-photo');
+const btnAvatarPickerTrigger = document.getElementById('btn-avatar-picker-trigger');
 
 // Window Controls
 document.getElementById('btn-minimize').addEventListener('click', () => ipcRenderer.send('window-minimize'));
@@ -244,6 +264,48 @@ if (profileCustomAvatarUrl) {
         if (url) {
             profilePageAvatarPreview.src = url;
             document.querySelectorAll('.preset-avatar-chip').forEach(c => c.classList.remove('selected'));
+        }
+    });
+}
+
+// Local Custom Photo Upload via File Input & FileReader
+if (btnBrowsePhoto && profileFileInput) {
+    btnBrowsePhoto.addEventListener('click', (e) => {
+        e.preventDefault();
+        profileFileInput.click();
+    });
+}
+
+if (btnAvatarPickerTrigger && profileFileInput) {
+    btnAvatarPickerTrigger.addEventListener('click', (e) => {
+        e.preventDefault();
+        profileFileInput.click();
+    });
+}
+
+if (profileFileInput) {
+    profileFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = (loadEvt) => {
+                const dataUrl = loadEvt.target.result;
+                userProfile.avatarUrl = dataUrl;
+                if (profilePageAvatarPreview) profilePageAvatarPreview.src = dataUrl;
+                if (profileCustomAvatarUrl) profileCustomAvatarUrl.value = '';
+                document.querySelectorAll('.preset-avatar-chip').forEach(c => c.classList.remove('selected'));
+                localStorage.setItem('hike_user_profile', JSON.stringify(userProfile));
+                updateProfileUI();
+                if (profileSavedToast) {
+                    profileSavedToast.textContent = 'Custom photo uploaded & saved!';
+                    profileSavedToast.style.display = 'block';
+                    setTimeout(() => {
+                        profileSavedToast.style.display = 'none';
+                        profileSavedToast.textContent = 'Profile updated successfully!';
+                    }, 2500);
+                }
+            };
+            reader.readAsDataURL(file);
         }
     });
 }
@@ -690,6 +752,159 @@ async function loadHomeFeeds() {
     }
 }
 
+// Global Artwork Error Fallback (HD maxres -> sddefault -> hqdefault -> default icon)
+window.handleArtworkError = function(img) {
+    if (!img) return;
+    const src = img.src || '';
+    if (src.includes('maxresdefault.jpg')) {
+        img.src = src.replace('maxresdefault.jpg', 'sddefault.jpg');
+    } else if (src.includes('sddefault.jpg')) {
+        img.src = src.replace('sddefault.jpg', 'hqdefault.jpg');
+    } else if (!src.includes('icon.png')) {
+        img.src = '../assets/icon.png';
+    }
+};
+
+if (mpArt) mpArt.onerror = () => window.handleArtworkError(mpArt);
+if (npArtwork) npArtwork.onerror = () => window.handleArtworkError(npArtwork);
+
+// Synchronized Lyrics State & LRCLIB Integration
+let currentLyricsLines = [];
+let isLyricsSynced = false;
+let activeLyricIndex = -1;
+
+function escapeHtml(str) {
+    return (str || '').replace(/[&<>"']/g, function(m) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m];
+    });
+}
+
+function parseLRC(lrcText) {
+    const lines = (lrcText || '').split('\n');
+    const result = [];
+    const timeReg = /\[(\d{2}):(\d{2})\.?(\d{2,3})?\]/;
+    for (const raw of lines) {
+        const match = timeReg.exec(raw);
+        if (match) {
+            const min = parseInt(match[1], 10);
+            const sec = parseInt(match[2], 10);
+            let ms = 0;
+            if (match[3]) {
+                ms = match[3].length === 2 ? parseInt(match[3], 10) * 10 : parseInt(match[3], 10);
+            }
+            const timeSec = min * 60 + sec + ms / 1000;
+            const text = raw.replace(/\[\d{2}:\d{2}\.?\d{2,3}?\]/g, '').trim();
+            if (text) {
+                result.push({ timeSec, text });
+            }
+        }
+    }
+    return result.sort((a, b) => a.timeSec - b.timeSec);
+}
+
+function renderLyricsLines(lines, container) {
+    if (!container) return;
+    container.innerHTML = '';
+    lines.forEach((line, idx) => {
+        const div = document.createElement('div');
+        div.className = 'lyric-line';
+        div.id = `${container.id}-line-${idx}`;
+        div.dataset.index = idx;
+        div.dataset.time = line.timeSec;
+        div.textContent = line.text;
+        div.addEventListener('click', () => {
+            audio.currentTime = line.timeSec;
+            if (audio.paused) {
+                audio.play();
+            }
+        });
+        container.appendChild(div);
+    });
+}
+
+async function loadLyricsForTrack(track) {
+    currentLyricsLines = [];
+    isLyricsSynced = false;
+    activeLyricIndex = -1;
+
+    const npLyricsContainer = document.getElementById('np-lyrics-scroll-area');
+    const modalLyricsContainer = document.getElementById('lyrics-modal-scroll-area');
+    const liveBadge = document.getElementById('lyrics-live-badge');
+
+    const loadingHtml = `
+        <div class="lyrics-loading-placeholder">
+            <span class="lyrics-placeholder-note">♪</span>
+            <p>Resolving synchronized lyrics from LRCLIB...</p>
+        </div>
+    `;
+    if (npLyricsContainer) npLyricsContainer.innerHTML = loadingHtml;
+    if (modalLyricsContainer) modalLyricsContainer.innerHTML = loadingHtml;
+    if (liveBadge) liveBadge.style.display = 'none';
+
+    try {
+        const lyricsData = await ipcRenderer.invoke('get-lyrics', {
+            title: track.title,
+            artist: track.artist,
+            durationSec: audio.duration || 0
+        });
+
+        if (!lyricsData || (!lyricsData.syncedLyrics && !lyricsData.plainLyrics)) {
+            const noLyricsHtml = `
+                <div class="lyrics-loading-placeholder">
+                    <span class="lyrics-placeholder-note">♪</span>
+                    <p>No timed lyrics found for this song.<br><span style="font-size:12px;opacity:0.7">Enjoy high-fidelity streaming!</span></p>
+                </div>
+            `;
+            if (npLyricsContainer) npLyricsContainer.innerHTML = noLyricsHtml;
+            if (modalLyricsContainer) modalLyricsContainer.innerHTML = noLyricsHtml;
+            return;
+        }
+
+        if (lyricsData.isSynced && lyricsData.syncedLyrics) {
+            isLyricsSynced = true;
+            if (liveBadge) liveBadge.style.display = 'inline-flex';
+            currentLyricsLines = parseLRC(lyricsData.syncedLyrics);
+            renderLyricsLines(currentLyricsLines, npLyricsContainer);
+            renderLyricsLines(currentLyricsLines, modalLyricsContainer);
+        } else if (lyricsData.plainLyrics) {
+            isLyricsSynced = false;
+            const plainLines = lyricsData.plainLyrics.split('\n').filter(l => l.trim() !== '');
+            const plainHtml = plainLines.map(l => `<div class="lyric-line" style="cursor:default;">${escapeHtml(l)}</div>`).join('');
+            if (npLyricsContainer) npLyricsContainer.innerHTML = plainHtml;
+            if (modalLyricsContainer) modalLyricsContainer.innerHTML = plainHtml;
+        }
+    } catch (e) {
+        console.error('Failed to resolve lyrics:', e);
+    }
+}
+
+function updateLyricsHighlight(currentTime) {
+    if (!isLyricsSynced || currentLyricsLines.length === 0) return;
+    let found = -1;
+    for (let i = 0; i < currentLyricsLines.length; i++) {
+        if (currentTime >= currentLyricsLines[i].timeSec) {
+            found = i;
+        } else {
+            break;
+        }
+    }
+
+    if (found !== activeLyricIndex && found >= 0) {
+        activeLyricIndex = found;
+        const containers = ['np-lyrics-scroll-area', 'lyrics-modal-scroll-area'];
+        containers.forEach(cid => {
+            const c = document.getElementById(cid);
+            if (!c) return;
+            c.querySelectorAll('.lyric-line.active').forEach(el => el.classList.remove('active'));
+            const activeEl = document.getElementById(`${cid}-line-${found}`);
+            if (activeEl) {
+                activeEl.classList.add('active');
+                activeEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        });
+    }
+}
+
 // Render Horizontal Featured Cards
 function renderHorizontalFeatured(tracks) {
     horizontalFeatured.innerHTML = '';
@@ -698,7 +913,7 @@ function renderHorizontalFeatured(tracks) {
         card.className = 'featured-card';
         card.innerHTML = `
             <div class="featured-art-wrap">
-                <img src="${track.artworkUrl || '../assets/icon.png'}" class="featured-art" alt="${track.title}" onerror="this.src='../assets/icon.png'">
+                <img src="${track.artworkUrl || '../assets/icon.png'}" class="featured-art" alt="${track.title}" onerror="window.handleArtworkError(this)">
                 <div class="featured-play-badge">
                     <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
                 </div>
@@ -725,7 +940,7 @@ function renderTracksGrid(tracks, container) {
         const isLiked = isTrackLiked(track.id);
 
         row.innerHTML = `
-            <img src="${track.artworkUrl || '../assets/icon.png'}" class="track-row-art" alt="${track.title}" onerror="this.src='../assets/icon.png'">
+            <img src="${track.artworkUrl || '../assets/icon.png'}" class="track-row-art" alt="${track.title}" onerror="window.handleArtworkError(this)">
             <div class="track-row-info">
                 <div class="track-row-title-line">
                     <span class="track-row-title" title="${track.title}">${track.title}</span>
@@ -775,25 +990,25 @@ async function playTrack(track, queue = null, index = -1) {
     }
 
     // Sync Player UI
-    mpArt.src = track.artworkUrl || '../assets/icon.png';
-    mpTitle.textContent = track.title;
-    mpArtist.textContent = track.artist;
-    mpCodec.textContent = '...';
-    mpPlayIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+    if (mpArt) mpArt.src = track.artworkUrl || '../assets/icon.png';
+    if (mpTitle) mpTitle.textContent = track.title;
+    if (mpArtist) mpArtist.textContent = track.artist;
+    if (mpCodec) mpCodec.textContent = '...';
+    updatePlayPauseUI(false);
 
     // Sync NowPlaying Overlay UI
-    npArtwork.src = track.artworkUrl || '../assets/icon.png';
-    npTitle.textContent = track.title;
-    npArtist.textContent = track.artist;
-    npAlbumText.textContent = (track.album || 'HIKE MUSIC').toUpperCase();
+    if (npArtwork) npArtwork.src = track.artworkUrl || '../assets/icon.png';
+    if (npTitle) npTitle.textContent = track.title;
+    if (npArtist) npArtist.textContent = track.artist;
+    if (npAlbumText) npAlbumText.textContent = (track.album || 'HIKE MUSIC').toUpperCase();
     const tierBadge = getBadgeForTier(currentQuality);
-    npTierBadge.textContent = tierBadge;
+    if (npTierBadge) npTierBadge.textContent = tierBadge;
     if (npTierBadgeOverlay) npTierBadgeOverlay.textContent = tierBadge;
     updateLikeButtons();
+    updateShuffleRepeatUI();
 
-    if (npLyricsDesktopText) {
-        npLyricsDesktopText.innerHTML = `♪ ${track.title}<br>By ${track.artist}<br><br>Pristine streaming via HikeMusic Audio Engine.`;
-    }
+    // Trigger Synchronized Lyrics resolution from LRCLIB
+    loadLyricsForTrack(track);
 
     try {
         const streamData = await ipcRenderer.invoke('resolve-stream', {
@@ -805,16 +1020,16 @@ async function playTrack(track, queue = null, index = -1) {
             audio.src = streamData.url;
             audio.play();
             isPlaying = true;
-            mpPlayIcon.innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
-            mpCodec.textContent = streamData.audioFormat?.includes('AAC') ? 'AAC' : 'OPUS';
+            updatePlayPauseUI(true);
+            if (mpCodec) mpCodec.textContent = streamData.audioFormat?.includes('AAC') ? 'AAC' : 'OPUS';
             const fmt = streamData.audioFormat || tierBadge;
-            npTierBadge.textContent = fmt;
+            if (npTierBadge) npTierBadge.textContent = fmt;
             if (npTierBadgeOverlay) npTierBadgeOverlay.textContent = fmt;
 
             stats.songsPlayed = (stats.songsPlayed || 0) + 1;
             localStorage.setItem('hike_user_stats', JSON.stringify(stats));
         } else {
-            mpCodec.textContent = 'ERR';
+            if (mpCodec) mpCodec.textContent = 'ERR';
         }
     } catch (e) {
         console.error('Playback error:', e);
@@ -856,10 +1071,32 @@ function playPrevious() {
     playTrack(playbackQueue[queueIndex]);
 }
 
+function updatePlayPauseUI(playing) {
+    const playSvg = '<path d="M8 5v14l11-7z"/>';
+    const pauseSvg = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+    const svg = playing ? pauseSvg : playSvg;
+    if (mpPlayIcon) mpPlayIcon.innerHTML = svg;
+    if (npOverlayPlayIcon) npOverlayPlayIcon.innerHTML = svg;
+}
+
+function updateShuffleRepeatUI() {
+    if (mpShuffleBtn) mpShuffleBtn.classList.toggle('active', isShuffle);
+    if (npOverlayShuffle) npOverlayShuffle.classList.toggle('active', isShuffle);
+
+    if (mpRepeatBtn) {
+        mpRepeatBtn.classList.toggle('active', repeatMode > 0);
+        mpRepeatBtn.title = repeatMode === 2 ? 'Repeat One' : (repeatMode === 1 ? 'Repeat All' : 'Repeat Off');
+    }
+    if (npOverlayRepeat) {
+        npOverlayRepeat.classList.toggle('active', repeatMode > 0);
+        npOverlayRepeat.title = repeatMode === 2 ? 'Repeat One' : (repeatMode === 1 ? 'Repeat All' : 'Repeat Off');
+    }
+}
+
 // Audio Engine Listeners
 audio.addEventListener('play', () => {
     isPlaying = true;
-    mpPlayIcon.innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+    updatePlayPauseUI(true);
     if (audioCtx && audioCtx.state === 'suspended') {
         audioCtx.resume();
     }
@@ -867,7 +1104,7 @@ audio.addEventListener('play', () => {
 
 audio.addEventListener('pause', () => {
     isPlaying = false;
-    mpPlayIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+    updatePlayPauseUI(false);
 });
 
 audio.addEventListener('ended', () => {
@@ -877,10 +1114,24 @@ audio.addEventListener('ended', () => {
 audio.addEventListener('timeupdate', () => {
     if (!isNaN(audio.duration) && audio.duration > 0) {
         const progress = (audio.currentTime / audio.duration) * 100;
-        mpProgressFill.style.width = `${progress}%`;
-        npScrubber.value = progress;
-        npTimeElapsed.textContent = formatTime(audio.currentTime);
-        npTimeTotal.textContent = formatTime(audio.duration);
+        
+        // Bottom player bar
+        if (mpProgressFill) mpProgressFill.style.width = `${progress}%`;
+        if (mpScrubber) mpScrubber.value = progress;
+        if (mpTimeElapsed) mpTimeElapsed.textContent = formatTime(audio.currentTime);
+        if (mpTimeTotal) mpTimeTotal.textContent = formatTime(audio.duration);
+
+        // Overlay scrubber & times
+        if (npOverlayProgressFill) npOverlayProgressFill.style.width = `${progress}%`;
+        if (npOverlayScrubber) npOverlayScrubber.value = progress;
+        if (npTimeElapsedOverlay) npTimeElapsedOverlay.textContent = formatTime(audio.currentTime);
+        if (npTimeRemainingOverlay) {
+            const remSecs = Math.max(0, audio.duration - audio.currentTime);
+            npTimeRemainingOverlay.textContent = `-${formatTime(remSecs)}`;
+        }
+
+        // Live synchronized lyrics highlighting
+        updateLyricsHighlight(audio.currentTime);
 
         if (Math.floor(audio.currentTime) % 60 === 0 && Math.floor(audio.currentTime) > 0) {
             stats.minutesListened = (stats.minutesListened || 0) + (1 / 60);
@@ -911,16 +1162,32 @@ function togglePlayPause() {
     }
 }
 
-mpPlayBtn.addEventListener('click', togglePlayPause);
-mpNextBtn.addEventListener('click', playNext);
-npBtnPrev.addEventListener('click', playPrevious);
+// Bottom Bar Player Buttons
+if (mpPlayBtn) mpPlayBtn.addEventListener('click', togglePlayPause);
+if (mpNextBtn) mpNextBtn.addEventListener('click', playNext);
+if (mpPrevBtn) mpPrevBtn.addEventListener('click', playPrevious);
 
-// Scrubber seek
-npScrubber.addEventListener('input', () => {
-    if (!isNaN(audio.duration)) {
-        audio.currentTime = (npScrubber.value / 100) * audio.duration;
-    }
-});
+// Overlay Media Buttons (Squircles + Giant Slab)
+if (npOverlayPlay) npOverlayPlay.addEventListener('click', togglePlayPause);
+if (npOverlayNext) npOverlayNext.addEventListener('click', playNext);
+if (npOverlayPrev) npOverlayPrev.addEventListener('click', playPrevious);
+
+// Scrubber seek (Bottom Bar & Overlay)
+if (mpScrubber) {
+    mpScrubber.addEventListener('input', () => {
+        if (!isNaN(audio.duration)) {
+            audio.currentTime = (mpScrubber.value / 100) * audio.duration;
+        }
+    });
+}
+
+if (npOverlayScrubber) {
+    npOverlayScrubber.addEventListener('input', () => {
+        if (!isNaN(audio.duration)) {
+            audio.currentTime = (npOverlayScrubber.value / 100) * audio.duration;
+        }
+    });
+}
 
 // Expand & Collapse NowPlaying Overlay
 btnExpandArtwork.addEventListener('click', () => npOverlay.classList.add('expanded'));
@@ -928,15 +1195,21 @@ btnExpandNowplaying.addEventListener('click', () => npOverlay.classList.add('exp
 npBtnCollapse.addEventListener('click', () => npOverlay.classList.remove('expanded'));
 
 // Shuffle & Repeat Controls
-npBtnShuffle.addEventListener('click', () => {
+function toggleShuffle() {
     isShuffle = !isShuffle;
-    npBtnShuffle.classList.toggle('active', isShuffle);
-});
+    updateShuffleRepeatUI();
+}
 
-npBtnRepeat.addEventListener('click', () => {
+function cycleRepeat() {
     repeatMode = (repeatMode + 1) % 3;
-    npBtnRepeat.classList.toggle('active', repeatMode > 0);
-});
+    updateShuffleRepeatUI();
+}
+
+if (mpShuffleBtn) mpShuffleBtn.addEventListener('click', toggleShuffle);
+if (npOverlayShuffle) npOverlayShuffle.addEventListener('click', toggleShuffle);
+
+if (mpRepeatBtn) mpRepeatBtn.addEventListener('click', cycleRepeat);
+if (npOverlayRepeat) npOverlayRepeat.addEventListener('click', cycleRepeat);
 
 // Liked Songs
 function isTrackLiked(id) {
@@ -1128,8 +1401,11 @@ closeArtistSheet.addEventListener('click', () => {
 npActionLyrics.addEventListener('click', () => {
     if (!currentTrack) return;
     lyricsSheetTrack.textContent = `${currentTrack.title} • ${currentTrack.artist}`;
-    lyricsContentArea.innerHTML = `♪ <strong>${currentTrack.title}</strong><br>By ${currentTrack.artist}<br><br>Streaming high fidelity audio on HikeMusic Desktop.<br>Live synchronized lyrics powered by LastWave engine.`;
     sheetLyrics.classList.add('active');
+    if (lyricsModalScrollArea) {
+        const activeLine = lyricsModalScrollArea.querySelector('.lyric-line.active');
+        if (activeLine) activeLine.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
 });
 
 closeLyricsSheet.addEventListener('click', () => {
