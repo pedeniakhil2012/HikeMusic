@@ -10,8 +10,8 @@ function createWindow() {
     mainWindow = new BrowserWindow({
         width: 1240,
         height: 840,
-        minWidth: 960,
-        minHeight: 640,
+        minWidth: 720,
+        minHeight: 520,
         frame: false, // Frameless custom liquid glass titlebar
         backgroundColor: '#FFFFFF',
         titleBarStyle: 'hidden',
