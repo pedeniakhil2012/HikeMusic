@@ -196,12 +196,57 @@ async function resolveStreamUrl(videoId, qualityTier = 'MAX_QUALITY') {
 function getCuratedTracks() {
     return [
         {
+            id: '4NRXx6U8ABQ',
+            title: 'Midnight Horizon (3D Dolby Stage)',
+            artist: 'Aetheria',
+            album: 'Spatial Dimensions Vol. 1',
+            durationFormatted: '3:34',
+            artworkUrl: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800&q=80',
+            audioFormat: 'OPUS 160k (Spatial Master)'
+        },
+        {
+            id: 'Dx5qFachd3A',
+            title: 'Cyberpunk Neon Rain',
+            artist: 'Synthetix',
+            album: 'Binaural Tokyo 2088',
+            durationFormatted: '3:08',
+            artworkUrl: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=800&q=80',
+            audioFormat: 'OPUS 160k'
+        },
+        {
+            id: 'UDVtMYqUAyw',
+            title: 'Interstellar Gravity Well',
+            artist: 'Cosmos Symphony',
+            album: 'Deep Space Acoustic Field',
+            durationFormatted: '4:05',
+            artworkUrl: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=800&q=80',
+            audioFormat: 'AAC 256k'
+        },
+        {
+            id: '50VNCymT-Cs',
+            title: 'Lofi Rain Sanctuary',
+            artist: 'Komorebi Beats',
+            album: 'Midnight Cafe Chill',
+            durationFormatted: '2:42',
+            artworkUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=800&q=80',
+            audioFormat: 'OPUS 160k'
+        },
+        {
+            id: 'JGwWNGJdvx8',
+            title: 'Sub-Bass Atmospheric Resonance',
+            artist: 'Quantum Low-End',
+            album: 'Dolby Bass Test Lab',
+            durationFormatted: '3:15',
+            artworkUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=800&q=80',
+            audioFormat: 'OPUS 160k'
+        },
+        {
             id: '8xg3vE8Ie_E',
             title: 'Love Story',
             artist: 'Taylor Swift',
             album: 'Fearless',
             durationFormatted: '3:55',
-            artworkUrl: 'https://i.ytimg.com/vi/8xg3vE8Ie_E/hqdefault.jpg',
+            artworkUrl: 'https://i.ytimg.com/vi/8xg3vE8Ie_E/maxresdefault.jpg',
             audioFormat: 'OPUS 160k HQ'
         },
         {
@@ -210,7 +255,7 @@ function getCuratedTracks() {
             artist: 'The Weeknd',
             album: 'After Hours',
             durationFormatted: '3:20',
-            artworkUrl: 'https://i.ytimg.com/vi/4NRXx6U8ABQ/hqdefault.jpg',
+            artworkUrl: 'https://i.ytimg.com/vi/4NRXx6U8ABQ/maxresdefault.jpg',
             audioFormat: 'OPUS 160k HQ'
         },
         {
@@ -219,52 +264,7 @@ function getCuratedTracks() {
             artist: 'Ed Sheeran',
             album: '÷ (Divide)',
             durationFormatted: '4:24',
-            artworkUrl: 'https://i.ytimg.com/vi/JGwWNGJdvx8/hqdefault.jpg',
-            audioFormat: 'OPUS 160k HQ'
-        },
-        {
-            id: 'fJ9rUzIMcZQ',
-            title: 'Bohemian Rhapsody',
-            artist: 'Queen',
-            album: 'A Night at the Opera',
-            durationFormatted: '5:55',
-            artworkUrl: 'https://i.ytimg.com/vi/fJ9rUzIMcZQ/hqdefault.jpg',
-            audioFormat: 'OPUS 160k HQ'
-        },
-        {
-            id: 'kXYiU_JCYtU',
-            title: 'Numb',
-            artist: 'Linkin Park',
-            album: 'Meteora',
-            durationFormatted: '3:06',
-            artworkUrl: 'https://i.ytimg.com/vi/kXYiU_JCYtU/hqdefault.jpg',
-            audioFormat: 'OPUS 160k HQ'
-        },
-        {
-            id: 'LsoLEjrDogU',
-            title: 'Stay',
-            artist: 'The Kid LAROI, Justin Bieber',
-            album: 'F*CK LOVE',
-            durationFormatted: '2:21',
-            artworkUrl: 'https://i.ytimg.com/vi/LsoLEjrDogU/hqdefault.jpg',
-            audioFormat: 'OPUS 160k HQ'
-        },
-        {
-            id: 'kJQP7kiw5Fk',
-            title: 'Despacito',
-            artist: 'Luis Fonsi ft. Daddy Yankee',
-            album: 'VIDA',
-            durationFormatted: '4:42',
-            artworkUrl: 'https://i.ytimg.com/vi/kJQP7kiw5Fk/hqdefault.jpg',
-            audioFormat: 'OPUS 160k HQ'
-        },
-        {
-            id: 'dQw4w9WgXcQ',
-            title: 'Never Gonna Give You Up',
-            artist: 'Rick Astley',
-            album: 'Whenever You Need Somebody',
-            durationFormatted: '3:33',
-            artworkUrl: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+            artworkUrl: 'https://i.ytimg.com/vi/JGwWNGJdvx8/maxresdefault.jpg',
             audioFormat: 'OPUS 160k HQ'
         }
     ];

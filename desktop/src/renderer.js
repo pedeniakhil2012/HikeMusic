@@ -738,17 +738,226 @@ function updateVolumeIcon(vol) {
     }
 }
 
-// Load Initial Feeds
-async function loadHomeFeeds() {
+// State for Recently Played & MusicTasteRecommender (HomeScreen.kt & MusicTasteRecommender.kt)
+let recentlyPlayedTracks = JSON.parse(localStorage.getItem('hike_recently_played') || '[]');
+let currentRecommendedTracks = [];
+let currentTasteFilter = localStorage.getItem('hike_preferred_taste') || 'For You';
+
+const curatedSectionTitle = document.getElementById('curated-section-title');
+const tasteDominantLangBadge = document.getElementById('taste-dominant-lang-badge');
+const tasteSummarySubtitle = document.getElementById('taste-summary-subtitle');
+const btnPlayAllRecommended = document.getElementById('btn-play-all-recommended');
+
+// =========================================================================
+// MusicTasteRecommender — Exact Matching Port of MusicTasteRecommender.kt
+// =========================================================================
+const MusicTasteRecommender = {
+    // Artist mappings to languages for intelligent detection (lines 29-63)
+    hindiArtists: new Set([
+        "arijit singh", "pritam", "shreya ghoshal", "neha kakkar", "badshah",
+        "jubin nautiyal", "atif aslam", "kk", "mohit chauhan", "anuv jain",
+        "sachet-parampara", "vishal-shekhar", "amit trivedi", "armaan malik",
+        "darshan raval", "jasleen royal", "kumar sanu", "alka yagnik", "sonu nigam",
+        "lata mangeshkar", "kishore kumar", "rd burman", "ar rahman", "sunidhi chauhan"
+    ]),
+
+    teluguArtists: new Set([
+        "sid sriram", "devi sri prasad", "dsp", "thaman s", "s. thaman",
+        "anirudh ravichander", "s. p. balasubrahmanyam", "spb", "ram miriyala",
+        "anurag kulkarni", "mangli", "kaala bhairava", "arman malik", "hema chandra",
+        "geetha madhuri", "sunitha", "chithra", "mm keeravani", "keeravani", "koti",
+        "mani sharma", "mickey j meyer", "anup rubens", "gopi sundar"
+    ]),
+
+    punjabiArtists: new Set([
+        "diljit dosanjh", "sidhu moose wala", "karan aujla", "shubh", "ap dhillon",
+        "amrinder gill", "guru randhawa", "b praak", "jaani", "harrdy sandhu",
+        "jassie gill", "ammy virk", "gurdas maan", "maninder buttar", "kaka"
+    ]),
+
+    tamilArtists: new Set([
+        "anirudh ravichander", "anirudh", "ar rahman", "yuvan shankar raja",
+        "harris jayaraj", "d. imman", "gv prakash", "santhosh narayanan",
+        "vidyasagar", "ilayaraja", "sid sriram", "dhanush", "pradeep kumar"
+    ]),
+
+    englishArtists: new Set([
+        "the weeknd", "taylor swift", "drake", "ed sheeran", "bruno mars",
+        "dua lipa", "billie eilish", "post malone", "justin bieber", "ariana grande",
+        "eminem", "coldplay", "imagine dragons", "maroon 5", "rihanna",
+        "adele", "shawn mendes", "charlie puth", "kendrick lamar", "travis scott"
+    ]),
+
+    analyzeTaste(favoriteTracks, recentTracks, statsTopArtist) {
+        const trackMap = new Map();
+        [...(favoriteTracks || []), ...(recentTracks || [])].forEach(t => {
+            if (t && t.id) trackMap.set(t.id, t);
+        });
+        const combinedTracks = Array.from(trackMap.values());
+
+        if (combinedTracks.length === 0 && (!statsTopArtist || statsTopArtist === "Various Artists")) {
+            return {
+                dominantLanguage: "All Hits",
+                topArtists: [],
+                tasteSummary: "Personalized from your favorites & listening habits"
+            };
+        }
+
+        // 1. Calculate artist frequencies
+        const artistCounts = {};
+        combinedTracks.forEach(t => {
+            const art = (t.artist || '').trim();
+            if (art) {
+                artistCounts[art] = (artistCounts[art] || 0) + 1;
+            }
+        });
+        if (statsTopArtist && statsTopArtist !== "Various Artists") {
+            artistCounts[statsTopArtist] = (artistCounts[statsTopArtist] || 0) + 3;
+        }
+
+        const sortedArtists = Object.keys(artistCounts).sort((a, b) => artistCounts[b] - artistCounts[a]);
+        const topArtists = sortedArtists.slice(0, 3);
+
+        // 2. Detect language based on artists and song titles
+        let hindiScore = 0;
+        let teluguScore = 0;
+        let punjabiScore = 0;
+        let tamilScore = 0;
+        let englishScore = 0;
+
+        combinedTracks.forEach(track => {
+            const artLower = (track.artist || '').toLowerCase();
+            const titleLower = (track.title || '').toLowerCase();
+
+            for (const a of this.hindiArtists) { if (artLower.includes(a)) { hindiScore += 2; break; } }
+            for (const a of this.teluguArtists) { if (artLower.includes(a)) { teluguScore += 2; break; } }
+            for (const a of this.punjabiArtists) { if (artLower.includes(a)) { punjabiScore += 2; break; } }
+            for (const a of this.tamilArtists) { if (artLower.includes(a)) { tamilScore += 2; break; } }
+            for (const a of this.englishArtists) { if (artLower.includes(a)) { englishScore += 2; break; } }
+
+            if (titleLower.includes("hindi") || titleLower.includes("bollywood")) hindiScore += 3;
+            if (titleLower.includes("telugu") || titleLower.includes("tollywood")) teluguScore += 3;
+            if (titleLower.includes("punjabi")) punjabiScore += 3;
+            if (titleLower.includes("tamil") || titleLower.includes("kollywood")) tamilScore += 3;
+        });
+
+        const languageScores = [
+            { lang: "Telugu", score: teluguScore },
+            { lang: "Hindi", score: hindiScore },
+            { lang: "Punjabi", score: punjabiScore },
+            { lang: "Tamil", score: tamilScore },
+            { lang: "English", score: englishScore }
+        ];
+
+        languageScores.sort((a, b) => b.score - a.score);
+        const dominant = languageScores[0];
+        const dominantLanguage = (dominant && dominant.score > 0) ? dominant.lang : "Global";
+
+        const summary = (topArtists.length > 0)
+            ? `${topArtists.join(", ")} • ${dominantLanguage} Mix`
+            : `${dominantLanguage} Music Mix`;
+
+        return {
+            dominantLanguage,
+            topArtists,
+            tasteSummary: summary
+        };
+    },
+
+    getRecommendationQuery(tasteProfile, selectedLanguage) {
+        if (selectedLanguage === "Hindi") return "Top Hindi Bollywood Songs";
+        if (selectedLanguage === "Telugu") return "Top Telugu Hit Songs";
+        if (selectedLanguage === "Punjabi") return "Top Punjabi Songs";
+        if (selectedLanguage === "Tamil") return "Top Tamil Hit Songs";
+        if (selectedLanguage === "English") return "Billboard Top Hits Songs";
+        if (selectedLanguage === "Kannada") return "Top Kannada Hit Songs";
+        if (selectedLanguage === "Malayalam") return "Top Malayalam Hit Songs";
+        if (selectedLanguage === "K-Pop") return "K-Pop Top Hits Songs";
+        if (selectedLanguage === "Lo-Fi") return "Lofi Chill Hindi English Songs";
+        if (selectedLanguage === "Spatial Audio") return "Dolby Atmos 3D Audio Experience Songs";
+
+        // "For You" - Personalized to analyzed taste! (lines 157-170)
+        if (tasteProfile && tasteProfile.topArtists && tasteProfile.topArtists.length > 0) {
+            const primaryArtist = tasteProfile.topArtists[0];
+            const lang = (tasteProfile.dominantLanguage !== "All Hits" && tasteProfile.dominantLanguage !== "Global")
+                ? tasteProfile.dominantLanguage
+                : "";
+            return `${primaryArtist} ${lang} hit songs`;
+        }
+
+        if (tasteProfile) {
+            if (tasteProfile.dominantLanguage === "Telugu") return "Top Telugu Songs";
+            if (tasteProfile.dominantLanguage === "Hindi") return "Top Hindi Songs";
+            if (tasteProfile.dominantLanguage === "Punjabi") return "Top Punjabi Songs";
+            if (tasteProfile.dominantLanguage === "Tamil") return "Top Tamil Songs";
+            if (tasteProfile.dominantLanguage === "English") return "Top English Pop Songs";
+        }
+
+        return "Trending Music Hits";
+    }
+};
+
+// Load Initial Feeds & Dynamic Recommendations (HomeScreen.kt)
+async function loadHomeFeeds(selectedFilter = currentTasteFilter) {
+    currentTasteFilter = selectedFilter;
+    localStorage.setItem('hike_preferred_taste', selectedFilter);
+
+    // Compute top artist from listening history and liked tracks
+    const artistFreq = {};
+    [...likedTracks, ...recentlyPlayedTracks].forEach(t => {
+        if (t && t.artist) {
+            artistFreq[t.artist] = (artistFreq[t.artist] || 0) + 1;
+        }
+    });
+    const sortedA = Object.keys(artistFreq).sort((a, b) => artistFreq[b] - artistFreq[a]);
+    const topArtist = sortedA.length > 0 ? sortedA[0] : (stats.topArtist || null);
+
+    const tasteProfile = MusicTasteRecommender.analyzeTaste(likedTracks, recentlyPlayedTracks, topArtist);
+
+    // Update Section Header UI matching HomeScreen.kt lines 1090-1110
+    if (curatedSectionTitle) {
+        curatedSectionTitle.textContent = (selectedFilter === "For You") ? "Curated For You" : `Top ${selectedFilter} Hits`;
+    }
+    if (tasteDominantLangBadge) {
+        tasteDominantLangBadge.textContent = (selectedFilter === "For You")
+            ? tasteProfile.dominantLanguage.toUpperCase()
+            : selectedFilter.toUpperCase();
+    }
+    if (tasteSummarySubtitle) {
+        tasteSummarySubtitle.textContent = (selectedFilter === "For You")
+            ? `Based on your favorites • ${tasteProfile.tasteSummary}`
+            : `Top trending songs in ${selectedFilter} • Powered by MusicTasteRecommender`;
+    }
+
+    // 1. Load Featured & Trending Carousel (Spatial Master & Trending Hero from CuratedCatalog.kt)
     try {
-        const tracks = await ipcRenderer.invoke('get-curated');
-        renderHorizontalFeatured(tracks.slice(0, 8));
-        renderTracksGrid(tracks, verticalCurated);
+        const curated = await ipcRenderer.invoke('get-curated');
+        renderHorizontalFeatured(curated.slice(0, 8));
         if (playbackQueue.length === 0) {
-            playbackQueue = [...tracks];
+            playbackQueue = [...curated];
         }
     } catch (e) {
-        console.error('Failed to load initial feeds:', e);
+        console.error('Featured load failed:', e);
+    }
+
+    // 2. Resolve Dynamic Recommendations via MusicTasteRecommender Algorithm
+    if (verticalCurated) {
+        verticalCurated.innerHTML = '<div style="color: var(--text-secondary); padding: 24px; font-size: 13.5px;">Generating personalized songs via MusicTasteRecommender algorithm...</div>';
+    }
+
+    const recQuery = MusicTasteRecommender.getRecommendationQuery(tasteProfile, selectedFilter);
+    try {
+        const results = await ipcRenderer.invoke('search-music', recQuery);
+        if (results && results.length > 0) {
+            currentRecommendedTracks = results;
+            renderTracksGrid(results, verticalCurated);
+        } else {
+            const fallback = await ipcRenderer.invoke('get-curated');
+            currentRecommendedTracks = fallback;
+            renderTracksGrid(fallback, verticalCurated);
+        }
+    } catch (err) {
+        console.error('Failed to load recommended tracks:', err);
     }
 }
 
@@ -982,6 +1191,17 @@ async function playTrack(track, queue = null, index = -1) {
         playbackQueue = [...queue];
         queueIndex = (index >= 0) ? index : queue.findIndex(t => t.id === track.id);
     }
+
+    // Record into Recently Played history (matching RecentlyPlayedDao.kt)
+    const existingIdx = recentlyPlayedTracks.findIndex(t => t.id === track.id);
+    if (existingIdx >= 0) {
+        recentlyPlayedTracks.splice(existingIdx, 1);
+    }
+    recentlyPlayedTracks.unshift(track);
+    if (recentlyPlayedTracks.length > 30) {
+        recentlyPlayedTracks.pop();
+    }
+    localStorage.setItem('hike_recently_played', JSON.stringify(recentlyPlayedTracks));
 
     // Initialize Web Audio pipeline on first playback user gesture
     initAudioPipeline();
@@ -1263,26 +1483,38 @@ document.querySelectorAll('.quick-tag-pill').forEach(pill => {
 
         const tag = pill.getAttribute('data-tag');
         const cleanQuery = tag.replace(/^[^\w\s]+/, '').trim();
+        if (curatedSectionTitle) curatedSectionTitle.textContent = cleanQuery;
+        if (tasteDominantLangBadge) tasteDominantLangBadge.textContent = 'EXPLORE';
+        if (tasteSummarySubtitle) tasteSummarySubtitle.textContent = `Trending curated tracks for "${cleanQuery}"`;
+
+        if (verticalCurated) {
+            verticalCurated.innerHTML = '<div style="color: var(--text-secondary); padding: 20px;">Fetching tracks...</div>';
+        }
         const results = await ipcRenderer.invoke('search-music', cleanQuery);
+        currentRecommendedTracks = results;
         renderTracksGrid(results, verticalCurated);
     });
 });
 
 // Taste Filter Chips (HomeScreen.kt)
 document.querySelectorAll('.taste-chip').forEach(chip => {
-    chip.addEventListener('click', async () => {
+    chip.addEventListener('click', () => {
         document.querySelectorAll('.taste-chip').forEach(c => c.classList.remove('active'));
         chip.classList.add('active');
 
         const taste = chip.getAttribute('data-taste');
-        if (taste === 'For You') {
-            loadHomeFeeds();
-        } else {
-            const results = await ipcRenderer.invoke('search-music', `${taste} Music Hits`);
-            renderTracksGrid(results, verticalCurated);
-        }
+        loadHomeFeeds(taste);
     });
 });
+
+// Play All Recommended Tracks Button (HomeScreen.kt line 1113)
+if (btnPlayAllRecommended) {
+    btnPlayAllRecommended.addEventListener('click', () => {
+        if (currentRecommendedTracks && currentRecommendedTracks.length > 0) {
+            playTrack(currentRecommendedTracks[0], currentRecommendedTracks, 0);
+        }
+    });
+}
 
 // Desktop Search Input
 let searchTimeout = null;
