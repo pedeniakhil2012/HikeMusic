@@ -1,6 +1,6 @@
 # 🎧 HikeMusic (Android & Windows Desktop)
 
-> **Official Website & Direct Downloads:** [https://hikkemusic.dpdns.org](https://hikkemusic.dpdns.org)  
+> **Official Website & Direct Downloads:** [https://hikemusic.dpdns.org](https://hikemusic.dpdns.org)  
 > **GitHub Repository:** [https://github.com/pedeniakhil2012/HikeMusic](https://github.com/pedeniakhil2012/HikeMusic)
 
 **HikeMusic** is a high-performance, open-source Android & Windows Desktop music streaming and offline player app with an integrated real-time **3D Spatial Audio & Dolby-style soundstage virtualizer**.
