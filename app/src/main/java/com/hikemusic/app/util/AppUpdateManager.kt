@@ -25,7 +25,7 @@ class AppUpdateManager(private val context: Context? = null) {
         .readTimeout(20, TimeUnit.SECONDS)
         .build()
 
-    suspend fun checkForUpdates(owner: String = "PedeniAkhil"): Result<UpdateInfo> = withContext(Dispatchers.IO) {
+    suspend fun checkForUpdates(owner: String = "pedeniakhil2012"): Result<UpdateInfo> = withContext(Dispatchers.IO) {
         runCatching {
             val url = "https://api.github.com/repos/$owner/HikeMusic/releases/latest"
             val request = Request.Builder()
@@ -105,7 +105,7 @@ class AppUpdateManager(private val context: Context? = null) {
 
     fun openDownloadUrl(downloadUrl: String) {
         val ctx = context ?: return
-        val targetUrl = if (downloadUrl.isNotBlank()) downloadUrl else "https://github.com/pedeniakhil/HikeMusic/releases/latest"
+        val targetUrl = if (downloadUrl.isNotBlank()) downloadUrl else "https://github.com/pedeniakhil2012/HikeMusic/releases/latest"
         try {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

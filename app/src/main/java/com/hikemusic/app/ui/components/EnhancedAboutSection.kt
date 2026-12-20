@@ -84,7 +84,7 @@ fun EnhancedAboutSection(
             updateResultText = null
             isUpToDate = false
 
-            val result = updateManager.checkForUpdates(owner = "pedeniakhil")
+            val result = updateManager.checkForUpdates(owner = "pedeniakhil2012")
             isCheckingUpdates = false
 
             result.onSuccess { info ->
@@ -345,9 +345,9 @@ fun EnhancedAboutSection(
                 AboutLinkRow(
                     icon = Icons.Rounded.Code,
                     title = "GitHub Repository",
-                    subtitle = "pedeniakhil/HikeMusic",
+                    subtitle = "pedeniakhil2012/HikeMusic",
                     onClick = {
-                        SocialIntentHelper.openUrl(context, "https://github.com/pedeniakhil/HikeMusic")
+                        SocialIntentHelper.openUrl(context, "https://github.com/pedeniakhil2012/HikeMusic")
                     }
                 )
 
@@ -358,7 +358,7 @@ fun EnhancedAboutSection(
                     title = "Releases & Changelogs",
                     subtitle = "Download official APK builds",
                     onClick = {
-                        SocialIntentHelper.openUrl(context, "https://github.com/pedeniakhil/HikeMusic/releases")
+                        SocialIntentHelper.openUrl(context, "https://github.com/pedeniakhil2012/HikeMusic/releases")
                     }
                 )
 
@@ -369,7 +369,7 @@ fun EnhancedAboutSection(
                     title = "Feedback & Bug Reports",
                     subtitle = "Submit issue on GitHub",
                     onClick = {
-                        SocialIntentHelper.openUrl(context, "https://github.com/pedeniakhil/HikeMusic/issues")
+                        SocialIntentHelper.openUrl(context, "https://github.com/pedeniakhil2012/HikeMusic/issues")
                     }
                 )
 

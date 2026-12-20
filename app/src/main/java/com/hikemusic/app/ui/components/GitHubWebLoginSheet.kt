@@ -362,7 +362,7 @@ fun GitHubWebLoginSheet(
                                 color = FrostWhite
                             )
                             Text(
-                                text = if (isTokenMode) "Enter token with 'read:user' or 'user:email' scope for full private sync." else "Enter any public GitHub handle (e.g. pedeniakhil or octocat) for instant login.",
+                                text = if (isTokenMode) "Enter token with 'read:user' or 'user:email' scope for full private sync." else "Enter any public GitHub handle (e.g. pedeniakhil2012 or octocat) for instant login.",
                                 fontSize = 11.sp,
                                 color = LiquidDurationText
                             )
