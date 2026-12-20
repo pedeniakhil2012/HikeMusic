@@ -12,7 +12,7 @@ function createWindow() {
         height: 840,
         minWidth: 720,
         minHeight: 520,
-        frame: false, // Frameless custom liquid glass titlebar
+        frame: false,
         backgroundColor: '#FFFFFF',
         titleBarStyle: 'hidden',
         icon: iconPath,
@@ -23,7 +23,7 @@ function createWindow() {
         }
     });
 
-    mainWindow.loadFile(path.join(__dirname, 'index.html'));
+    mainWindow.loadFile(path.join(__dirname, '../renderer-dist/index.html'));
 
     mainWindow.on('maximize', () => {
         mainWindow.webContents.send('window-maximized-state', true);

@@ -52,6 +52,7 @@ captures/
 # Desktop build artifacts
 desktop/node_modules/
 desktop/dist/
+desktop/renderer-dist/
 HikeMusic-*-Windows-x64/
 *.zip
 

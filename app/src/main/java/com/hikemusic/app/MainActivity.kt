@@ -176,6 +176,7 @@ class MainActivity : ComponentActivity() {
             val spatialSettings by playerManager.spatialSettings.collectAsState()
             val shuffleMode by playerManager.shuffleMode.collectAsState()
             val repeatMode by playerManager.repeatMode.collectAsState()
+            val playbackSpeed by playerManager.playbackSpeed.collectAsState()
             val queue by playerManager.playbackQueue.collectAsState()
             val downloadStates by downloadManager.downloadStates.collectAsState()
             val favoriteTracks by repository.getFavoriteTracksFlow().collectAsState(initial = emptyList())
@@ -390,6 +391,7 @@ class MainActivity : ComponentActivity() {
                                 downloadItem = downloadStates[trk.id],
                                 shuffleEnabled = shuffleMode,
                                 repeatMode = repeatMode,
+                                playbackSpeed = playbackSpeed,
                                 queue = queue,
                                 currentQuality = selectedAudioQuality,
                                 onQualitySelected = { tier ->
@@ -397,6 +399,7 @@ class MainActivity : ComponentActivity() {
                                     com.hikemusic.app.util.AudioQualityPreferences.setQualityTier(context, tier)
                                     playerManager.setAudioQualityTier(tier)
                                 },
+                                onSpeedSelected = { playerManager.setPlaybackSpeed(it) },
                                 onPlayPauseClick = { playerManager.togglePlayPause() },
                                 onNextClick = { playerManager.next() },
                                 onPreviousClick = { playerManager.previous() },

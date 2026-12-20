@@ -92,6 +92,20 @@ class AudioPlayerManager(private val context: Context) {
     private val _currentQuality = MutableStateFlow(com.hikemusic.app.model.AudioQualityTier.MAX_QUALITY)
     val currentQuality: StateFlow<com.hikemusic.app.model.AudioQualityTier> = _currentQuality.asStateFlow()
 
+    private val _playbackSpeed = MutableStateFlow(1.0f)
+    val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
+
+    fun setPlaybackSpeed(speed: Float) {
+        val clamped = (Math.round(speed * 20) / 20f).coerceIn(0.25f, 3.0f)
+        _playbackSpeed.value = clamped
+        try {
+            controller?.setPlaybackSpeed(clamped)
+            Log.i(TAG, "Playback speed updated to ${clamped}x")
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to set playback speed on MediaController", e)
+        }
+    }
+
     fun setAudioQualityTier(tier: com.hikemusic.app.model.AudioQualityTier) {
         if (_currentQuality.value == tier) return
         _currentQuality.value = tier
@@ -170,6 +184,10 @@ class AudioPlayerManager(private val context: Context) {
         _playbackPosition.value = c.currentPosition.coerceAtLeast(0L)
         _shuffleMode.value = c.shuffleModeEnabled
         _repeatMode.value = c.repeatMode
+        val spd = c.playbackParameters.speed
+        if (spd in 0.25f..3.0f) {
+            _playbackSpeed.value = spd
+        }
         if (c.isPlaying) {
             startProgressTracker()
         }
@@ -232,6 +250,9 @@ class AudioPlayerManager(private val context: Context) {
                 val mediaItem = buildMediaItem(playableTrack)
                 ctrl.setMediaItem(mediaItem)
                 ctrl.prepare()
+                if (_playbackSpeed.value != 1.0f) {
+                    ctrl.setPlaybackSpeed(_playbackSpeed.value)
+                }
                 ctrl.playWhenReady = true
                 ctrl.play()
                 Log.d("PlaybackSync", "Requested ID: ${track.id} | MediaItem ID: ${mediaItem.mediaId} | Format: ${playableTrack.audioFormat} | Playing: ${playableTrack.title}")
@@ -677,6 +698,13 @@ class AudioPlayerManager(private val context: Context) {
             }
             _isPlaying.value = player.isPlaying
             _isBuffering.value = (player.playbackState == Player.STATE_BUFFERING && !player.isPlaying)
+        }
+
+        override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) {
+            val speed = playbackParameters.speed
+            if (speed in 0.25f..3.0f) {
+                _playbackSpeed.value = speed
+            }
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {

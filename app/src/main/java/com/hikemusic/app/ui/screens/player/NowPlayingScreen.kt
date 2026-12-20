@@ -15,6 +15,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -68,6 +70,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Share
@@ -110,6 +113,7 @@ import com.hikemusic.app.model.SpatialAudioSettings
 import com.hikemusic.app.model.Track
 import com.hikemusic.app.ui.components.AudioQualityBottomSheet
 import com.hikemusic.app.ui.components.EqualizerSheet
+import com.hikemusic.app.ui.components.PlaybackSpeedBottomSheet
 import com.hikemusic.app.ui.components.SpatialSettingsSheet
 import com.hikemusic.app.ui.theme.AppleDynamicBlue
 import com.hikemusic.app.ui.theme.FrostSilver
@@ -144,9 +148,11 @@ fun NowPlayingScreen(
     repeatMode: Int,
     queue: List<Track> = emptyList(),
     currentQuality: AudioQualityTier = AudioQualityTier.MAX_QUALITY,
+    playbackSpeed: Float = 1.0f,
     isFavorite: Boolean = false,
     onToggleFavorite: () -> Unit = {},
     onQualitySelected: (AudioQualityTier) -> Unit = {},
+    onSpeedSelected: (Float) -> Unit = {},
     onPlayPauseClick: () -> Unit,
     onNextClick: () -> Unit,
     onPreviousClick: () -> Unit,
@@ -179,6 +185,7 @@ fun NowPlayingScreen(
 
     var showOptionsMenu by remember { mutableStateOf(false) }
     var showQualitySheet by remember { mutableStateOf(false) }
+    var showSpeedSheet by remember { mutableStateOf(false) }
     var showSpatialSheet by remember { mutableStateOf(false) }
     var showEqualizerSheet by remember { mutableStateOf(false) }
     var showLyricsSheet by remember { mutableStateOf(false) }
@@ -190,6 +197,7 @@ fun NowPlayingScreen(
         when {
             showArtistSheet -> showArtistSheet = false
             showOptionsMenu -> showOptionsMenu = false
+            showSpeedSheet -> showSpeedSheet = false
             showQualitySheet -> showQualitySheet = false
             showSpatialSheet -> showSpatialSheet = false
             showEqualizerSheet -> showEqualizerSheet = false
@@ -850,12 +858,13 @@ fun NowPlayingScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // 5. Bottom Utility Row: Lyrics, High-Res Quality & 3D Spatial Audio Badges
+            // 5. Bottom Utility Row: Lyrics, Speed, High-Res Quality & 3D Spatial Audio Badges
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // 1. Lyrics Pill Button
@@ -865,7 +874,7 @@ fun NowPlayingScreen(
                         .background(LiquidPillBackground)
                         .border(1.dp, LiquidBorderSubtle, RoundedCornerShape(20.dp))
                         .clickable { showLyricsSheet = true }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -875,24 +884,55 @@ fun NowPlayingScreen(
                             tint = FrostSilver,
                             modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = "Lyrics",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = FrostWhite
+                            color = FrostWhite,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
 
-                // 2. High-Res Quality Badge Pill
+                // 2. Playback Speed Pill Button
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(if (playbackSpeed != 1.0f) Color(0x33007AFF) else LiquidPillBackground)
+                        .border(1.dp, if (playbackSpeed != 1.0f) Color(0xFF007AFF) else LiquidBorderCrisp, RoundedCornerShape(20.dp))
+                        .clickable { showSpeedSheet = true }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Speed,
+                            contentDescription = "Playback Speed",
+                            tint = if (playbackSpeed != 1.0f) Color(0xFF007AFF) else FrostSilver,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = if (playbackSpeed == 1.0f) "1.0x" else "${playbackSpeed}x",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (playbackSpeed != 1.0f) Color(0xFF007AFF) else FrostWhite,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+
+                // 3. High-Res Quality Badge Pill
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(20.dp))
                         .background(LiquidPillBackground)
                         .border(1.dp, LiquidBorderCrisp, RoundedCornerShape(20.dp))
                         .clickable { showQualitySheet = true }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -902,31 +942,35 @@ fun NowPlayingScreen(
                             tint = LiquidAccentCyan,
                             modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = currentQuality.badge,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = FrostWhite
+                            color = FrostWhite,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
 
-                // 3. 3D Spatial Audio Indicator Pill
+                // 4. 3D Spatial Audio Indicator Pill
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(20.dp))
                         .background(if (spatialSettings.isEnabled) LiquidAccentGlow else LiquidPillBackground)
                         .border(1.dp, if (spatialSettings.isEnabled) LiquidAccentCyan else LiquidBorderSubtle, RoundedCornerShape(20.dp))
                         .clickable { showSpatialSheet = true }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = if (spatialSettings.isEnabled) "3D Spatial ON" else "Dolby 3D",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (spatialSettings.isEnabled) LiquidAccentCyan else FrostSilver
+                        color = if (spatialSettings.isEnabled) LiquidAccentCyan else FrostSilver,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -940,6 +984,15 @@ fun NowPlayingScreen(
                     onQualitySelected(tier)
                 },
                 onDismiss = { showQualitySheet = false }
+            )
+        }
+
+        // Custom Playback Speed Bottom Sheet
+        if (showSpeedSheet) {
+            PlaybackSpeedBottomSheet(
+                currentSpeed = playbackSpeed,
+                onSpeedSelected = onSpeedSelected,
+                onDismiss = { showSpeedSheet = false }
             )
         }
 
@@ -973,6 +1026,7 @@ fun NowPlayingScreen(
                 track = track,
                 downloadItem = downloadItem,
                 currentQuality = currentQuality,
+                playbackSpeed = playbackSpeed,
                 onViewArtist = {
                     showOptionsMenu = false
                     showArtistSheet = true
@@ -990,6 +1044,10 @@ fun NowPlayingScreen(
                     keyboardController?.hide()
                     focusManager.clearFocus(force = true)
                     showQualitySheet = true
+                },
+                onOpenSpeed = {
+                    showOptionsMenu = false
+                    showSpeedSheet = true
                 },
                 onOpenEqualizer = {
                     showOptionsMenu = false
@@ -1491,10 +1549,12 @@ private fun NowPlayingOptionsBottomSheet(
     track: Track,
     downloadItem: DownloadItem?,
     currentQuality: AudioQualityTier,
+    playbackSpeed: Float = 1.0f,
     onViewArtist: () -> Unit = {},
     onStartDownload: () -> Unit,
     onCancelDownload: () -> Unit = {},
     onOpenQuality: () -> Unit,
+    onOpenSpeed: () -> Unit = {},
     onOpenEqualizer: () -> Unit,
     onShare: () -> Unit,
     onAddToPlaylist: () -> Unit = {},
@@ -1615,6 +1675,15 @@ private fun NowPlayingOptionsBottomSheet(
                 subtitle = "${currentQuality.badge} • ${track.audioFormat.ifBlank { "Direct Hi-Res Stream" }}",
                 iconTint = LiquidAccentCyan,
                 onClick = onOpenQuality
+            )
+
+            // Action 4b: Custom Playback Speed
+            NowPlayingOptionRow(
+                icon = Icons.Rounded.Speed,
+                title = "Playback Speed (${if (playbackSpeed == 1.0f) "1.0x Normal" else "${playbackSpeed}x"})",
+                subtitle = "Adjust audio tempo from 0.25x to 2.50x without pitch distortion",
+                iconTint = Color(0xFF007AFF),
+                onClick = onOpenSpeed
             )
 
             // Action 5: Audio Equalizer & 3D DSP
