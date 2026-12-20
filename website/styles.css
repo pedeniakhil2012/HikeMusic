@@ -374,6 +374,33 @@ h1 {
   line-height: 1.65;
 }
 
+.release-history {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.release-history-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+
+.release-history-actions {
+  display: flex;
+  gap: 8px;
+}
+
 .footer {
   border-top: 1px solid var(--border);
   padding: 26px 0;

@@ -27,12 +27,37 @@ function formatBytes(bytes) {
   return `${mb.toFixed(1)} MB`;
 }
 
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function findApkAsset(release) {
+  const assets = Array.isArray(release?.assets) ? release.assets : [];
+  return assets.find((a) => a.name.toLowerCase().endsWith('.apk')) || null;
+}
+
+function findWinAsset(release) {
+  const assets = Array.isArray(release?.assets) ? release.assets : [];
+  return (
+    assets.find(
+      (a) => a.name.toLowerCase().includes('windows') && a.name.toLowerCase().endsWith('.zip')
+    ) ||
+    assets.find((a) => a.name.toLowerCase().endsWith('.zip')) ||
+    null
+  );
+}
+
 async function loadGitHubData() {
   const navVersion = document.getElementById('nav-version');
   const cardTag = document.getElementById('card-tag-name');
   const releaseTitle = document.getElementById('release-title');
   const releaseDate = document.getElementById('release-date');
   const releaseNotes = document.getElementById('release-notes');
+  const releaseHistory = document.getElementById('release-history');
   const releaseStatus = document.getElementById('release-status');
   const starsChip = document.getElementById('stars-chip');
 
@@ -42,54 +67,110 @@ async function loadGitHubData() {
   const cardWin = document.getElementById('card-win-link');
   const apkMeta = document.getElementById('apk-meta');
   const winMeta = document.getElementById('win-meta');
+  const cardApkDesc = document.getElementById('card-apk-desc');
+  const cardWinDesc = document.getElementById('card-win-desc');
 
   try {
     const [repoRes, relRes] = await Promise.all([
-      fetch(API_BASE),
-      fetch(`${API_BASE}/releases/latest`),
+      fetch(API_BASE, { cache: 'no-store' }),
+      fetch(`${API_BASE}/releases?per_page=10`, { cache: 'no-store' }),
     ]);
 
     if (repoRes.ok) {
       const repo = await repoRes.json();
       if (starsChip) {
-        starsChip.textContent = `${repo.stargazers_count || 0} Stars · MIT License`;
+        const updated = repo.pushed_at ? ` · Updated ${new Date(repo.pushed_at).toLocaleDateString()}` : '';
+        starsChip.textContent = `${repo.stargazers_count || 0} Stars · ${repo.forks_count || 0} Forks${updated}`;
       }
     }
 
     if (relRes.ok) {
-      const release = await relRes.json();
-      const tag = release.tag_name || 'Latest';
-      if (navVersion) navVersion.textContent = tag;
-      if (cardTag) cardTag.textContent = tag;
-      if (releaseTitle) releaseTitle.textContent = release.name || `HikeMusic ${tag}`;
-      if (releaseDate && release.published_at) {
-        releaseDate.textContent = `Published ${new Date(release.published_at).toLocaleDateString()} · Direct GitHub Download`;
-      }
-      if (releaseStatus) {
-        releaseStatus.textContent = `Latest Build ${tag} Ready`;
-      }
-      if (releaseNotes && release.body) {
-        releaseNotes.textContent = release.body;
+      const rawList = await relRes.json();
+      const releases = (Array.isArray(rawList) ? rawList : [])
+        .filter((r) => !r.draft)
+        .sort(
+          (a, b) =>
+            new Date(b.published_at || b.created_at || 0) -
+            new Date(a.published_at || a.created_at || 0)
+        );
+
+      const latest = releases[0] || null;
+      const latestApkRelease = releases.find((r) => findApkAsset(r)) || latest;
+      const latestWinRelease = releases.find((r) => findWinAsset(r)) || latest;
+
+      if (latest) {
+        const tag = latest.tag_name || 'Latest';
+        const totalDownloads = releases.reduce(
+          (sum, rel) =>
+            sum +
+            (Array.isArray(rel.assets)
+              ? rel.assets.reduce((aSum, a) => aSum + (a.download_count || 0), 0)
+              : 0),
+          0
+        );
+
+        if (navVersion) navVersion.textContent = tag;
+        if (cardTag) cardTag.textContent = tag;
+        if (releaseTitle) releaseTitle.textContent = latest.name || `HikeMusic ${tag}`;
+        if (releaseDate && latest.published_at) {
+          releaseDate.textContent = `Published ${new Date(latest.published_at).toLocaleString()} · ${totalDownloads} total downloads`;
+        }
+        if (releaseStatus) {
+          releaseStatus.textContent = `Latest Build ${tag} Live · ${totalDownloads} downloads`;
+        }
+        if (releaseNotes) {
+          releaseNotes.textContent = latest.body || `HikeMusic ${tag} release assets ready for direct download.`;
+        }
       }
 
-      const assets = Array.isArray(release.assets) ? release.assets : [];
-      const apkAsset = assets.find((a) => a.name.toLowerCase().endsWith('.apk'));
-      const winAsset = assets.find(
-        (a) => a.name.toLowerCase().includes('windows') && a.name.toLowerCase().endsWith('.zip')
-      );
-
+      const apkAsset = findApkAsset(latestApkRelease);
       if (apkAsset) {
+        const apkTag = latestApkRelease.tag_name || 'Latest';
         const sizeStr = formatBytes(apkAsset.size);
+        const dlText = `${apkAsset.download_count || 0} downloads`;
         if (btnApk) btnApk.href = apkAsset.browser_download_url;
         if (cardApk) cardApk.href = apkAsset.browser_download_url;
-        if (apkMeta) apkMeta.textContent = `${tag}${sizeStr ? ` · ${sizeStr}` : ''}`;
+        if (apkMeta) apkMeta.textContent = `${apkTag}${sizeStr ? ` · ${sizeStr}` : ''} · ${dlText}`;
+        if (cardApkDesc) cardApkDesc.textContent = `${apkAsset.name} · ${sizeStr} · ${dlText}`;
       }
 
+      const winAsset = findWinAsset(latestWinRelease);
       if (winAsset) {
+        const winTag = latestWinRelease.tag_name || 'Latest';
         const sizeStr = formatBytes(winAsset.size);
+        const dlText = `${winAsset.download_count || 0} downloads`;
         if (btnWin) btnWin.href = winAsset.browser_download_url;
         if (cardWin) cardWin.href = winAsset.browser_download_url;
-        if (winMeta) winMeta.textContent = `${tag}${sizeStr ? ` · ${sizeStr}` : ''}`;
+        if (winMeta) winMeta.textContent = `${winTag}${sizeStr ? ` · ${sizeStr}` : ''} · ${dlText}`;
+        if (cardWinDesc) cardWinDesc.textContent = `${winAsset.name} · ${sizeStr} · ${dlText}`;
+      }
+
+      if (releaseHistory) {
+        if (releases.length > 0) {
+          releaseHistory.innerHTML = releases
+            .slice(0, 5)
+            .map((rel) => {
+              const rTag = escapeHtml(rel.tag_name || '');
+              const rDate = rel.published_at ? new Date(rel.published_at).toLocaleDateString() : '';
+              const rApk = findApkAsset(rel);
+              const rWin = findWinAsset(rel);
+              return `
+                <div class="release-history-item">
+                  <div>
+                    <strong>${escapeHtml(rel.name || rTag)}</strong>
+                    <span class="muted"> · ${escapeHtml(rDate)}</span>
+                  </div>
+                  <div class="release-history-actions">
+                    ${rApk ? `<a class="mini-dl" href="${escapeHtml(rApk.browser_download_url)}" download>APK (${rApk.download_count || 0})</a>` : ''}
+                    ${rWin ? `<a class="mini-dl" href="${escapeHtml(rWin.browser_download_url)}" download>Windows ZIP (${rWin.download_count || 0})</a>` : ''}
+                  </div>
+                </div>
+              `;
+            })
+            .join('');
+        } else {
+          releaseHistory.innerHTML = '';
+        }
       }
     } else {
       if (cardTag) cardTag.textContent = 'No Release Yet';

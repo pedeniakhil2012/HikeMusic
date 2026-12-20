@@ -54,13 +54,13 @@
           </p>
 
           <div class="cta-row" id="downloads">
-            <a id="btn-download-apk" href="https://github.com/pedeniakhil2012/HikeMusic/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+            <a id="btn-download-apk" href="https://github.com/pedeniakhil2012/HikeMusic/releases/latest" download class="btn btn-primary">
               <span class="btn-main">Download Android APK</span>
-              <span class="btn-meta" id="apk-meta">Latest Release</span>
+              <span class="btn-meta" id="apk-meta">Checking latest release...</span>
             </a>
-            <a id="btn-download-win" href="https://github.com/pedeniakhil2012/HikeMusic/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">
+            <a id="btn-download-win" href="https://github.com/pedeniakhil2012/HikeMusic/releases/latest" download class="btn btn-secondary">
               <span class="btn-main">Download Windows x64</span>
-              <span class="btn-meta" id="win-meta">Portable ZIP</span>
+              <span class="btn-meta" id="win-meta">Checking latest release...</span>
             </a>
           </div>
 
@@ -81,18 +81,18 @@
             <div class="platform-item">
               <div>
                 <div class="platform-name">Android App (.apk)</div>
-                <div class="platform-desc">Jetpack Compose · Media3 ExoPlayer · Material 3</div>
+                <div class="platform-desc" id="card-apk-desc">Jetpack Compose · Media3 ExoPlayer · Material 3</div>
               </div>
-              <a id="card-apk-link" href="https://github.com/pedeniakhil2012/HikeMusic/releases/latest" target="_blank" rel="noopener noreferrer" class="mini-dl">
+              <a id="card-apk-link" href="https://github.com/pedeniakhil2012/HikeMusic/releases/latest" download class="mini-dl">
                 Get APK
               </a>
             </div>
             <div class="platform-item">
               <div>
                 <div class="platform-name">Windows Desktop (.zip)</div>
-                <div class="platform-desc">Electron · Astryx UI · Web Audio DSP</div>
+                <div class="platform-desc" id="card-win-desc">Electron · Astryx UI · Web Audio DSP</div>
               </div>
-              <a id="card-win-link" href="https://github.com/pedeniakhil2012/HikeMusic/releases/latest" target="_blank" rel="noopener noreferrer" class="mini-dl">
+              <a id="card-win-link" href="https://github.com/pedeniakhil2012/HikeMusic/releases/latest" download class="mini-dl">
                 Get ZIP
               </a>
             </div>
@@ -154,8 +154,9 @@
             </a>
           </div>
           <div id="release-notes" class="release-notes">
-            Publish your first release via GitHub Actions (<code>Actions &rarr; Release HikeMusic &rarr; Run workflow</code>) and direct APK &amp; Windows ZIP download links will appear here automatically.
+            Loading release notes from GitHub...
           </div>
+          <div id="release-history" class="release-history"></div>
         </div>
       </div>
     </section>
