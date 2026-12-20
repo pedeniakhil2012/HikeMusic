@@ -1,6 +1,9 @@
-# 🎧 HikeMusic Android App
+# 🎧 HikeMusic (Android & Windows Desktop)
 
-**HikeMusic** is a high-performance, open-source Android music streaming and offline player app with an integrated real-time **3D Spatial Audio & Dolby-style soundstage virtualizer**.
+> **Official Website & Direct Downloads:** [https://hikkemusic.dpdns.org](https://hikkemusic.dpdns.org)  
+> **GitHub Repository:** [https://github.com/pedeniakhil2012/HikeMusic](https://github.com/pedeniakhil2012/HikeMusic)
+
+**HikeMusic** is a high-performance, open-source Android & Windows Desktop music streaming and offline player app with an integrated real-time **3D Spatial Audio & Dolby-style soundstage virtualizer**.
 
 Search, stream, and download tracks for free directly on the Android device with **zero laptop or external server dependencies**.
 
