@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HikeMusic — Lossless-Grade Music for Android & Windows</title>
+  <meta name="description" content="Download HikeMusic for Android (APK) and Windows Desktop. Featuring 5-band EQ, Dolby Atmos spatial audio, synced lyrics, and custom playback speed." />
+  <link rel="icon" type="image/png" href="./icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#top" class="brand">
+        <img src="./icon.png" alt="HikeMusic" class="brand-icon" />
+        <span>HikeMusic</span>
+        <span class="version-pill" id="nav-version">Latest</span>
+      </a>
+
+      <nav class="nav-links">
+        <a href="#downloads">Downloads</a>
+        <a href="#features">Features</a>
+        <a href="#releases">Release Notes</a>
+        <a href="https://github.com/pedeniakhil2012/HikeMusic" target="_blank" rel="noopener noreferrer" class="gh-link">
+          GitHub
+        </a>
+        <button id="theme-toggle" class="theme-btn" type="button" aria-label="Toggle theme">
+          Light
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow">
+            <span class="dot"></span>
+            <span id="release-status">Connected to GitHub Releases</span>
+          </div>
+          <h1>Pure music. Zero noise. Built for Android &amp; Windows.</h1>
+          <p class="hero-sub">
+            Stream high-bitrate audio with pitch-preserved custom playback speed, 5-band parametric EQ,
+            Dolby Atmos spatial audio, and live synced LRCLIB lyrics.
+          </p>
+
+          <div class="cta-row" id="downloads">
+            <a id="btn-download-apk" href="https://github.com/pedeniakhil2012/HikeMusic/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+              <span class="btn-main">Download Android APK</span>
+              <span class="btn-meta" id="apk-meta">Latest Release</span>
+            </a>
+            <a id="btn-download-win" href="https://github.com/pedeniakhil2012/HikeMusic/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">
+              <span class="btn-main">Download Windows x64</span>
+              <span class="btn-meta" id="win-meta">Portable ZIP</span>
+            </a>
+          </div>
+
+          <div class="repo-strip">
+            <a href="https://github.com/pedeniakhil2012/HikeMusic" target="_blank" rel="noopener noreferrer" class="repo-chip">
+              Source on GitHub: <strong>pedeniakhil2012/HikeMusic</strong>
+            </a>
+            <span class="repo-chip" id="stars-chip">Open Source · MIT</span>
+          </div>
+        </div>
+
+        <div class="hero-card">
+          <div class="card-header">
+            <span class="card-badge">Direct Release Dashboard</span>
+            <span class="card-tag" id="card-tag-name">checking...</span>
+          </div>
+          <div class="platform-list">
+            <div class="platform-item">
+              <div>
+                <div class="platform-name">Android App (.apk)</div>
+                <div class="platform-desc">Jetpack Compose · Media3 ExoPlayer · Material 3</div>
+              </div>
+              <a id="card-apk-link" href="https://github.com/pedeniakhil2012/HikeMusic/releases/latest" target="_blank" rel="noopener noreferrer" class="mini-dl">
+                Get APK
+              </a>
+            </div>
+            <div class="platform-item">
+              <div>
+                <div class="platform-name">Windows Desktop (.zip)</div>
+                <div class="platform-desc">Electron · Astryx UI · Web Audio DSP</div>
+              </div>
+              <a id="card-win-link" href="https://github.com/pedeniakhil2012/HikeMusic/releases/latest" target="_blank" rel="noopener noreferrer" class="mini-dl">
+                Get ZIP
+              </a>
+            </div>
+          </div>
+          <div class="card-footer">
+            <span>Hosted via Cloudflare + GitHub Releases</span>
+            <a href="https://github.com/pedeniakhil2012/HikeMusic/releases" target="_blank" rel="noopener noreferrer">All Releases &rarr;</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Engineered for audiophiles</h2>
+          <p>Every feature runs natively on both your Android phone and Windows desktop.</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card">
+            <h3>Custom Playback Speed</h3>
+            <p>Fine-tune tempo from 0.25x to 2.50x with preset chips and pitch preservation on both APK and Desktop.</p>
+          </article>
+          <article class="feature-card">
+            <h3>5-Band Equalizer</h3>
+            <p>Shape 60Hz, 230Hz, 910Hz, 3.6kHz, and 14kHz in real time with Bass Boost, Vocal, Electronic, Rock, and Acoustic presets.</p>
+          </article>
+          <article class="feature-card">
+            <h3>Dolby Atmos Spatial Audio</h3>
+            <p>Expand soundstage width with dynamic stereo virtualization and smooth acoustic leveling.</p>
+          </article>
+          <article class="feature-card">
+            <h3>Live Synced Lyrics</h3>
+            <p>Automatic time-synced LRC lyrics from LRCLIB with tap-to-seek directly to any verse.</p>
+          </article>
+          <article class="feature-card">
+            <h3>Astryx Desktop UI</h3>
+            <p>Clean, responsive Light, Dark, and System themes powered by Astryx components with zero layout overlap.</p>
+          </article>
+          <article class="feature-card">
+            <h3>High-Res Streaming Tiers</h3>
+            <p>Switch seamlessly between Eco (50k), High (128k AAC), and Master (160k/256k HQ) audio streams.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="releases" class="section">
+      <div class="container">
+        <div class="release-panel">
+          <div class="release-panel-head">
+            <div>
+              <h2 id="release-title">Latest Release</h2>
+              <p id="release-date" class="muted">Fetching latest release from GitHub...</p>
+            </div>
+            <a href="https://github.com/pedeniakhil2012/HikeMusic/releases" target="_blank" rel="noopener noreferrer" class="btn btn-outline">
+              View on GitHub
+            </a>
+          </div>
+          <div id="release-notes" class="release-notes">
+            Publish your first release via GitHub Actions (<code>Actions &rarr; Release HikeMusic &rarr; Run workflow</code>) and direct APK &amp; Windows ZIP download links will appear here automatically.
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>HikeMusic</strong> &middot; Created by <strong>Pedeni Akhil</strong>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/pedeniakhil2012/HikeMusic" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://instagram.com/pslakhil" target="_blank" rel="noopener noreferrer">@pslakhil</a>
+        <a href="https://instagram.com/pedeniakhil" target="_blank" rel="noopener noreferrer">@pedeniakhil</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>
